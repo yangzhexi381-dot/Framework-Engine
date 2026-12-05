@@ -52,8 +52,10 @@ async function verify(browser, target, [name, options]) {
 
     await openCatalog();
     await page.goto(new URL('./playground/structure.html#chapter-4', target).href);
-    await page.getByRole('heading', { level: 1, name: '结构化学', exact: true }).waitFor();
     await page.waitForFunction(() => location.hash === '#chapter-4');
+    await page.getByRole('heading', { level: 1, name: '两个状态如何形成分子轨道？', exact: true }).waitFor();
+    await activate(page.locator('#nav button').first());
+    await page.getByRole('heading', { level: 1, name: '结构化学', exact: true }).waitFor();
     const courseRoot = 'https://yangzhexi381-dot.github.io/Chemistry-Framework/#learn/';
     const chapterDirectory = page.getByRole('region', { name: '从量子到分子' });
     for (const chapter of [4, 5, 6]) {
