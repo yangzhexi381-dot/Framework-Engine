@@ -26,7 +26,8 @@ for (const chapter of [4, 5, 6]) {
   assert.ok(lab.includes(root + '#learn/' + id), 'Missing lab link ' + id);
   assert.ok(sections.has(id), 'Missing CF lesson ' + id);
 }
-assert.ok(portal.includes(root + '#learn/sc.4.1'), 'Missing portal curriculum link');
+assert.ok(portal.includes('href="./playground/structure.html"'), 'Missing unified structure entry');
+assert.ok(!portal.includes(root + '#learn/sc.4.1'), 'Duplicate standalone curriculum entry');
 const combined = portal + '\n' + lab;
 for (const match of combined.matchAll(/https:\/\/yangzhexi381-dot\.github\.io\/Chemistry-Framework\/#learn\/(sc\.\d+\.\d+)/g)) {
   assert.ok(sections.has(match[1]), 'Broken lesson route ' + match[1]);
