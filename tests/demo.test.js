@@ -20,8 +20,9 @@ function request(url, method = 'GET') {
 
 test('the demo and its real ES module entry points are served with browser-compatible MIME types', async () => {
   const root = await request('/');
-  assert.equal(root.headers.Location, '/examples/');
-  const html = await request(root.headers.Location);
+  assert.equal(root.status, 200);
+  assert.match(root.body, /href="\.\/studio\/\?world=last-summer"/);
+  const html = await request('/examples/');
   assert.equal(html.status, 200);
   assert.match(html.headers['Content-Type'], /^text\/html/);
   assert.match(html.body, /type="module" src="\.\/demo\.js"/);
@@ -35,6 +36,9 @@ test('the demo and its real ES module entry points are served with browser-compa
 
 test('the demo server limits routes to static app resources', async () => {
   assert.equal((await request('/.git/config')).status, 404);
+  assert.equal((await request('/scripts/serve.js')).status, 404);
+  assert.equal((await request('/studio/?world=two-seventeen')).status, 200);
+  assert.equal((await request('/media/last-summer.webp', 'HEAD')).headers['Content-Type'], 'image/webp');
   assert.equal((await request('/examples/../package.json')).status, 404);
   assert.equal((await request('/examples/demo.js', 'POST')).status, 405);
   assert.equal((await request('/examples/demo.js', 'HEAD')).body, undefined);

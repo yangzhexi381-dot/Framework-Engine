@@ -5,7 +5,10 @@ import { pathToFileURL } from 'node:url';
 const contentTypes = {
   html: 'text/html; charset=utf-8',
   css: 'text/css; charset=utf-8',
-  js: 'text/javascript; charset=utf-8'
+  js: 'text/javascript; charset=utf-8',
+  jpg: 'image/jpeg',
+  svg: 'image/svg+xml',
+  webp: 'image/webp'
 };
 
 export async function serveDemo(req, res) {
@@ -14,21 +17,18 @@ export async function serveDemo(req, res) {
     return;
   }
   const pathname = (req.url ?? '').split('?')[0];
-  const startup = pathname === '/' || pathname === '/examples/';
-  const path = startup ? '/examples/index.html' : pathname;
-  const match = /^\/(?:examples|src)\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|js)$/.exec(path);
+  const path = pathname.endsWith('/') ? pathname + 'index.html' : pathname;
+  const match = /^\/(?:[a-z0-9-]+\/)*[a-z0-9_-]+\.(html|css|js|jpg|svg|webp)$/i.exec(path);
   if (!match) {
     res.writeHead(404).end();
     return;
   }
-  if (pathname === '/') {
-    res.writeHead(302, { Location: '/examples/' }).end();
-    return;
-  }
+  const source = path === '/index.html' ? '/playground/index.html'
+    : /^\/(?:examples|playground|src)\//.test(path) ? path : '/site' + path;
 
   try {
-    const bytes = await readFile(new URL('..' + path, import.meta.url));
-    res.writeHead(200, { 'Content-Type': contentTypes[match[1]] });
+    const bytes = await readFile(new URL('..' + source, import.meta.url));
+    res.writeHead(200, { 'Content-Type': contentTypes[match[1].toLowerCase()] });
     res.end(req.method === 'HEAD' ? undefined : bytes);
   } catch (error) {
     res.writeHead(error.code === 'ENOENT' ? 404 : 500).end();
@@ -41,6 +41,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     throw new RangeError('Expected a port between 1 and 65535');
   }
   createServer(serveDemo).listen(port, '127.0.0.1', () => {
-    console.log(`Framework Engine demo: http://127.0.0.1:${port}/examples/`);
+    console.log(`Framework Engine: http://127.0.0.1:${port}/`);
   });
 }

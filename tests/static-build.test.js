@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, readdir, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -20,6 +20,13 @@ test('static build preserves the demo route and local module graph without publi
 
     const rootPage = await readFile(path.join(output, 'index.html'), 'utf8');
     assert.ok(rootPage.includes('href="./examples/"'));
+    assert.ok(rootPage.includes('href="./studio/"'));
+    assert.ok(rootPage.includes('href="https://yangzhexi381-dot.github.io/Chemistry-Framework/"'));
+    for (const world of ['last-summer', 'two-seventeen']) {
+      assert.ok(rootPage.includes(`href="./studio/?world=${world}"`));
+      assert.ok((await stat(path.join(output, 'studio/worlds', world, 'index.html'))).isFile());
+      assert.ok((await stat(path.join(output, 'media', world + '.webp'))).isFile());
+    }
     for (const name of ['story.html', 'structure.html']) {
       assert.ok(rootPage.includes(`href="./playground/${name}"`));
       const relativePath = path.join('playground', name);

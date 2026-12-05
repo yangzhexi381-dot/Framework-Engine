@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const marker = '.framework-engine-static-build';
-const allowedExtensions = new Set(['.html', '.css', '.js']);
+const allowedExtensions = new Set(['.html', '.css', '.js', '.jpg', '.svg', '.webp']);
 
 function parseOutput(argv) {
   const flag = argv.indexOf('--out-dir');
@@ -34,6 +34,7 @@ async function build(output) {
   await mkdir(path.dirname(output), { recursive: true });
   const staging = await mkdtemp(`${output}.staging-`);
   try {
+    await copyAppTree(path.join(projectRoot, 'site'), staging);
     await mkdir(path.join(staging, 'playground'));
     await Promise.all([
       ...['examples', 'src'].map(name =>

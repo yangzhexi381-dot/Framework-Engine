@@ -17,7 +17,7 @@ async function verify(browser, target, [name, options]) {
     const openCatalog = async () => {
       const response = await page.goto(target);
       assert.ok(response.ok(), `catalog returned HTTP ${response.status()}`);
-      await page.getByRole('heading', { level: 1, name: '试玩', exact: true }).waitFor();
+      await page.getByRole('heading', { level: 1, name: 'Framework Engine', exact: true }).waitFor();
       assert.ok(await page.evaluate(() =>
         document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     };
