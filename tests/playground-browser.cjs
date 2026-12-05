@@ -106,7 +106,7 @@ async function verifyWorldEntries(browser, target) {
           return stage && !stage.hidden && controls && !controls.inert && status && status.hidden;
         }, null, { timeout: 90000 });
         await page.frameLocator('#viewport iframe').locator('canvas').first().waitFor({ state: 'visible', timeout: 15000 });
-        await page.getByRole('button', { name: /World Library/ }).click();
+        await page.locator('#exit').click();
         await page.locator('#library').waitFor({ state: 'visible' });
         await page.getByRole('link', { name: 'Framework Engine', exact: true }).click();
         await page.getByRole('heading', { level: 1, name: 'Framework Engine', exact: true }).waitFor();
