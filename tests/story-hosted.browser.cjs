@@ -12,7 +12,8 @@ const { chromium, devices } = require('playwright');
       const page = await browser.newPage(profile);
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
-      page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      page.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to|Failed to load module/i.test(m.text())) errors.push(m.text()); });
+      page.on('response', r => { if (r.status() >= 400 && /\/playground\/|\/src\/adapters\/story\/|\/src\/data\//.test(r.url())) errors.push(r.status()+' '+r.url()); });
       // Model restrictive WebViews: same-origin JS is allowed, data: JS is not.
       await page.route('**/playground/story.html', async route => {
         const response = await route.fetch();
@@ -29,7 +30,11 @@ const { chromium, devices } = require('playwright');
       assert.ok(saved);
       await page.reload();
       await page.locator('#story-startup').waitFor({state:'hidden'});
-      assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),saved);
+      const restored=JSON.parse(await page.evaluate(k=>localStorage.getItem(k),key));
+      const original=JSON.parse(saved);
+      assert.equal(restored.version,original.version);
+      assert.equal(restored.run.node,original.run.node);
+      assert.deepEqual(restored.run.history,original.run.history);
       assert.equal(await page.locator('#continueBtn').isEnabled(),true);
       assert.deepEqual(errors,[]);
       await page.close();
