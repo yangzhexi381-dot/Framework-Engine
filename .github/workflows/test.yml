@@ -54,6 +54,16 @@ jobs:
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/
           FE_TEST_URL=http://127.0.0.1:8000/examples/ node tests/browser-acceptance.cjs
           node tests/playground-browser.cjs
+      - name: Hosted Story at GitHub Pages-style project subpath
+        run: |
+          python3 -m http.server 8001 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/fe-story-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 10); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8001/dist/; then break; fi
+            sleep 1
+          done
+          node tests/story-hosted.browser.cjs
       - name: Browser acceptance of the CF integration and existing flows
         env:
           CF_BROWSER: '1'

@@ -1,0 +1,39 @@
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+// Keep the original self-contained offline novel unchanged. The hosted copy
+// uses same-origin modules and separately cached, byte-identical artwork.
+export function prepareHostedStory(source) {
+  const assets = new Map();
+  const unpacked = source.replace(/data:image\/(webp|svg\+xml);base64,([A-Za-z0-9+/=]+)/g, (url, type, encoded) => {
+    const bytes = Buffer.from(encoded, 'base64');
+    const name = createHash('sha256').update(bytes).digest('hex') + (type === 'webp' ? '.webp' : '.svg');
+    assets.set(name, bytes);
+    return './story-assets/' + name;
+  });
+  const pattern = /<script type="module" data-framework-engine="story">([\s\S]*?)<\/script>/g;
+  const modules = [...unpacked.matchAll(pattern)];
+  if (modules.length !== 1 || !assets.size) throw new Error('Unexpected hosted story source');
+  const importPattern = /import \{ createStorySaveStore \} from "data:text\/javascript;base64,[A-Za-z0-9+/=]+";/;
+  const original = modules[0][1];
+  if (!importPattern.test(original)) throw new Error('Story bootstrap import missing');
+  const runtime = original.replace(importPattern, "import { createStorySaveStore } from '../src/adapters/story/save-store.js';") +
+    "\nconst startupStatus = document.getElementById('story-startup');\nif (startupStatus) startupStatus.hidden = true;\ndocument.querySelector('.menu-actions')?.removeAttribute('inert');\n";
+  let html = unpacked.replace(pattern, '<script type="module" data-framework-engine="story" src="./story-runtime.js"></script>');
+  if (!html.includes('<nav class="menu-actions" aria-label="主菜单操作">')) throw new Error('Story menu missing');
+  html = html.replace('<nav class="menu-actions" aria-label="主菜单操作">', '<p id="story-startup" role="status">正在加载游戏… 若长时间没有响应，请刷新页面或使用系统浏览器打开。</p><nav class="menu-actions" aria-label="主菜单操作" inert>');
+  html = html.replace('</head>', '<style>#story-startup{font:12px/1.5 system-ui,sans-serif;color:#e8d5c3;margin:0 0 8px}#story-startup[hidden]{display:none}</style></head>');
+  return { html, runtime, assets };
+}
+
+export async function writeHostedStory(sourcePath, directory) {
+  const prepared = prepareHostedStory(await readFile(sourcePath, 'utf8'));
+  const artDirectory = path.join(directory, 'story-assets');
+  await mkdir(artDirectory, { recursive: true });
+  await Promise.all([
+    writeFile(path.join(directory, 'story.html'), prepared.html),
+    writeFile(path.join(directory, 'story-runtime.js'), prepared.runtime),
+    ...[...prepared.assets].map(([name, bytes]) => writeFile(path.join(artDirectory, name), bytes))
+  ]);
+}
