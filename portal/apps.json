@@ -14,11 +14,11 @@
       "groups": [
         {
           "id": "knowledge",
-          "title": "知识与文献"
+          "title": "学习与阅读"
         },
         {
           "id": "experiments",
-          "title": "交互实验"
+          "title": "电化学"
         }
       ]
     },
@@ -86,23 +86,14 @@
       "lang": "en"
     },
     {
-      "id": "structure-course",
-      "category": "chemistry",
-      "title": "结构化学教材 · 第 4–6 章",
-      "description": "从前置概念进入分子对称性、多原子分子和配位化合物。",
-      "href": "https://yangzhexi381-dot.github.io/Chemistry-Framework/#learn/sc.4.1",
-      "launch": "external",
-      "group": "knowledge",
-      "parent": "cf"
-    },
-    {
       "id": "structure",
       "category": "chemistry",
-      "title": "结构化学实验室",
-      "description": "操作轨道、光谱、对称性和 Hückel 模型，按教材章节继续学习。",
+      "title": "结构化学",
+      "description": "从量子态、原子轨道到分子对称性与配位场。第 1–6 章，边学边探索。",
       "href": "./playground/structure.html",
       "launch": "local",
-      "group": "experiments"
+      "group": "knowledge",
+      "parent": "cf"
     },
     {
       "id": "daniell",

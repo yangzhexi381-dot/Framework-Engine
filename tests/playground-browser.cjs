@@ -25,8 +25,8 @@ async function verify(browser, target, [name, options]) {
     await openCatalog();
     const chemistry = page.getByRole('region', { name: '化学与科研' });
     const stories = page.getByRole('region', { name: '互动叙事' });
-    const knowledge = chemistry.getByRole('region', { name: '知识与文献' });
-    const experiments = chemistry.getByRole('region', { name: '交互实验' });
+    const knowledge = chemistry.getByRole('region', { name: '学习与阅读' });
+    const experiments = chemistry.getByRole('region', { name: '电化学' });
     await knowledge.getByRole('link', { name: 'Chemistry Framework', exact: true }).waitFor();
     await knowledge.getByRole('link', { name: 'CF Literature', exact: true }).waitFor();
     await activate(experiments.getByRole('link', { name: '丹尼尔电池模型', exact: true }));
@@ -60,14 +60,22 @@ async function verify(browser, target, [name, options]) {
 
     await openCatalog();
     const courseRoot = 'https://yangzhexi381-dot.github.io/Chemistry-Framework/#learn/';
-    assert.equal(await knowledge.getByRole('link', { name: '结构化学教材 · 第 4–6 章' }).getAttribute('href'), courseRoot + 'sc.4.1');
-    await activate(experiments.getByRole('link', { name: '结构化学实验室', exact: true }));
-    const chapterDirectory = page.getByRole('region', { name: '结构化学教材 · 第 4–6 章' });
-    for (const [chapter, label] of [[4, '分子对称性'], [5, '多原子分子'], [6, '配位化合物']]) {
-      assert.equal(await chapterDirectory.getByRole('link', { name: `第 ${chapter} 章 · ${label}` }).getAttribute('href'), courseRoot + `sc.${chapter}.1`);
+    assert.equal(await knowledge.getByRole('link', { name: '结构化学', exact: true }).count(), 1);
+    assert.equal(await experiments.getByRole('link', { name: /结构化学/ }).count(), 0);
+    await activate(knowledge.getByRole('link', { name: '结构化学', exact: true }));
+    const chapterDirectory = page.getByRole('region', { name: '从量子到分子' });
+    for (const chapter of [4, 5, 6]) {
+      assert.equal(await chapterDirectory.getByRole('link', { name: `阅读第 ${chapter} 章` }).getAttribute('href'), courseRoot + `sc.${chapter}.1`);
     }
+    for (const label of ['探索一维势阱', '探索原子轨道', '探索光谱项', '探索分子轨道', '探索振动光谱', '探索对称性', '探索 π 轨道']) {
+      await chapterDirectory.getByRole('button', { name: label, exact: true }).waitFor();
+    }
+    await activate(chapterDirectory.getByRole('button', { name: '探索原子轨道' }));
+    await page.getByRole('heading', { name: '氢原子：轨道并非电子轨迹', exact: true }).waitFor();
+    await activate(page.locator('#nav button').first());
+    await chapterDirectory.waitFor({state:'visible'});
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-    await activate(page.locator('button[data-goto="1"]'));
+    await activate(chapterDirectory.getByRole('button', { name: '探索一维势阱' }));
     await page.locator('#nBox').fill('5');
     assert.equal(await page.locator('#boxNodes').textContent(), '4');
     assert.equal(await page.locator('#boxEnergy').textContent(), '25 E₁');
