@@ -1,6 +1,6 @@
 # Framework Engine 在线部署
 
-[公开试玩入口](https://yangzhexi381-dot.github.io/framework-engine-demo/) 转到 [Framework Engine GitHub Pages](https://yangzhexi381-dot.github.io/Framework-Engine/)，两处地址访问同一个发布版本。主仓库维护试玩首页、内容和发布流程。演示仓库维护已有网址的跳转。
+[Framework Engine](https://yangzhexi381-dot.github.io/Framework-Engine/) 是项目网站。Framework-Engine 仓库的 `main` 管理首页、内容和 GitHub Pages 发布。既有的 `framework-engine-demo` 和 `chatgpt.site` 地址用于转到项目网站。
 
 ## 发布与本地检查
 
@@ -12,7 +12,7 @@
 
 浏览器测试使用 Android 手机仿真、触控平板视口和桌面视口。新增试玩覆盖《无条件内鬼》的新游戏和刷新恢复，以及结构化学实验室的量子数、能量与节点联动。原有 Daniell 电池和「灯塔值守」仍验证状态、刷新、选择和 JSON 导入导出。
 
-两个 GitHub Pages 地址共享浏览器存储来源。以前用同一浏览器打开试玩链接保存的进度仍可访问。开发地址和其他设备有各自的存储空间，支持 JSON 的示例可手动导入存档以转移进度。
+相同浏览器中的两个 GitHub Pages 路径共享存储来源。旧 `chatgpt.site` 域名、开发地址和其他设备各有独立的浏览器数据。支持 JSON 的示例可用先前导出的存档在项目网站中恢复。
 
 ## 首页与虚拟世界
 
