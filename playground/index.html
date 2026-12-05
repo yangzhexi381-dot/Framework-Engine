@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0e1017">
   <meta name="description" content="Framework Engine 的项目入口。探索两个三维世界，打开化学知识库、结构化学实验室和互动叙事。">
   <title>Framework Engine｜项目总览</title>
-  <link rel="stylesheet" href="./portal.css">
+  <link rel="stylesheet" href="./portal.css?v=3">
 </head>
 <body>
   <a class="skip" href="#main">跳到主要内容</a>
@@ -23,7 +23,6 @@
   <main class="wrap" id="main">
     <header class="hero">
       <h1>Framework Engine</h1>
-      <p>从化学知识与互动叙事，到可以亲自走进去的三维世界。</p>
     </header>
 
     <section id="worlds" aria-labelledby="worlds-title">
@@ -57,50 +56,61 @@
     <div id="frameworks">
       <section id="chemistry" class="project-section" aria-labelledby="chemistry-title">
         <div class="section-head"><h2 id="chemistry-title">化学与科研</h2></div>
-        <div class="app-grid">
-          <article class="app-card">
-            <span class="app-mark chemistry" aria-hidden="true">CF</span>
-            <h3 lang="en">Chemistry Framework</h3>
-            <p>在知识网络中查找概念、验证化学问题，使用科学计算模型。</p>
-            <div class="card-links"><a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/">打开化学工作台</a></div>
-          </article>
-          <article class="app-card">
-            <span class="app-mark chemistry" aria-hidden="true">文</span>
-            <h3 lang="en">CF Literature</h3>
-            <p>导入和阅读 PDF，翻译、批注并关联知识节点。</p>
-            <div class="card-links"><a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html">打开文献阅读器</a></div>
-          </article>
-          <article class="app-card">
-            <span class="app-mark structure" aria-hidden="true">ψ</span>
-            <h3>结构化学实验室</h3>
-            <p>交互探索原子轨道、分子轨道、光谱和对称性。</p>
-            <div class="card-links"><a href="./playground/structure.html">打开结构化学实验室</a></div>
-          </article>
-          <article class="app-card">
-            <span class="app-mark structure" aria-hidden="true">Zn</span>
-            <h3>丹尼尔电池模型</h3>
-            <p>调节温度和离子活度，用 Nernst 方程计算电池电势。</p>
-            <div class="card-links"><a href="./examples/?framework=chemistry">打开电池模型</a></div>
-          </article>
+        <div class="project-groups">
+          <section class="project-group" aria-labelledby="knowledge-title">
+            <h3 id="knowledge-title">知识与文献</h3>
+            <ul class="entry-list">
+              <li>
+                <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/" aria-labelledby="cf-name" aria-describedby="cf-description">
+                  <span class="entry-title" id="cf-name" lang="en">Chemistry Framework</span>
+                  <span class="entry-detail" id="cf-description">查找化学概念、查看知识关联和验证问题。</span>
+                </a>
+              </li>
+              <li>
+                <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html" aria-labelledby="literature-name" aria-describedby="literature-description">
+                  <span class="entry-title" id="literature-name" lang="en">CF Literature</span>
+                  <span class="entry-detail" id="literature-description">阅读和翻译论文 PDF，保存批注。</span>
+                </a>
+              </li>
+            </ul>
+          </section>
+
+          <section class="project-group" aria-labelledby="experiments-title">
+            <h3 id="experiments-title">交互实验</h3>
+            <ul class="entry-list">
+              <li>
+                <a href="./playground/structure.html" aria-labelledby="structure-name" aria-describedby="structure-description">
+                  <span class="entry-title" id="structure-name">结构化学实验室</span>
+                  <span class="entry-detail" id="structure-description">用可视化模型探索轨道、光谱与对称性。</span>
+                </a>
+              </li>
+              <li>
+                <a href="./examples/?framework=chemistry" aria-labelledby="daniell-name" aria-describedby="daniell-description">
+                  <span class="entry-title" id="daniell-name">丹尼尔电池模型</span>
+                  <span class="entry-detail" id="daniell-description">调节温度和离子活度，计算电池电势。</span>
+                </a>
+              </li>
+            </ul>
+          </section>
         </div>
       </section>
 
-      <section id="stories" class="project-section" aria-labelledby="stories-title">
+      <section id="stories" class="project-section stories" aria-labelledby="stories-title">
         <div class="section-head"><h2 id="stories-title">互动叙事</h2></div>
-        <div class="app-grid story-grid">
-          <article class="app-card">
-            <span class="app-mark story" aria-hidden="true">SF</span>
-            <h3>《无条件内鬼》</h3>
-            <p>Story Framework 的互动小说，支持分支剧情与多周目。</p>
-            <div class="card-links"><a href="./playground/story.html">开始互动故事</a></div>
-          </article>
-          <article class="app-card">
-            <span class="app-mark story" aria-hidden="true">灯</span>
-            <h3>灯塔值守</h3>
-            <p>风暴切断了电力。在点亮灯塔与发出求援信号之间作出选择。</p>
-            <div class="card-links"><a href="./examples/?framework=story">进入灯塔值守</a></div>
-          </article>
-        </div>
+        <ul class="entry-list story-list">
+          <li>
+            <a href="./playground/story.html" aria-labelledby="traitor-name" aria-describedby="traitor-description">
+              <span class="entry-title" id="traitor-name">《无条件内鬼》</span>
+              <span class="entry-detail" id="traitor-description">Story Framework 的多周目互动小说。</span>
+            </a>
+          </li>
+          <li>
+            <a href="./examples/?framework=story" aria-labelledby="lighthouse-name" aria-describedby="lighthouse-description">
+              <span class="entry-title" id="lighthouse-name">灯塔值守</span>
+              <span class="entry-detail" id="lighthouse-description">在风暴中选择点亮灯塔或发出求援信号。</span>
+            </a>
+          </li>
+        </ul>
       </section>
     </div>
   </main>
