@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "id": "worlds",
+      "title": "虚拟世界",
+      "layout": "worlds",
+      "subtitle": "Worlds Between Studio"
+    },
+    {
+      "id": "chemistry",
+      "title": "化学与科研",
+      "layout": "groups",
+      "groups": [
+        {
+          "id": "knowledge",
+          "title": "知识与文献"
+        },
+        {
+          "id": "experiments",
+          "title": "交互实验"
+        }
+      ]
+    },
+    {
+      "id": "stories",
+      "title": "互动叙事",
+      "layout": "list"
+    }
+  ],
+  "apps": [
+    {
+      "id": "world-studio",
+      "category": "worlds",
+      "title": "Worlds Between Studio",
+      "description": "打开世界大厅",
+      "href": "./studio/",
+      "launch": "local",
+      "role": "hub"
+    },
+    {
+      "id": "last-summer",
+      "category": "worlds",
+      "title": "Last Summer",
+      "description": "夏日小镇 · 沿海街巷与暮色",
+      "href": "./studio/?world=last-summer",
+      "launch": "local",
+      "parent": "world-studio",
+      "lang": "en",
+      "cover": "./media/last-summer.webp",
+      "theme": "sunset",
+      "ariaLabel": "进入夏日小镇"
+    },
+    {
+      "id": "two-seventeen",
+      "category": "worlds",
+      "title": "2:17 AM",
+      "description": "凌晨两点十七分 · 雨夜街道与霓虹",
+      "href": "./studio/?world=two-seventeen",
+      "launch": "local",
+      "parent": "world-studio",
+      "lang": "en",
+      "cover": "./media/two-seventeen.webp",
+      "theme": "night",
+      "ariaLabel": "进入 2:17 AM"
+    },
+    {
+      "id": "cf",
+      "category": "chemistry",
+      "title": "Chemistry Framework",
+      "description": "查找化学概念、查看知识关联和验证问题。",
+      "href": "https://yangzhexi381-dot.github.io/Chemistry-Framework/",
+      "launch": "external",
+      "group": "knowledge",
+      "lang": "en"
+    },
+    {
+      "id": "literature",
+      "category": "chemistry",
+      "title": "CF Literature",
+      "description": "阅读和翻译论文 PDF，保存批注。",
+      "href": "https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html",
+      "launch": "external",
+      "group": "knowledge",
+      "parent": "cf",
+      "lang": "en"
+    },
+    {
+      "id": "structure-course",
+      "category": "chemistry",
+      "title": "结构化学教材 · 第 4–6 章",
+      "description": "从前置概念进入分子对称性、多原子分子和配位化合物。",
+      "href": "https://yangzhexi381-dot.github.io/Chemistry-Framework/#learn/sc.4.1",
+      "launch": "external",
+      "group": "knowledge",
+      "parent": "cf"
+    },
+    {
+      "id": "structure",
+      "category": "chemistry",
+      "title": "结构化学实验室",
+      "description": "操作轨道、光谱、对称性和 Hückel 模型，按教材章节继续学习。",
+      "href": "./playground/structure.html",
+      "launch": "local",
+      "group": "experiments"
+    },
+    {
+      "id": "daniell",
+      "category": "chemistry",
+      "title": "丹尼尔电池模型",
+      "description": "调节温度和离子活度，计算电池电势。",
+      "href": "./examples/?framework=chemistry",
+      "launch": "local",
+      "group": "experiments"
+    },
+    {
+      "id": "traitor",
+      "category": "stories",
+      "title": "《无条件内鬼》",
+      "description": "Story Framework 的多周目互动小说。",
+      "href": "./playground/story.html",
+      "launch": "local"
+    },
+    {
+      "id": "lighthouse",
+      "category": "stories",
+      "title": "灯塔值守",
+      "description": "在风暴中选择点亮灯塔或发出求援信号。",
+      "href": "./examples/?framework=story",
+      "launch": "local"
+    }
+  ]
+}

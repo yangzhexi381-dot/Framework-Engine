@@ -21,6 +21,10 @@ npm start
 
 打开 <http://127.0.0.1:8000/>。可以调整 Daniell 电池参数，或切换到「灯塔值守」推进剧情。两项示例共享 FE 的状态管理和事件总线，各自的进度可以在这个浏览器恢复，也可以导出和导入 JSON。使用相同的地址和端口才能访问同一浏览器存档。
 
+## 门户应用目录
+
+新增入口时维护 `portal/apps.json`，运行 `npm run portal:generate` 和 `npm run portal:check`。首页及公开的 `apps.json` 由同一份清单产生；所有现有入口和存档保持兼容。分类与所属关系见[架构说明](docs/ARCHITECTURE.md)。
+
 ## 开发与测试
 
 ```sh

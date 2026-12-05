@@ -1,5 +1,6 @@
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { loadPortal } from './portal-registry.mjs';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -34,12 +35,17 @@ async function build(output) {
   await mkdir(path.dirname(output), { recursive: true });
   const staging = await mkdtemp(`${output}.staging-`);
   try {
+    const { registry, html } = loadPortal();
+    if (await readFile(path.join(projectRoot, 'playground/index.html'), 'utf8') !== html) {
+      throw new Error('Portal is stale. Run npm run portal:generate.');
+    }
     await copyAppTree(path.join(projectRoot, 'site'), staging);
+    await writeFile(path.join(staging, 'apps.json'), JSON.stringify(registry, null, 2) + '\n');
     await mkdir(path.join(staging, 'playground'));
     await Promise.all([
       ...['examples', 'src'].map(name =>
         copyAppTree(path.join(projectRoot, name), path.join(staging, name))),
-      cp(path.join(projectRoot, 'playground/index.html'), path.join(staging, 'index.html')),
+      writeFile(path.join(staging, 'index.html'), html),
       ...['story.html', 'structure.html'].map(name =>
         cp(path.join(projectRoot, 'playground', name), path.join(staging, 'playground', name)))
     ]);

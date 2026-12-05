@@ -19,6 +19,9 @@ test('static build preserves the demo route and local module graph without publi
     assert.equal(result.status, 0, result.stderr);
 
     const rootPage = await readFile(path.join(output, 'index.html'), 'utf8');
+    const catalog = JSON.parse(await readFile(path.join(output, 'apps.json'), 'utf8'));
+    assert.deepEqual(catalog, JSON.parse(await readFile(path.join(projectRoot, 'portal/apps.json'), 'utf8')));
+    for (const app of catalog.apps) assert.ok(rootPage.includes('href="' + app.href + '"'));
     for (const framework of ['chemistry', 'story']) {
       assert.ok(rootPage.includes(`href="./examples/?framework=${framework}"`));
     }
@@ -53,7 +56,7 @@ test('static build preserves the demo route and local module graph without publi
     assert.ok((await stat(path.join(output, 'src/adapters/chemistry/demo-app.js'))).isFile());
     assert.ok((await stat(path.join(output, 'src/adapters/story/story.js'))).isFile());
 
-    for (const forbidden of ['package.json', 'README.md', 'tests', 'integrations', '.github', 'scripts']) {
+    for (const forbidden of ['package.json', 'README.md', 'tests', 'integrations', '.github', 'scripts', 'portal']) {
       await assert.rejects(stat(path.join(output, forbidden)));
     }
   } finally {
