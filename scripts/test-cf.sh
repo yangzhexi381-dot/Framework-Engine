@@ -14,6 +14,7 @@ cleanup() {
 }
 trap cleanup EXIT
 STAGE="$TEMP/site"
+node "$ROOT/scripts/check-cf-portal.mjs" "$1"
 bash "$ROOT/integrations/chemistry/stage-chemistry-framework.sh" "$1" "$STAGE"
 CF_STAGE="$STAGE" node "$ROOT/integrations/chemistry/inquiry-store.integration.test.mjs"
 cd "$STAGE"
