@@ -26,21 +26,13 @@ async function verify(browser, target, [name, options]) {
     const chemistry = page.getByRole('region', { name: '化学与科研' });
     const stories = page.getByRole('region', { name: '互动叙事' });
     const knowledge = chemistry.getByRole('region', { name: '学习与阅读' });
-    const experiments = chemistry.getByRole('region', { name: '电化学' });
     await knowledge.getByRole('link', { name: 'Chemistry Framework', exact: true }).waitFor();
     await knowledge.getByRole('link', { name: 'CF Literature', exact: true }).waitFor();
-    await activate(experiments.getByRole('link', { name: '丹尼尔电池模型', exact: true }));
-    await page.getByRole('heading', { level: 1, name: 'Daniell 电池' }).waitFor();
-    await page.locator('input[name="aZn2"]').fill('10');
-    await activate(page.getByRole('button', { name: '更新电势' }));
-    await page.locator('.voltage').filter({ hasText: '1.0704' }).waitFor();
-
-    await activate(page.getByRole('link', { name: '返回 Framework Engine 首页' }));
-    await activate(stories.getByRole('link', { name: '灯塔值守', exact: true }));
-    await page.getByRole('heading', { level: 1, name: '灯塔值守' }).waitFor();
-    await activate(page.getByRole('button', { name: '修复主灯' }));
-    await page.reload();
-    await page.getByRole('button', { name: '继续守灯' }).waitFor();
+    assert.equal(await chemistry.getByRole('link').count(), 2, 'chemistry section has only CF and CF Literature');
+    assert.equal(await page.getByRole('region', { name: '电化学' }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: '结构化学', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: '丹尼尔电池模型', exact: true }).count(), 0);
+    assert.equal(await page.getByRole('link', { name: '灯塔值守', exact: true }).count(), 0);
 
     await openCatalog();
     const storyLink = stories.getByRole('link', { name: '《无条件内鬼》', exact: true });
@@ -59,10 +51,10 @@ async function verify(browser, target, [name, options]) {
     assert.equal(await page.locator('#designRevealBtn').isVisible(), false);
 
     await openCatalog();
+    await page.goto(new URL('./playground/structure.html#chapter-4', target).href);
+    await page.getByRole('heading', { level: 1, name: '结构化学', exact: true }).waitFor();
+    await page.waitForFunction(() => location.hash === '#chapter-4');
     const courseRoot = 'https://yangzhexi381-dot.github.io/Chemistry-Framework/#learn/';
-    assert.equal(await knowledge.getByRole('link', { name: '结构化学', exact: true }).count(), 1);
-    assert.equal(await experiments.getByRole('link', { name: /结构化学/ }).count(), 0);
-    await activate(knowledge.getByRole('link', { name: '结构化学', exact: true }));
     const chapterDirectory = page.getByRole('region', { name: '从量子到分子' });
     for (const chapter of [4, 5, 6]) {
       assert.equal(await chapterDirectory.getByRole('link', { name: `阅读第 ${chapter} 章` }).getAttribute('href'), courseRoot + `sc.${chapter}.1`);
