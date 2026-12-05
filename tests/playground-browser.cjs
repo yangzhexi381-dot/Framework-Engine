@@ -23,7 +23,23 @@ async function verify(browser, target, [name, options]) {
     };
 
     await openCatalog();
-    const storyLink = page.locator('a[href="./playground/story.html"]');
+    const chemistry = page.getByRole('region', { name: '化学与科研' });
+    const stories = page.getByRole('region', { name: '互动叙事' });
+    await activate(chemistry.getByRole('link', { name: '打开电池模型' }));
+    await page.getByRole('heading', { level: 1, name: 'Daniell 电池' }).waitFor();
+    await page.locator('input[name="aZn2"]').fill('10');
+    await activate(page.getByRole('button', { name: '更新电势' }));
+    await page.locator('.voltage').filter({ hasText: '1.0704' }).waitFor();
+
+    await activate(page.getByRole('link', { name: '返回 Framework Engine 首页' }));
+    await activate(stories.getByRole('link', { name: '进入灯塔值守' }));
+    await page.getByRole('heading', { level: 1, name: '灯塔值守' }).waitFor();
+    await activate(page.getByRole('button', { name: '修复主灯' }));
+    await page.reload();
+    await page.getByRole('button', { name: '继续守灯' }).waitFor();
+
+    await openCatalog();
+    const storyLink = stories.getByRole('link', { name: '开始互动故事' });
     await activate(storyLink);
     await activate(page.locator('#newBtn'));
     await page.locator('#dialogueBox').waitFor();
@@ -39,13 +55,13 @@ async function verify(browser, target, [name, options]) {
     assert.equal(await page.locator('#designRevealBtn').isVisible(), false);
 
     await openCatalog();
-    await activate(page.locator('a[href="./playground/structure.html"]'));
+    await activate(chemistry.getByRole('link', { name: '打开结构化学实验室' }));
     await activate(page.locator('button[data-goto="1"]'));
     await page.locator('#nBox').fill('5');
     assert.equal(await page.locator('#boxNodes').textContent(), '4');
     assert.equal(await page.locator('#boxEnergy').textContent(), '25 E₁');
     assert.deepEqual(errors, []);
-    console.log(`${name} passed: catalog, Story save and structural chemistry (${options.viewport.width}px)`);
+    console.log(`${name} passed: categories, direct demos, Story save and structural chemistry (${options.viewport.width}px)`);
   } finally {
     await context.close();
   }

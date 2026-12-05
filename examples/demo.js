@@ -60,7 +60,7 @@ function render() {
   const active = apps.find(app => app.id === engine.activeId);
   root.innerHTML = `
     <header>
-      <strong>Framework Engine</strong>
+      <a class="home" href="../" aria-label="返回 Framework Engine 首页">Framework Engine</a>
       <label>示例 <select id="framework">${apps.map(app =>
         `<option value="${escape(app.id)}" ${app === active ? 'selected' : ''}>${escape(app.name)}</option>`
       ).join('')}</select></label>
@@ -133,4 +133,6 @@ root.addEventListener('change', async event => {
 
 engine.events.subscribe('framework:loaded', render);
 engine.events.subscribe('state:changed', render);
-engine.load('chemistry');
+const requested = new URLSearchParams(window.location.search).get('framework');
+const initial = engine.list().find(app => app.id === requested);
+engine.load(initial?.id ?? 'chemistry');

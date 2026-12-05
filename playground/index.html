@@ -15,7 +15,8 @@
       <a class="brand" href="./"><span class="monogram" aria-hidden="true">F<span>.</span></span>Framework Engine</a>
       <nav aria-label="主导航">
         <a href="#worlds">虚拟世界</a>
-        <a href="#frameworks">应用与实验</a>
+        <a href="#chemistry">化学与科研</a>
+        <a href="#stories">互动叙事</a>
       </nav>
     </div>
   </header>
@@ -53,42 +54,55 @@
       </div>
     </section>
 
-    <section id="frameworks" aria-labelledby="frameworks-title">
-      <div class="section-head"><h2 id="frameworks-title">应用与实验</h2></div>
-      <div class="app-grid">
-        <article class="app-card">
-          <span class="app-mark chemistry" aria-hidden="true">CF</span>
-          <h3 lang="en">Chemistry Framework</h3>
-          <p>化学知识网络、科研文献工作台与科学模型。</p>
-          <div class="card-links">
-            <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/">打开化学工作台</a>
-            <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html">CF Literature</a>
-          </div>
-        </article>
-        <article class="app-card">
-          <span class="app-mark story" aria-hidden="true">SF</span>
-          <h3 lang="en">Story Framework</h3>
-          <p>在《无条件内鬼》中探索分支剧情和多周目。</p>
-          <div class="card-links">
-            <a href="./playground/story.html">开始互动故事</a>
-          </div>
-        </article>
-        <article class="app-card">
-          <span class="app-mark structure" aria-hidden="true">ψ</span>
-          <h3>结构化学实验室</h3>
-          <p>交互探索原子轨道、分子轨道、光谱和对称性。</p>
-          <div class="card-links">
-            <a href="./playground/structure.html">打开结构化学实验室</a>
-          </div>
-        </article>
-        <article class="app-card">
-          <span class="app-mark engine" aria-hidden="true">FE</span>
-          <h3>引擎演示</h3>
-          <p>试用 Daniell 电池模型与「灯塔值守」剧情。</p>
-          <div class="card-links"><a href="./examples/">打开引擎演示</a></div>
-        </article>
-      </div>
-    </section>
+    <div id="frameworks">
+      <section id="chemistry" class="project-section" aria-labelledby="chemistry-title">
+        <div class="section-head"><h2 id="chemistry-title">化学与科研</h2></div>
+        <div class="app-grid">
+          <article class="app-card">
+            <span class="app-mark chemistry" aria-hidden="true">CF</span>
+            <h3 lang="en">Chemistry Framework</h3>
+            <p>在知识网络中查找概念、验证化学问题，使用科学计算模型。</p>
+            <div class="card-links"><a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/">打开化学工作台</a></div>
+          </article>
+          <article class="app-card">
+            <span class="app-mark chemistry" aria-hidden="true">文</span>
+            <h3 lang="en">CF Literature</h3>
+            <p>导入和阅读 PDF，翻译、批注并关联知识节点。</p>
+            <div class="card-links"><a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html">打开文献阅读器</a></div>
+          </article>
+          <article class="app-card">
+            <span class="app-mark structure" aria-hidden="true">ψ</span>
+            <h3>结构化学实验室</h3>
+            <p>交互探索原子轨道、分子轨道、光谱和对称性。</p>
+            <div class="card-links"><a href="./playground/structure.html">打开结构化学实验室</a></div>
+          </article>
+          <article class="app-card">
+            <span class="app-mark structure" aria-hidden="true">Zn</span>
+            <h3>丹尼尔电池模型</h3>
+            <p>调节温度和离子活度，用 Nernst 方程计算电池电势。</p>
+            <div class="card-links"><a href="./examples/?framework=chemistry">打开电池模型</a></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="stories" class="project-section" aria-labelledby="stories-title">
+        <div class="section-head"><h2 id="stories-title">互动叙事</h2></div>
+        <div class="app-grid story-grid">
+          <article class="app-card">
+            <span class="app-mark story" aria-hidden="true">SF</span>
+            <h3>《无条件内鬼》</h3>
+            <p>Story Framework 的互动小说，支持分支剧情与多周目。</p>
+            <div class="card-links"><a href="./playground/story.html">开始互动故事</a></div>
+          </article>
+          <article class="app-card">
+            <span class="app-mark story" aria-hidden="true">灯</span>
+            <h3>灯塔值守</h3>
+            <p>风暴切断了电力。在点亮灯塔与发出求援信号之间作出选择。</p>
+            <div class="card-links"><a href="./examples/?framework=story">进入灯塔值守</a></div>
+          </article>
+        </div>
+      </section>
+    </div>
   </main>
   <footer class="wrap footer"><a href="./">Framework Engine</a></footer>
 </body>

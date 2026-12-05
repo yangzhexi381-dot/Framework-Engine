@@ -19,7 +19,9 @@ test('static build preserves the demo route and local module graph without publi
     assert.equal(result.status, 0, result.stderr);
 
     const rootPage = await readFile(path.join(output, 'index.html'), 'utf8');
-    assert.ok(rootPage.includes('href="./examples/"'));
+    for (const framework of ['chemistry', 'story']) {
+      assert.ok(rootPage.includes(`href="./examples/?framework=${framework}"`));
+    }
     assert.ok(rootPage.includes('href="./studio/"'));
     assert.ok(rootPage.includes('href="https://yangzhexi381-dot.github.io/Chemistry-Framework/"'));
     for (const world of ['last-summer', 'two-seventeen']) {
