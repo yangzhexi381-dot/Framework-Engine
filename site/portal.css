@@ -58,7 +58,6 @@ a:focus-visible { outline: 2px solid #ded0ff; outline-offset: 4px; }
   letter-spacing: -.074em;
   text-wrap: balance;
 }
-.hero p { margin: 1rem 0 0; font-size: clamp(1rem, 1.45vw, 1.2rem); color: var(--muted); line-height: 1.65; }
 section { scroll-margin-top: 1.3rem; }
 .section-head { justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: 1rem; }
 .section-head h2 { margin: 0; font-size: clamp(1.4rem, 2.7vw, 1.9rem); letter-spacing: -.035em; }
@@ -117,41 +116,47 @@ section { scroll-margin-top: 1.3rem; }
 .world:hover .play { background: #f3eafa; color: #191223; }
 .triangle { border-top: .31rem solid transparent; border-bottom: .31rem solid transparent; border-left: .47rem solid currentColor; }
 .project-section { margin-top: clamp(2.4rem, 3.65vw, 3.25rem); }
-.app-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
-.story-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.app-card {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  border: 1px solid var(--stroke);
-  background: #171924;
-  padding: 1.12rem 1.2rem .9rem;
-  border-radius: .95rem;
-}
-.app-mark {
+.project-groups {
   display: grid;
-  place-items: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  border-radius: .68rem;
-  font-size: .92rem;
-  font-weight: 730;
-  background: #29364b;
-  color: #b9d5fb;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
-.chemistry { background: #193938; color: #a8ead4; }
-.story { background: #38264a; color: #e1c1fb; }
-.structure { background: #292b50; color: #c6cbff; font: 1.55rem Georgia, serif; }
-.app-card h3 { margin: .85rem 0 .35rem; font-size: 1.12rem; line-height: 1.35; }
-.app-card p { margin: 0 0 .75rem; color: var(--muted); font-size: .93rem; line-height: 1.6; }
-.card-links { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: auto; }
-.card-links a { color: var(--accent); display: flex; align-items: center; min-height: 2.75rem; font-size: .9rem; }
-.card-links a:hover { text-decoration: underline; text-underline-offset: .3rem; }
+.project-group, .story-list {
+  border: 1px solid var(--stroke);
+  border-radius: .95rem;
+  background: #171924;
+}
+.project-group h3 {
+  margin: 0;
+  padding: .85rem 1.2rem;
+  border-bottom: 1px solid var(--stroke);
+  color: var(--muted);
+  font-size: .92rem;
+  font-weight: 650;
+}
+.entry-list { margin: 0; padding: 0; list-style: none; }
+.entry-list li + li { border-top: 1px solid var(--stroke); }
+.entry-list li { min-width: 0; }
+.entry-list a {
+  display: grid;
+  align-content: center;
+  min-height: 4.75rem;
+  gap: .2rem;
+  padding: .82rem 1.2rem;
+  color: var(--accent);
+}
+.entry-list a:hover, .entry-list a:focus-visible { background: #ffffff08; }
+.entry-list a:hover .entry-title { text-decoration: underline; text-underline-offset: .2rem; }
+.entry-title { font-size: 1.04rem; font-weight: 670; }
+.entry-detail { color: var(--muted); font-size: .9rem; line-height: 1.55; }
+.stories { --accent: #e1c1fb; }
+@media (min-width: 691px) {
+  .story-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .story-list li + li { border-top: 0; border-inline-start: 1px solid var(--stroke); }
+}
 .footer { margin-top: 3rem; padding: 1.1rem 0 1.85rem; border-top: 1px solid var(--stroke); color: var(--muted); font-size: .875rem; }
 @media (max-width: 940px) {
   .wrap { width: min(76rem, calc(100% - 3rem)); }
-  .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 690px) {
   .wrap { width: calc(100% - 2rem); }
@@ -161,12 +166,10 @@ section { scroll-margin-top: 1.3rem; }
   .top nav { font-size: .79rem; gap: .75rem; }
   .world-grid { grid-template-columns: 1fr; gap: .75rem; }
   .world { min-height: clamp(12.7rem, 49vw, 20rem); }
-  .app-grid { gap: .75rem; }
-  .app-card { padding: .9rem .85rem .65rem; }
+  .project-groups { grid-template-columns: 1fr; gap: .75rem; }
 }
 @media (max-width: 365px) {
   .top nav { width: 100%; }
-  .app-grid { grid-template-columns: 1fr; }
   .world { padding: .9rem; }
   .world h3 { font-size: 2rem; }
   .play { padding-inline: .62rem; }
