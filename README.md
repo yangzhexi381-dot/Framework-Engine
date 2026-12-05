@@ -8,6 +8,8 @@ Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、�
 
 状态保存在当前浏览器的 `localStorage`。使用同一浏览器、同一站点地址刷新会恢复示例状态。首次打开 HTTPS 在线版会使用独立于本地开发地址的存档空间。换设备或浏览器时，先导出 JSON，再在另一端打开同一示例并导入。应用没有跨设备自动同步。
 
+「化学与科研」中的结构化学实验室提供第 4–6 章教材入口。正文、推导和自测由 [Chemistry Framework](https://yangzhexi381-dot.github.io/Chemistry-Framework/#learn/sc.4.1) 管理。交互实验与对应小节可以互相参照。
+
 ## 运行
 
 需要 Node.js 22 或更新版本，无运行时第三方依赖。

@@ -59,7 +59,14 @@ async function verify(browser, target, [name, options]) {
     assert.equal(await page.locator('#designRevealBtn').isVisible(), false);
 
     await openCatalog();
+    const courseRoot = 'https://yangzhexi381-dot.github.io/Chemistry-Framework/#learn/';
+    assert.equal(await knowledge.getByRole('link', { name: '结构化学教材 · 第 4–6 章' }).getAttribute('href'), courseRoot + 'sc.4.1');
     await activate(experiments.getByRole('link', { name: '结构化学实验室', exact: true }));
+    const chapterDirectory = page.getByRole('region', { name: '结构化学教材 · 第 4–6 章' });
+    for (const [chapter, label] of [[4, '分子对称性'], [5, '多原子分子'], [6, '配位化合物']]) {
+      assert.equal(await chapterDirectory.getByRole('link', { name: `第 ${chapter} 章 · ${label}` }).getAttribute('href'), courseRoot + `sc.${chapter}.1`);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     await activate(page.locator('button[data-goto="1"]'));
     await page.locator('#nBox').fill('5');
     assert.equal(await page.locator('#boxNodes').textContent(), '4');
