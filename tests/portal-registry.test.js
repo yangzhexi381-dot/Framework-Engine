@@ -14,6 +14,16 @@ test('registry generates the checked-in accessible portal and preserves every en
   }
   for (const c of registry.categories) assert.ok(html.includes('href="#' + c.id + '"'));
 });
+test('public chemistry directory contains only CF and CF Literature', () => {
+  const chemistry = registry.apps.filter(app => app.category === 'chemistry');
+  assert.deepEqual(chemistry.map(app => app.id), ['cf', 'literature']);
+  assert.deepEqual(registry.categories.find(category => category.id === 'chemistry').groups.map(group => group.id), ['knowledge']);
+  assert.equal(registry.apps.some(app => ['structure', 'daniell', 'lighthouse'].includes(app.id)), false);
+  assert.equal(registry.apps.some(app => app.title === '灯塔值守'), false);
+  assert.equal(registry.apps.some(app => app.id === 'traitor'), true);
+  assert.equal(registry.apps.some(app => app.category === 'worlds' && app.id === 'last-summer'), true);
+  assert.equal(registry.apps.some(app => app.category === 'worlds' && app.id === 'two-seventeen'), true);
+});
 test('rejects duplicate IDs, missing group, unsafe URLs and parent cycles', () => {
   for (const mutate of [
     r => r.apps.push({...r.apps[0]}),

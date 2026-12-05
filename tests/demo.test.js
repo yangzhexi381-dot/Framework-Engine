@@ -18,7 +18,7 @@ function request(url, method = 'GET') {
   });
 }
 
-test('the demo and its real ES module entry points are served with browser-compatible MIME types', async () => {
+test('the site preserves old example URLs as compatibility redirects', async () => {
   const root = await request('/');
   assert.equal(root.status, 200);
   assert.match(root.body, /href="\.\/studio\/\?world=last-summer"/);
@@ -26,12 +26,14 @@ test('the demo and its real ES module entry points are served with browser-compa
   assert.equal(html.status, 200);
   assert.match(html.headers['Content-Type'], /^text\/html/);
   assert.match(html.body, /type="module" src="\.\/demo\.js"/);
+  assert.match(html.body, /示例入口已迁移/);
+  assert.match(html.body, /#model\.daniell/);
   const demo = await request('/examples/demo.js');
   assert.match(demo.headers['Content-Type'], /^text\/javascript/);
-  assert.match(demo.body, /import \{ FrameworkEngine \} from '\.\.\/src\/index\.js'/);
-  const engine = await request('/src/index.js');
-  assert.equal(engine.status, 200);
-  assert.match(engine.body, /FrameworkEngine/);
+  assert.match(demo.body, /Chemistry-Framework\/#model\.daniell/);
+  assert.match(demo.body, /playground\/story\.html/);
+  assert.match(demo.body, /window\.location\.replace/);
+  assert.doesNotMatch(demo.body, /灯塔值守/);
 });
 
 test('the demo server limits routes to static app resources', async () => {

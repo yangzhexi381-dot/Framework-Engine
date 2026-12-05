@@ -4,11 +4,11 @@ Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、�
 
 ## Framework Engine 网站
 
-[打开 Framework Engine](https://yangzhexi381-dot.github.io/Framework-Engine/)。网站由本仓库的 `main` 自动发布，包含学习与阅读、电化学、互动叙事和虚拟世界。
+[打开 Framework Engine](https://yangzhexi381-dot.github.io/Framework-Engine/)。本仓库的 `main` 分支自动发布网站，提供 Worlds Between Studio、Chemistry Framework、CF Literature 和 Story Framework 互动小说。
 
 状态保存在当前浏览器的 `localStorage`。使用同一浏览器、同一站点地址刷新会恢复示例状态。首次打开 HTTPS 在线版会使用独立于本地开发地址的存档空间。换设备或浏览器时，先导出 JSON，再在另一端打开同一示例并导入。应用没有跨设备自动同步。
 
-「化学与科研」中的「结构化学」将第 1–3 章交互基础和第 4–6 章教材进阶组织为统一学习路径。正文、推导和自测由 Chemistry Framework 管理，原有交互模型保留。
+首页的「化学与科研」区只列 Chemistry Framework 与 CF Literature。结构化学正文与阅读路径由 CF 维护；旧的 FE 结构化学地址仍可用于已保存的专题链接，但不再作为独立首页入口。
 
 ## 运行
 
@@ -19,11 +19,11 @@ npm ci
 npm start
 ```
 
-打开 <http://127.0.0.1:8000/>。可以调整 Daniell 电池参数，或切换到「灯塔值守」推进剧情。两项示例共享 FE 的状态管理和事件总线，各自的进度可以在这个浏览器恢复，也可以导出和导入 JSON。使用相同的地址和端口才能访问同一浏览器存档。
+打开 <http://127.0.0.1:8000/>。首页提供两个虚拟世界和当前维护的应用入口。早期 `/examples/?framework=chemistry` 地址转到 CF 的 Daniell 模型，`?framework=story` 转到 Story Framework 互动小说。
 
 ## 门户应用目录
 
-新增入口时维护 `portal/apps.json`，运行 `npm run portal:generate` 和 `npm run portal:check`。首页及公开的 `apps.json` 由同一份清单产生；所有现有入口和存档保持兼容。分类与所属关系见[架构说明](docs/ARCHITECTURE.md)。
+新增入口时维护 `portal/apps.json`，运行 `npm run portal:generate` 和 `npm run portal:check`。首页及公开的 `apps.json` 由同一份清单产生；退休入口的旧网址由兼容重定向保留。分类与所属关系见[架构说明](docs/ARCHITECTURE.md)。
 
 ## 开发与测试
 
@@ -45,7 +45,7 @@ npm run test:cf -- ../Chemistry-Framework
 | `src/data/` | JSON 文档、状态更新和持久化 |
 | `src/adapters/` | 领域应用与 CF 查询记录适配器 |
 | `src/models/` 和 `src/ui/` | 演示计算和通用界面辅助 |
-| `examples/` | 实际调用 FE 的两个浏览器示例 |
+| `examples/` | 旧版示例网址的兼容重定向 |
 | `integrations/chemistry/` | CF 补丁、私有测试树构建和集成测试 |
 | `integrations/story/` | 将现有 Story Framework 试点接入 FE，并生成单文件离线版本 |
 

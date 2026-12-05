@@ -15,10 +15,6 @@
         {
           "id": "knowledge",
           "title": "学习与阅读"
-        },
-        {
-          "id": "experiments",
-          "title": "电化学"
         }
       ]
     },
@@ -86,38 +82,11 @@
       "lang": "en"
     },
     {
-      "id": "structure",
-      "category": "chemistry",
-      "title": "结构化学",
-      "description": "从量子态、原子轨道到分子对称性与配位场。第 1–6 章，边学边探索。",
-      "href": "./playground/structure.html",
-      "launch": "local",
-      "group": "knowledge",
-      "parent": "cf"
-    },
-    {
-      "id": "daniell",
-      "category": "chemistry",
-      "title": "丹尼尔电池模型",
-      "description": "调节温度和离子活度，计算电池电势。",
-      "href": "./examples/?framework=chemistry",
-      "launch": "local",
-      "group": "experiments"
-    },
-    {
       "id": "traitor",
       "category": "stories",
       "title": "《无条件内鬼》",
       "description": "Story Framework 的多周目互动小说。",
       "href": "./playground/story.html",
-      "launch": "local"
-    },
-    {
-      "id": "lighthouse",
-      "category": "stories",
-      "title": "灯塔值守",
-      "description": "在风暴中选择点亮灯塔或发出求援信号。",
-      "href": "./examples/?framework=story",
       "launch": "local"
     }
   ]

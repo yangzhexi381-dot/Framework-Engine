@@ -22,9 +22,11 @@ test('static build preserves the demo route and local module graph without publi
     const catalog = JSON.parse(await readFile(path.join(output, 'apps.json'), 'utf8'));
     assert.deepEqual(catalog, JSON.parse(await readFile(path.join(projectRoot, 'portal/apps.json'), 'utf8')));
     for (const app of catalog.apps) assert.ok(rootPage.includes('href="' + app.href + '"'));
-    for (const framework of ['chemistry', 'story']) {
-      assert.ok(rootPage.includes(`href="./examples/?framework=${framework}"`));
+    for (const retiredApp of ['结构化学', '丹尼尔电池模型', '灯塔值守']) {
+      assert.equal(rootPage.includes(retiredApp), false, `${retiredApp} is absent from the public portal`);
     }
+    assert.ok(rootPage.includes('href="https://yangzhexi381-dot.github.io/Chemistry-Framework/"'));
+    assert.ok(rootPage.includes('href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html"'));
     assert.ok(rootPage.includes('href="./studio/"'));
     assert.ok(rootPage.includes('href="https://yangzhexi381-dot.github.io/Chemistry-Framework/"'));
     for (const world of ['last-summer', 'two-seventeen']) {
@@ -32,7 +34,7 @@ test('static build preserves the demo route and local module graph without publi
       assert.ok((await stat(path.join(output, 'studio/worlds', world, 'index.html'))).isFile());
       assert.ok((await stat(path.join(output, 'media', world + '.webp'))).isFile());
     }
-    for (const name of ['story.html', 'structure.html']) {
+    for (const name of ['story.html']) {
       assert.ok(rootPage.includes(`href="./playground/${name}"`));
       const relativePath = path.join('playground', name);
       assert.deepEqual(
@@ -40,6 +42,8 @@ test('static build preserves the demo route and local module graph without publi
         await readFile(path.join(projectRoot, relativePath))
       );
     }
+    assert.equal(rootPage.includes('href="./playground/structure.html"'), false);
+    assert.ok((await stat(path.join(output, 'playground/structure.html'))).isFile());
     assert.ok((await stat(path.join(output, 'examples/index.html'))).isFile());
     assert.ok((await stat(path.join(output, 'examples/demo.js'))).isFile());
     assert.ok((await stat(path.join(output, 'examples/style.css'))).isFile());
@@ -51,10 +55,10 @@ test('static build preserves the demo route and local module graph without publi
     }
 
     const demo = await readFile(path.join(output, 'examples/demo.js'), 'utf8');
-    assert.match(demo, /\.\.\/src\/index\.js/);
-    assert.ok((await stat(path.join(output, 'src/index.js'))).isFile());
-    assert.ok((await stat(path.join(output, 'src/adapters/chemistry/demo-app.js'))).isFile());
-    assert.ok((await stat(path.join(output, 'src/adapters/story/story.js'))).isFile());
+    assert.match(demo, /Chemistry-Framework\/#model\.daniell/);
+    assert.match(demo, /playground\/story\.html/);
+    assert.doesNotMatch(demo, /灯塔值守/);
+    assert.ok((await stat(path.join(output, 'playground/story.html'))).isFile());
 
     for (const forbidden of ['package.json', 'README.md', 'tests', 'integrations', '.github', 'scripts', 'portal']) {
       await assert.rejects(stat(path.join(output, forbidden)));
