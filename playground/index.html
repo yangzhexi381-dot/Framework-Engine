@@ -3,84 +3,93 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="试玩 Framework Engine 的互动故事与结构化学实验室。">
-  <title>Framework Engine 试玩</title>
-  <style>
-    :root {
-      color-scheme: light;
-      color: #182c31;
-      background: #f5f7f4;
-      font: 16px/1.65 system-ui, "Noto Sans SC", sans-serif;
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; }
-    .wrap { width: min(100% - 2rem, 66rem); margin: 0 auto; }
-    header { border-bottom: 1px solid #dbe3dc; }
-    header .wrap { min-height: 4rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-    header strong { font-size: 0.95rem; letter-spacing: 0.01em; }
-    a { color: #1b614c; text-underline-offset: 0.2em; }
-    a:focus-visible { outline: 3px solid #086a50; outline-offset: 4px; }
-    main { padding-block: clamp(2.3rem, 8vw, 5.2rem) 4rem; }
-    h1 { font-size: clamp(2.35rem, 6.5vw, 4rem); line-height: 1.12; margin: 0 0 1rem; }
-    .intro { color: #455858; margin: 0 0 2.4rem; }
-    .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
-    article {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      padding: 1.35rem;
-      border: 1px solid #d8e3d9;
-      border-radius: 1rem;
-      background: #fff;
-    }
-    h2 { margin: 0 0 0.55rem; font-size: 1.25rem; line-height: 1.35; }
-    article p { margin: 0 0 1.3rem; color: #435758; }
-    .launch {
-      display: inline-flex;
-      align-items: center;
-      min-height: 2.75rem;
-      padding: 0.55rem 0.88rem;
-      margin-top: auto;
-      border-radius: 0.46rem;
-      background: #185944;
-      color: white;
-      font-weight: 650;
-      text-decoration: none;
-    }
-    .launch:hover { background: #113e30; }
-    @media (max-width: 780px) {
-      .grid { grid-template-columns: 1fr; }
-    }
-  </style>
+  <meta name="theme-color" content="#0e1017">
+  <meta name="description" content="Framework Engine 的项目入口。探索两个三维世界，打开化学知识库、结构化学实验室和互动叙事。">
+  <title>Framework Engine｜项目总览</title>
+  <link rel="stylesheet" href="./portal.css">
 </head>
 <body>
-  <header>
-    <div class="wrap">
-      <strong>Framework Engine</strong>
-      <a href="https://github.com/yangzhexi381-dot/Framework-Engine">查看源码</a>
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="./"><span class="monogram" aria-hidden="true">F<span>.</span></span>Framework Engine</a>
+      <nav aria-label="主导航">
+        <a href="#worlds">虚拟世界</a>
+        <a href="#frameworks">应用与实验</a>
+      </nav>
     </div>
   </header>
-  <main class="wrap">
-    <h1>试玩</h1>
-    <p class="intro">选一个互动体验，在浏览器里直接开始。</p>
-    <section class="grid" aria-label="试玩项目">
-      <article>
-        <h2>无条件内鬼</h2>
-        <p>跟随剧情作出选择、收集线索，探索不同结局。进度保存在当前浏览器。</p>
-        <a class="launch" href="./playground/story.html">开始游戏</a>
-      </article>
-      <article>
-        <h2>结构化学交互实验室</h2>
-        <p>动手调节参数，观察势阱、原子轨道、能级耦合、光谱、对称性和 Hückel 模型。</p>
-        <a class="launch" href="./playground/structure.html">进入实验室</a>
-      </article>
-      <article>
-        <h2>Daniell 电池与灯塔值守</h2>
-        <p>改变电池条件计算电势，或者进入灯塔故事体验分支选择。</p>
-        <a class="launch" href="./examples/">打开基础示例</a>
-      </article>
+  <main class="wrap" id="main">
+    <header class="hero">
+      <h1>Framework Engine</h1>
+      <p>从化学知识与互动叙事，到可以亲自走进去的三维世界。</p>
+    </header>
+
+    <section id="worlds" aria-labelledby="worlds-title">
+      <div class="section-head">
+        <div>
+          <h2 id="worlds-title">虚拟世界</h2>
+          <p>Worlds Between Studio</p>
+        </div>
+        <a class="subtle-button" href="./studio/">打开世界大厅</a>
+      </div>
+      <div class="world-grid">
+        <a class="world sunset" href="./studio/?world=last-summer" aria-label="进入夏日小镇">
+          <img src="./media/last-summer.webp" alt="" width="960" height="492">
+          <div class="world-copy">
+            <h3 lang="en">Last Summer</h3>
+            <p>夏日小镇 · 沿海街巷与暮色</p>
+          </div>
+          <span class="play" aria-hidden="true"><span class="triangle"></span>进入世界</span>
+        </a>
+        <a class="world night" href="./studio/?world=two-seventeen" aria-label="进入 2:17 AM">
+          <img src="./media/two-seventeen.webp" alt="" width="960" height="492">
+          <div class="world-copy">
+            <h3 lang="en">2:17 AM</h3>
+            <p>凌晨两点十七分 · 雨夜街道与霓虹</p>
+          </div>
+          <span class="play" aria-hidden="true"><span class="triangle"></span>进入世界</span>
+        </a>
+      </div>
+    </section>
+
+    <section id="frameworks" aria-labelledby="frameworks-title">
+      <div class="section-head"><h2 id="frameworks-title">应用与实验</h2></div>
+      <div class="app-grid">
+        <article class="app-card">
+          <span class="app-mark chemistry" aria-hidden="true">CF</span>
+          <h3 lang="en">Chemistry Framework</h3>
+          <p>化学知识网络、科研文献工作台与科学模型。</p>
+          <div class="card-links">
+            <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/">打开化学工作台</a>
+            <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html">CF Literature</a>
+          </div>
+        </article>
+        <article class="app-card">
+          <span class="app-mark story" aria-hidden="true">SF</span>
+          <h3 lang="en">Story Framework</h3>
+          <p>在《无条件内鬼》中探索分支剧情和多周目。</p>
+          <div class="card-links">
+            <a href="./playground/story.html">开始互动故事</a>
+          </div>
+        </article>
+        <article class="app-card">
+          <span class="app-mark structure" aria-hidden="true">ψ</span>
+          <h3>结构化学实验室</h3>
+          <p>交互探索原子轨道、分子轨道、光谱和对称性。</p>
+          <div class="card-links">
+            <a href="./playground/structure.html">打开结构化学实验室</a>
+          </div>
+        </article>
+        <article class="app-card">
+          <span class="app-mark engine" aria-hidden="true">FE</span>
+          <h3>引擎演示</h3>
+          <p>试用 Daniell 电池模型与「灯塔值守」剧情。</p>
+          <div class="card-links"><a href="./examples/">打开引擎演示</a></div>
+        </article>
+      </div>
     </section>
   </main>
+  <footer class="wrap footer"><a href="./">Framework Engine</a></footer>
 </body>
 </html>

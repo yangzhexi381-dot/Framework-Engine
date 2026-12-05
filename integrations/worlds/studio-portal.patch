@@ -1,0 +1,34 @@
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -25,7 +25,7 @@
+       <button data-panel="director">Director Studio</button>
+       <button data-panel="moments">My Moments</button>
+     </nav>
+-    <div class="mast-right"><button data-panel="settings">Settings</button></div>
++    <div class="mast-right"><a class="engine-home" href="../">Framework Engine</a><button data-panel="settings">Settings</button></div>
+   </header>
+   <main>
+     <section id="library">
+@@ -434,3 +434,12 @@
+   if (event.key === 'Escape') shortcut('escape')
+   if (event.key.toLowerCase() === 'h') shortcut('clean')
+ })
++
++const requestedWorld = new URL(window.location.href).searchParams.get('world')
++const directWorld = worlds.find(world => world.id === requestedWorld)
++if (directWorld) {
++  const galleryUrl = new URL(window.location.href)
++  galleryUrl.searchParams.delete('world')
++  window.history.replaceState(null, '', galleryUrl)
++  run(() => enter(directWorld))
++}
+--- a/src/style.css
++++ b/src/style.css
+@@ -124,3 +124,7 @@
+ .world-card-copy h2 { color:#f7e7de; }
+ .world-card button { display:inline-flex; gap:1.5rem; justify-content:space-between; margin-top:.8rem; }
+ @media(max-width:900px) { .world-card { min-height:22rem; } }
++
++.mast-right { align-items: center; }
++.mast-right .engine-home { padding: .6rem .35rem; font-size: .84rem; white-space: nowrap; }
++.mast-right .engine-home:hover { color: var(--paper); }
