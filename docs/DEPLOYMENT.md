@@ -19,3 +19,7 @@
 首页源码位于 `playground/index.html`，`/examples/` 保留原有引擎演示入口。Chemistry Framework 和 CF Literature 使用原有线上地址，文献库和存档沿用原站浏览器数据。
 
 `site/studio/` 收录 Worlds Between Studio v0.2 的可部署浏览器产物和这两个作品的原始离线版本。工作室在原有的世界库基础上增加返回 FE 首页的链接，并读取 `?world=last-summer` 或 `?world=two-seventeen`，调用原有的场景加载方法直达对应世界。更新工作室时，在 Worlds Between Studio 的源码目录应用 `integrations/worlds/studio-portal.patch`，再运行工作室的 `npm run build`，用它的 `dist/` 替换此目录。两张封面取自实际场景。
+
+## 跨项目入口回归
+
+浏览器验收从 FE 首页分别进入两个真实世界，检查 iframe 路径、运行时 ready 握手、可见 canvas 以及返回大厅和 FE 的操作；桌面 Chromium 使用软件 WebGL，真实手机 GPU 体验仍需实机检查。`scripts/check-cf-portal.mjs` 从 CF checkout 的当前 HEAD 检查教材入口、课节 ID 和文献阅读器文件。现有固定提交的适配器回归保持独立，不将旧版本测试误作最新教材验收。

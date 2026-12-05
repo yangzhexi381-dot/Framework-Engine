@@ -78,11 +78,55 @@ async function verify(browser, target, [name, options]) {
   }
 }
 
+
+async function verifyWorldEntries(browser, target) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    const page = await context.newPage();
+    for (const [id, label, title] of [
+      ['last-summer', '进入夏日小镇', 'Last Summer'],
+      ['two-seventeen', '进入 2:17 AM', '2:17 AM']
+    ]) {
+      const errors = [];
+      const recordError = error => errors.push(error.message);
+      page.on('pageerror', recordError);
+      try {
+        assert.ok((await page.goto(target)).ok());
+        await page.getByRole('link', { name: label, exact: true }).click();
+        const frame = page.locator('#viewport iframe');
+        await frame.waitFor({ state: 'attached' });
+        assert.equal(await frame.getAttribute('title'), title);
+        const source = new URL(await frame.getAttribute('src'), page.url());
+        assert.equal(source.pathname, new URL('./studio/worlds/' + id + '/index.html', target).pathname);
+        // Require the real world runtime's ready handshake, not just the presence of a link.
+        await page.waitForFunction(() => {
+          const stage = document.querySelector('#stage');
+          const controls = document.querySelector('#stage-ui');
+          const status = document.querySelector('#stage-status');
+          return stage && !stage.hidden && controls && !controls.inert && status && status.hidden;
+        }, null, { timeout: 90000 });
+        await page.frameLocator('#viewport iframe').locator('canvas').first().waitFor({ state: 'visible', timeout: 15000 });
+        await page.getByRole('button', { name: /World Library/ }).click();
+        await page.locator('#library').waitFor({ state: 'visible' });
+        await page.getByRole('link', { name: 'Framework Engine', exact: true }).click();
+        await page.getByRole('heading', { level: 1, name: 'Framework Engine', exact: true }).waitFor();
+        assert.deepEqual(errors, [], id + ' browser errors');
+        console.log(id + ' passed: direct entry, real runtime ready, canvas and return to FE');
+      } finally {
+        page.off('pageerror', recordError);
+      }
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const target = process.env.FE_PLAYGROUND_URL ?? 'http://127.0.0.1:8000/';
-  const browser = await chromium.launch({ executablePath: process.env.FE_CHROMIUM });
+  const browser = await chromium.launch({ executablePath: process.env.FE_CHROMIUM, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   try {
     for (const profile of profiles) await verify(browser, target, profile);
+    await verifyWorldEntries(browser, target);
   } finally {
     await browser.close();
   }
