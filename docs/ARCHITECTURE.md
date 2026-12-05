@@ -28,3 +28,7 @@
 ## Story Framework
 
 离线构建器在试点的脚本入口装入 FE 存档适配器。适配器以 `createJsonDocument` 读写和删除原有存档、设置与周目记录。剧情运行器保有节点和分支、线索条件、界面及真结局后记。FE 现有演示和 CF 适配层仍使用此前的接口与存储格式。
+
+## 门户应用注册中心（v0.3 开发阶段）
+
+`portal/apps.json` 是公开应用目录的唯一人工维护来源。每个条目具备稳定 ID、分类、可选分组、标题、说明及 local/external 启动类型，`parent` 仅描述所属关系，不代表运行时依赖。`portal/index.template.html` 保留公共页面骨架；`npm run portal:generate` 生成可直接阅读的 `playground/index.html`。静态构建拒绝过期生成文件，并发布只包含公开目录数据的 `/apps.json`。本地服务器同样使用注册表生成门户。新增类别或应用无需重写导航。此目录与 `engine.modules` 的运行时依赖管理是两层独立结构，不修改现有存档键、应用协议或子项目源代码。

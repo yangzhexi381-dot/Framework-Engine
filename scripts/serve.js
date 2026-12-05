@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { loadPortal } from './portal-registry.mjs';
 
 const contentTypes = {
   html: 'text/html; charset=utf-8',
@@ -17,6 +18,17 @@ export async function serveDemo(req, res) {
     return;
   }
   const pathname = (req.url ?? '').split('?')[0];
+  if (pathname === '/apps.json' || pathname === '/' || pathname === '/index.html') {
+    try {
+      const { registry, html } = loadPortal();
+      const json = pathname === '/apps.json';
+      res.writeHead(200, { 'Content-Type': json ? 'application/json; charset=utf-8' : contentTypes.html });
+      res.end(req.method === 'HEAD' ? undefined : json ? JSON.stringify(registry, null, 2) + '\n' : html);
+    } catch {
+      res.writeHead(500).end();
+    }
+    return;
+  }
   const path = pathname.endsWith('/') ? pathname + 'index.html' : pathname;
   const match = /^\/(?:[a-z0-9-]+\/)*[a-z0-9_-]+\.(html|css|js|jpg|svg|webp)$/i.exec(path);
   if (!match) {
