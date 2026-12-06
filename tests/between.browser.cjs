@@ -7,6 +7,10 @@ const launch = {
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 };
 if (process.env.BETWEEN_BROWSER_PROXY) launch.proxy = { server: process.env.BETWEEN_BROWSER_PROXY };
+const hud = page => page.locator('#spatial-hud');
+async function openHud(page) {
+  if ((await hud(page).getAttribute('open')) === null) await hud(page).locator('summary').click();
+}
 const room = (page, name) => page.locator('#map-plan').getByRole('button', { name, exact: true });
 const assertRoute = (page, id) => page.waitForFunction(room => location.hash === `#space=${room}`, id);
 const action = (page, name) => page.locator('#location-actions').getByRole('link', { name, exact: true });
@@ -33,6 +37,11 @@ async function desktop(page) {
   const viewer = page.locator('#spatial-viewer');
   await viewer.locator('canvas').waitFor();
   await page.locator('[data-state="ready"]').waitFor();
+  assert.equal(await hud(page).getAttribute('open'), null);
+  const canvas = await viewer.locator('canvas').boundingBox();
+  assert.equal(canvas.x, 0);
+  assert.equal(canvas.width, await page.evaluate(() => document.documentElement.clientWidth));
+  assert.equal(canvas.height, await page.evaluate(() => innerHeight));
   await viewer.locator('canvas').focus();
   await page.keyboard.down('KeyW');
   await assertRoute(page, 'station');
@@ -40,13 +49,21 @@ async function desktop(page) {
   await page.keyboard.down('KeyS');
   await assertRoute(page, 'threshold');
   await page.keyboard.up('KeyS');
+  await openHud(page);
+  await page.locator('#movement-hint.faded').waitFor();
+  await page.getByRole('button', { name: '操作提示' }).click();
+  assert.equal(await hud(page).getAttribute('open'), null);
+  assert.equal(await page.locator('#movement-hint.faded').count(), 0);
+  await openHud(page);
   await room(page, '研究所').click();
   await assertRoute(page, 'institute');
   assert.match(await action(page, 'Chemistry Framework').getAttribute('href'), /\/Chemistry-Framework\/$/);
   assert.match(await action(page, 'CF Literature').getAttribute('href'), /\/literature\/read\.html$/);
   await page.reload();
   await page.locator('[data-state="ready"]').waitFor();
+  await openHud(page);
   assert.equal(await room(page, '研究所').getAttribute('aria-current'), 'location');
+  await openHud(page);
   await room(page, '叙事档案馆').click();
   assert.equal(await action(page, '《无条件内鬼》').getAttribute('href'), './playground/story.html');
   await page.goBack();
@@ -80,6 +97,7 @@ async function touch(page) {
   await page.waitForFunction(value => history.state.between.pose[1] < value - 0.75, before);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await cdp.detach();
+  await openHud(page);
   await room(page, '中央车站').tap();
   await assertRoute(page, 'station');
   await page.setViewportSize({ width: 844, height: 390 });
@@ -98,6 +116,7 @@ async function fallback(page) {
   });
   await page.reload();
   await page.locator('[data-state="unavailable"]').waitFor();
+  await openHud(page);
   await room(page, '叙事档案馆').click();
   await assertRoute(page, 'archive');
   await action(page, '《无条件内鬼》').waitFor();

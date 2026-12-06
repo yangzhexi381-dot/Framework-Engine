@@ -9,7 +9,8 @@ const contentTypes = {
   js: 'text/javascript; charset=utf-8',
   jpg: 'image/jpeg',
   svg: 'image/svg+xml',
-  webp: 'image/webp'
+  webp: 'image/webp',
+  woff2: 'font/woff2'
 };
 
 export async function serveDemo(req, res) {
@@ -30,7 +31,7 @@ export async function serveDemo(req, res) {
     return;
   }
   const path = pathname.endsWith('/') ? pathname + 'index.html' : pathname;
-  const match = /^\/(?:[a-z0-9-]+\/)*[a-z0-9_-]+\.(html|css|js|jpg|svg|webp)$/i.exec(path);
+  const match = /^\/(?:[a-z0-9-]+\/)*[a-z0-9_-]+\.(html|css|js|jpg|svg|webp|woff2)$/i.exec(path);
   if (!match) {
     res.writeHead(404).end();
     return;

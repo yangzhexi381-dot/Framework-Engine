@@ -3,6 +3,8 @@ import { locationFrom, outgoing, rooms, spaces, validPose } from './network.js';
 const byId = id => document.getElementById(id);
 const host = byId('scene-host');
 const viewport = byId('spatial-viewer');
+const hud = byId('spatial-hud');
+const help = byId('movement-help');
 const map = byId('space-map');
 const plan = byId('map-plan');
 const status = byId('scene-status');
@@ -21,6 +23,7 @@ let pose;
 let scene;
 let loading = false;
 let lastSave = 0;
+let hintTimer;
 
 function stored(name) {
   try {
@@ -144,11 +147,27 @@ function renderMap() {
   mapToggle.hidden = false;
 }
 
+function showHint() {
+  hint.classList.remove('faded');
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => hint.classList.add('faded'), 4000);
+}
+
+help.addEventListener('click', () => {
+  hud.open = false;
+  hud.querySelector('summary').focus();
+  showHint();
+});
+
 function display(state, message = '') {
   viewport.dataset.state = state;
   const ready = state === 'ready';
   qualityToggle.hidden = !ready;
   hint.hidden = !ready;
+  help.hidden = !ready;
+  if (ready) showHint();
+  else clearTimeout(hintTimer);
+  if (state === 'unavailable' || state === 'off') hud.open = true;
   touchControls.hidden = !ready;
   status.hidden = ready;
   status.textContent = message;
@@ -241,5 +260,6 @@ window.addEventListener('pagehide', save);
 
 renderMap();
 restore();
+hud.hidden = false;
 if (stored('view') === 'off') display('off', '三维已关闭。使用地图选择空间。');
 else startScene();
