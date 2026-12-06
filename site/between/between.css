@@ -109,6 +109,9 @@
   .between-heading h2 { font-size: clamp(2.7rem, 10.5vw, 3.3rem); letter-spacing: .085em; }
   .between-heading p { max-width: calc(100% - 4.7rem); letter-spacing: .12em; }
 }
+@media (pointer: coarse) and (max-width: 360px) {
+  .movement-hint { top: 30%; bottom: auto; }
+}
 @media (max-height: 480px) and (orientation: landscape) {
   .between { --hud-top: 4.65rem; }
   .between-heading { padding-bottom: 1.2rem; }
