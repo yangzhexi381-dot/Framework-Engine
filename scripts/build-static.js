@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const marker = '.framework-engine-static-build';
-const allowedExtensions = new Set(['.html', '.css', '.js', '.jpg', '.svg', '.webp', '.txt']);
+const allowedExtensions = new Set(['.html', '.css', '.js', '.jpg', '.svg', '.webp', '.woff2']);
 
 function parseOutput(argv) {
   const flag = argv.indexOf('--out-dir');
@@ -41,8 +41,13 @@ async function build(output) {
       throw new Error('Portal is stale. Run npm run portal:generate.');
     }
     await copyAppTree(path.join(projectRoot, 'site'), staging);
-    const threeNotice = 'between/vendor/LICENSE-three.txt';
-    await cp(path.join(projectRoot, 'site', threeNotice), path.join(staging, threeNotice));
+    for (const notice of [
+      'between/vendor/LICENSE-three.txt',
+      'between/fonts/cormorant-garamond-OFL.txt',
+      'between/fonts/jetbrains-mono-OFL.txt'
+    ]) {
+      await cp(path.join(projectRoot, 'site', notice), path.join(staging, notice));
+    }
     await writeFile(path.join(staging, 'apps.json'), JSON.stringify(registry, null, 2) + '\n');
     await mkdir(path.join(staging, 'playground'));
     await Promise.all([

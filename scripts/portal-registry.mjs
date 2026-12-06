@@ -49,10 +49,17 @@ export function renderPortal(r,template){
   validateRegistry(r);
   const e=escapeHtml;
   const lang=a=>a.lang?' lang="'+e(a.lang)+'"':'';
+  const tags = {
+    cf: ['LAB-01 // KNOWLEDGE ATLAS', 'atlas'],
+    literature: ['LAB-02 // PAPER READER', 'paper'],
+    traitor: ['ARCHIVE // MULTI-ENDING', 'folder']
+  };
   const entry=a=>`<li>
   <a href="${e(a.href)}" data-portal-app="${e(a.id)}" aria-labelledby="${a.id}-name" aria-describedby="${a.id}-description">
+    ${tags[a.id] ? `<span class="entry-meta"><span class="entry-icon ${tags[a.id][1]}" aria-hidden="true"></span><span lang="en">${tags[a.id][0]}</span></span>` : ''}
     <span class="entry-title" id="${a.id}-name"${lang(a)}>${e(a.title)}</span>
     <span class="entry-detail" id="${a.id}-description">${e(a.description)}</span>
+    <span class="entry-arrow" aria-hidden="true">↗</span>
   </a>
 </li>`;
   const nav=r.categories.map(c=>`<a href="#${c.id}">${e(c.title)}</a>`).join("\n        ");
@@ -61,9 +68,9 @@ export function renderPortal(r,template){
     if(c.layout==="worlds"){
       const hub=items.find(a=>a.role==="hub");
       const cards=items.filter(a=>a!==hub).map(a=>`<a class="world ${e(a.theme)}" href="${e(a.href)}" aria-label="${e(a.ariaLabel)}">
-  <img src="${e(a.cover)}" alt="" width="960" height="492">
+  <img src="${e(a.cover)}" alt="" width="960" height="492" loading="lazy" decoding="async">
   <div class="world-copy"><h3${lang(a)}>${e(a.title)}</h3><p>${e(a.description)}</p></div>
-  <span class="play" aria-hidden="true"><span class="triangle"></span>进入世界</span>
+  <span class="play" aria-hidden="true"><span class="triangle"></span>进入世界 <span aria-hidden="true">→</span></span>
 </a>`).join("\n");
       return `<section id="${c.id}" aria-labelledby="${c.id}-title">
   <div class="section-head"><div><h2 id="${c.id}-title">${e(c.title)}</h2>${c.subtitle?`<p>${e(c.subtitle)}</p>`:""}</div><a class="subtle-button" href="${e(hub.href)}" data-portal-app="${e(hub.id)}">${e(hub.description)}</a></div>
@@ -75,7 +82,7 @@ export function renderPortal(r,template){
   <ul class="entry-list">${items.filter(a=>a.group===g.id).map(entry).join("\n")}</ul>
 </section>`).join("\n")}</div>`:`<ul class="entry-list story-list">${items.map(entry).join("\n")}</ul>`;
     return `<section id="${c.id}" class="project-section${c.layout==="list"?" stories":""}" aria-labelledby="${c.id}-title">
-  <div class="section-head"><h2 id="${c.id}-title">${e(c.title)}</h2></div>
+  <div class="section-head"><h2 id="${c.id}-title">${e(c.title)}</h2><p lang="en">${c.id === "chemistry" ? "Chemistry &amp; Literature" : c.id === "stories" ? "Interactive Narrative" : ""}</p></div>
   ${groupContent}
 </section>`;
   }).join("\n\n");

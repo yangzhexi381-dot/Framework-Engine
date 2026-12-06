@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#e8ebe2">
+  <meta name="theme-color" content="#090A0F">
   <meta name="description" content="The Between｜中界。穿过大厅，前往梦境车站、化学研究所与叙事档案馆。">
   <link rel="canonical" href="https://yangzhexi381-dot.github.io/Framework-Engine/">
   <title>The Between｜Framework Engine</title>
-  <link rel="stylesheet" href="./portal.css?v=4">
-  <link rel="stylesheet" href="./between/between.css">
-  <script type="module" src="./between/app.js"></script>
+  <link rel="stylesheet" href="./portal.css?v=5">
+  <link rel="stylesheet" href="./between/between.css?v=2">
+  <script type="module" src="./between/app.js?v=2"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要内容</a>
@@ -25,36 +25,43 @@
     <section class="between" aria-labelledby="between-title">
       <header class="between-heading">
         <div>
-          <h1>Framework Engine</h1>
+          <h1 class="visually-hidden">Framework Engine</h1>
           <h2 id="between-title" lang="en">The Between</h2>
-          <p>A Place Between Worlds.</p>
+          <p>A Place Between Worlds</p>
         </div>
         <a class="directory-link" href="#worlds">直接访问应用 <span aria-hidden="true">↘</span></a>
       </header>
 
       <div class="spatial-layout">
         <div class="viewer" id="spatial-viewer" data-state="pending">
-          <div class="viewer-controls">
-            <button type="button" id="map-toggle" aria-expanded="true" aria-controls="space-map" hidden>收起地图</button>
-            <button type="button" id="quality-toggle" aria-pressed="false" hidden>低画质</button>
-            <button type="button" id="scene-toggle" hidden>关闭三维</button>
-          </div>
           <div class="scene-host" id="scene-host"></div>
           <p id="scene-status" role="status">用空间地图或下方入口访问各区域。</p>
           <div class="touch-controls" hidden>
             <button class="touch-stick" type="button" aria-label="移动摇杆"><span></span></button>
           </div>
-          <div class="viewer-location">
-            <span id="viewer-level">L0</span>
-            <strong id="viewer-room">中界大厅</strong>
-          </div>
           <p class="movement-hint" id="movement-hint" hidden>
             <span class="keyboard-hint">WASD / 方向键移动 · 拖动视角 · Q / E 转向</span>
-            <span class="touch-hint">左侧摇杆移动 · 拖动画面转向</span>
+            <span class="touch-hint">右侧摇杆移动 · 拖动画面转向</span>
           </p>
         </div>
 
-        <aside class="space-panel" aria-label="空间导航">
+        <details class="spatial-hud" id="spatial-hud" hidden>
+          <summary aria-label="空间控制">
+            <span class="hud-icon" aria-hidden="true"></span>
+          <span class="viewer-location">
+            <span id="viewer-level">L0</span>
+            <strong id="viewer-room">中界大厅</strong>
+          </span>
+            <span class="hud-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <aside class="space-panel" aria-label="空间导航">
+          <div class="viewer-controls">
+            <button type="button" id="map-toggle" aria-expanded="true" aria-controls="space-map" hidden>收起地图</button>
+            <button type="button" id="quality-toggle" aria-pressed="false" hidden>低画质</button>
+            <button type="button" id="scene-toggle" hidden>关闭三维</button>
+            <button type="button" id="movement-help" hidden>操作提示</button>
+          </div>
+
           <div class="space-map" id="space-map" hidden>
             <h3>地上层地图</h3>
             <div class="map-plan" id="map-plan"></div>
@@ -65,8 +72,9 @@
             <p id="location-description">从大厅进入中央车站、研究所和叙事档案馆。</p>
             <div id="location-actions"></div>
           </div>
-          <noscript><p>三维探索需要 JavaScript。下方应用入口可以直接打开。</p></noscript>
-        </aside>
+
+          </aside>
+        </details>
       </div>
     </section>
 
