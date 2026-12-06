@@ -27,3 +27,7 @@
 ## 旧结构化学链接
 
 `playground/structure.html#chapter-N` 继续提供给既有书签使用；它不再列在 FE 首页，结构化学阅读入口由 Chemistry Framework 维护。旧的 `/examples/?framework=chemistry` 转到 CF Daniell 模型，`/examples/?framework=story` 转到 Story Framework 互动小说。旧 Lighthouse Watch 演示不再出现在公开目录或示例切换器；本地历史存档不会被该页面清除。
+
+## Story 网页加载兼容性
+
+`playground/story.html` 原始离线文件保持原样。静态构建把其内嵌 WebP/SVG 插画按字节解码为内容哈希文件，游戏 JavaScript 独立输出并通过同源模块使用存档适配器。线上 URL、剧情、插画字节、存档键和存储来源均保持不变。新增验收模拟 GitHub Pages 项目子路径、手机竖屏/横屏、禁止 data: 脚本的 CSP，以及开始游戏、自动存档和重新加载。首次加载期间显示状态，脚本未成功初始化时不会误导用户点击未准备好的菜单。

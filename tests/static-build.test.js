@@ -5,6 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { prepareHostedStory } from '../scripts/hosted-story.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -37,10 +38,20 @@ test('static build preserves the demo route and local module graph without publi
     for (const name of ['story.html']) {
       assert.ok(rootPage.includes(`href="./playground/${name}"`));
       const relativePath = path.join('playground', name);
-      assert.deepEqual(
-        await readFile(path.join(output, relativePath)),
-        await readFile(path.join(projectRoot, relativePath))
-      );
+      const source = await readFile(path.join(projectRoot, relativePath), 'utf8');
+      const prepared = prepareHostedStory(source);
+      const html = await readFile(path.join(output, relativePath), 'utf8');
+      const runtime = await readFile(path.join(output, 'playground/story-runtime.js'), 'utf8');
+      assert.equal(html, prepared.html);
+      assert.equal(runtime, prepared.runtime);
+      assert.ok(html.length < 100000, 'initial HTML is small');
+      assert.match(runtime, /from '\.\.\/src\/adapters\/story\/save-store\.js'/);
+      assert.doesNotMatch(html + runtime, /data:(?:image\/(?:webp|svg\+xml)|text\/javascript);base64,/);
+      for (const [name, bytes] of prepared.assets) {
+        assert.deepEqual(await readFile(path.join(output, 'playground/story-assets', name)), bytes);
+      }
+      assert.ok(prepared.assets.size > 10);
+      assert.ok((await stat(path.join(output, 'src/adapters/story/save-store.js'))).isFile());
     }
     assert.equal(rootPage.includes('href="./playground/structure.html"'), false);
     assert.ok((await stat(path.join(output, 'playground/structure.html'))).isFile());
