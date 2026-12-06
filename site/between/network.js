@@ -1,0 +1,98 @@
+/** Public spatial registry. Coordinates are metres on the L0 floor plan, with north at negative z. */
+export const spaces = {
+  threshold: {
+    name: '中界大厅', english: 'The Threshold', layer: 'L0', kind: 'space',
+    floor: [-11, 11, -9, 10], arrival: [0, 7, 0], color: '#455e58',
+    description: '穿过中庭的三道门，或沿旋转楼梯走上休息平台。'
+  },
+  station: {
+    name: '中央车站', english: 'The Station', layer: 'L0', kind: 'space',
+    floor: [-5, 5, -22, -9], arrival: [0, -12, 0], color: '#355b5c',
+    description: '在站台登上永光列车，或前往世界大厅。'
+  },
+  institute: {
+    name: '研究所', english: 'The Institute', layer: 'L0', kind: 'space',
+    floor: [11, 25, -7, 3], arrival: [14, -2, Math.PI / 2], color: '#616a50',
+    description: '进入化学知识网络、结构与物理化学，以及 CF Literature。'
+  },
+  archive: {
+    name: '叙事档案馆', english: 'The Archive', layer: 'L0', kind: 'space',
+    floor: [-25, -11, -7, 3], arrival: [-14, -2, -Math.PI / 2], color: '#775e51',
+    description: '从档案馆进入已开放的互动作品。'
+  },
+  train: {
+    name: '登上永光列车', english: 'Lightbound', layer: 'L∞', kind: 'world',
+    href: './studio/worlds/dream-atlas/index.html?world=train'
+  },
+  worlds: {
+    name: '世界大厅', english: 'Worlds Between Studio', layer: 'L∞', kind: 'framework', app: 'world-studio'
+  },
+  cf: {
+    name: 'Chemistry Framework', layer: 'L0', kind: 'framework', app: 'cf'
+  },
+  literature: {
+    name: 'CF Literature', layer: 'L0', kind: 'artifact', app: 'literature'
+  },
+  traitor: {
+    name: '《无条件内鬼》', layer: 'L0', kind: 'artifact', app: 'traitor'
+  }
+};
+
+const gates = {
+  station: { axis: 'z', position: -9, span: [-2.4, 2.4] },
+  institute: { axis: 'x', position: 11, span: [-4.4, 0.4] },
+  archive: { axis: 'x', position: -11, span: [-4.4, 0.4] }
+};
+
+function connection(from, to, mode, transition, returnTo, options = {}) {
+  return { from, to, mode, transition, returnTo, condition: 'open', ...options };
+}
+
+export const edges = [
+  ...Object.entries(gates).flatMap(([id, gate]) => [
+    connection('threshold', id, 'walk', 'continuous', 'threshold', { gate }),
+    connection(id, 'threshold', 'walk', 'continuous', id, { gate })
+  ]),
+  connection('station', 'train', 'train', 'existing-world', 'station'),
+  connection('station', 'worlds', 'teleport', 'existing-world', 'station'),
+  connection('institute', 'cf', 'quick', 'application', 'institute'),
+  connection('institute', 'literature', 'quick', 'application', 'institute'),
+  connection('archive', 'traitor', 'quick', 'application', 'archive')
+];
+
+export const rooms = Object.entries(spaces).filter(([, space]) => space.floor);
+export const outgoing = id => edges.filter(edge => edge.from === id && edge.condition === 'open');
+
+export function contains(floor, x, z) {
+  const [left, right, north, south] = floor;
+  return x >= left && x <= right && z >= north && z <= south;
+}
+
+export function roomAt(x, z) {
+  return rooms.find(([, space]) => contains(space.floor, x, z))?.[0];
+}
+
+/** Split by wall planes so even a diagonal step must cross a registered doorway. */
+export function passage(room, x, z, nextX, nextZ, margin = 0.24) {
+  const nextRoom = roomAt(nextX, nextZ);
+  if (nextRoom === room) return room;
+  const gate = outgoing(room).find(edge => edge.to === nextRoom)?.gate;
+  if (!gate) return null;
+  const alongZ = gate.axis === 'z';
+  const start = alongZ ? z : x;
+  const end = alongZ ? nextZ : nextX;
+  const portion = (gate.position - start) / (end - start);
+  const lateral = alongZ ? x + (nextX - x) * portion : z + (nextZ - z) * portion;
+  return lateral >= gate.span[0] + margin && lateral <= gate.span[1] - margin ? nextRoom : null;
+}
+
+export function locationFrom(hash) {
+  const prefix = '#space=';
+  const id = hash.startsWith(prefix) ? hash.slice(prefix.length) : '';
+  return Object.hasOwn(spaces, id) && spaces[id].floor ? id : null;
+}
+
+export function validPose(id, pose) {
+  return Array.isArray(pose) && pose.length === 3 && pose.every(Number.isFinite)
+    && Object.hasOwn(spaces, id) && spaces[id].floor && contains(spaces[id].floor, pose[0], pose[1]);
+}

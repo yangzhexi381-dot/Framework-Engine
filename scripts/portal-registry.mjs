@@ -50,7 +50,7 @@ export function renderPortal(r,template){
   const e=escapeHtml;
   const lang=a=>a.lang?' lang="'+e(a.lang)+'"':'';
   const entry=a=>`<li>
-  <a href="${e(a.href)}" aria-labelledby="${a.id}-name" aria-describedby="${a.id}-description">
+  <a href="${e(a.href)}" data-portal-app="${e(a.id)}" aria-labelledby="${a.id}-name" aria-describedby="${a.id}-description">
     <span class="entry-title" id="${a.id}-name"${lang(a)}>${e(a.title)}</span>
     <span class="entry-detail" id="${a.id}-description">${e(a.description)}</span>
   </a>
@@ -66,7 +66,7 @@ export function renderPortal(r,template){
   <span class="play" aria-hidden="true"><span class="triangle"></span>进入世界</span>
 </a>`).join("\n");
       return `<section id="${c.id}" aria-labelledby="${c.id}-title">
-  <div class="section-head"><div><h2 id="${c.id}-title">${e(c.title)}</h2>${c.subtitle?`<p>${e(c.subtitle)}</p>`:""}</div><a class="subtle-button" href="${e(hub.href)}">${e(hub.description)}</a></div>
+  <div class="section-head"><div><h2 id="${c.id}-title">${e(c.title)}</h2>${c.subtitle?`<p>${e(c.subtitle)}</p>`:""}</div><a class="subtle-button" href="${e(hub.href)}" data-portal-app="${e(hub.id)}">${e(hub.description)}</a></div>
   <div class="world-grid">${cards}</div>
 </section>`;
     }
