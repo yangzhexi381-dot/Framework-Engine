@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readFileSync, existsSync } from 'node:fs';
+import { edges, locationFrom, outgoing, passage, rooms, spaces, validPose } from '../site/between/network.js';
+
+const apps = JSON.parse(readFileSync(new URL('../portal/apps.json', import.meta.url))).apps;
+
+test('open spaces and destinations are registered, reachable and have a return strategy', () => {
+  const reachable = new Set(['threshold']);
+  const queue = ['threshold'];
+  while (queue.length) {
+    for (const edge of outgoing(queue.shift())) {
+      assert.ok(spaces[edge.to]);
+      assert.ok(spaces[edge.returnTo]?.floor);
+      assert.ok(edge.transition);
+      if (reachable.has(edge.to)) continue;
+      reachable.add(edge.to);
+      queue.push(edge.to);
+    }
+  }
+  assert.equal(reachable.size, Object.keys(spaces).length);
+  for (const edge of edges.filter(edge => edge.mode === 'walk')) {
+    const reverse = outgoing(edge.to).find(other => other.to === edge.from);
+    assert.deepEqual(reverse?.gate, edge.gate);
+  }
+  for (const space of Object.values(spaces)) {
+    if (space.app) assert.ok(apps.some(app => app.id === space.app));
+    if (space.href) assert.ok(existsSync(new URL(space.href, new URL('../site/', import.meta.url))));
+  }
+});
+
+test('crossing from either direction uses the door centre and respects the wall', () => {
+  for (const { from, to, gate } of edges.filter(edge => edge.mode === 'walk')) {
+    const [x, z] = spaces[from].arrival;
+    const { axis, position, span: [min, max] } = gate;
+    const center = (min + max) / 2;
+    const side = Math.sign((axis === 'x' ? x : z) - position);
+    const a = position + 0.1 * side;
+    const b = position - 0.1 * side;
+    const path = axis === 'x' ? [a, center, b, center] : [center, a, center, b];
+    const jamb = axis === 'x' ? [a, max - 0.01, b, max - 0.01] : [max - 0.01, a, max - 0.01, b];
+    assert.equal(passage(from, ...path), to);
+    assert.equal(passage(from, ...jamb), null);
+  }
+});
+
+test('only open rooms can restore positions, and malformed state falls back', () => {
+  for (const [room, space] of rooms) {
+    assert.equal(locationFrom(`#space=${room}`), room);
+    assert.ok(validPose(room, space.arrival));
+  }
+  for (const hash of ['#space=constructor', '#space=train', '#space=campus', '#worlds', '']) {
+    assert.equal(locationFrom(hash), null);
+  }
+  for (const pose of [null, [], [300, 2, 0], [0, 0, Infinity], ['0', 1, 2]]) {
+    assert.ok(!validPose('threshold', pose));
+  }
+});

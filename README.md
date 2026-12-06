@@ -1,10 +1,10 @@
-# Framework Engine v0.2.0
+# Framework Engine v0.4.0
 
 Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、管理依赖和状态、交换事件、保存 JSON 数据由 FE 提供。知识、科学模型和叙事规则由各领域应用维护。
 
 ## Framework Engine 网站
 
-[打开 Framework Engine](https://yangzhexi381-dot.github.io/Framework-Engine/)。本仓库的 `main` 分支自动发布网站，提供 Worlds Between Studio、Chemistry Framework、CF Literature 和 Story Framework 互动小说。
+[打开 Framework Engine](https://yangzhexi381-dot.github.io/Framework-Engine/)。本仓库的 `main` 分支自动发布网站，从 The Between｜中界大厅出发，可步行到中央车站、研究所与叙事档案馆。三维地图之外也可直接启动 Worlds Between Studio、Chemistry Framework、CF Literature 和 Story Framework 互动小说。
 
 状态保存在当前浏览器的 `localStorage`。使用同一浏览器、同一站点地址刷新会恢复示例状态。首次打开 HTTPS 在线版会使用独立于本地开发地址的存档空间。换设备或浏览器时，先导出 JSON，再在另一端打开同一示例并导入。应用没有跨设备自动同步。
 
@@ -21,11 +21,11 @@ npm ci
 npm start
 ```
 
-打开 <http://127.0.0.1:8000/>。首页提供两个虚拟世界和当前维护的应用入口。早期 `/examples/?framework=chemistry` 地址转到 CF 的 Daniell 模型，`?framework=story` 转到 Story Framework 互动小说。
+打开 <http://127.0.0.1:8000/>。首页提供可探索的中界大厅、空间地图和原有应用入口。早期 `/examples/?framework=chemistry` 地址转到 CF 的 Daniell 模型，`?framework=story` 转到 Story Framework 互动小说。
 
 ## 门户应用目录
 
-新增入口时维护 `portal/apps.json`，运行 `npm run portal:generate` 和 `npm run portal:check`。首页及公开的 `apps.json` 由同一份清单产生；退休入口的旧网址由兼容重定向保留。分类与所属关系见[架构说明](docs/ARCHITECTURE.md)。
+空间、门洞和通行方式由 `site/between/network.js` 注册，应用入口继续由 `portal/apps.json` 维护。更新应用入口后，运行 `npm run portal:generate` 和 `npm run portal:check`。首页及公开的 `apps.json` 由同一份清单产生；退休入口的旧网址由兼容重定向保留。分类与所属关系见[架构说明](docs/ARCHITECTURE.md)。
 
 ## 开发与测试
 
@@ -47,11 +47,12 @@ npm run test:cf -- ../Chemistry-Framework
 | `src/data/` | JSON 文档、状态更新和持久化 |
 | `src/adapters/` | 领域应用与 CF 查询记录适配器 |
 | `src/models/` 和 `src/ui/` | 演示计算和通用界面辅助 |
+| `site/between/` | 中界空间注册、实时三维渲染与无 WebGL 导航 |
 | `examples/` | 旧版示例网址的兼容重定向 |
 | `integrations/chemistry/` | CF 补丁、私有测试树构建和集成测试 |
 | `integrations/story/` | 将现有 Story Framework 试点接入 FE，并生成单文件离线版本 |
 
-详见 [架构与约定](docs/ARCHITECTURE.md)、[CF 代码审查](docs/CF_REVIEW.md)、[验收记录](docs/VALIDATION.md)、[CF 接入复现](integrations/chemistry/README.md)和 [版本记录](CHANGELOG.md)。
+详见 [中界总平面与资产调查](docs/THE_BETWEEN.md)、[架构与约定](docs/ARCHITECTURE.md)、[CF 代码审查](docs/CF_REVIEW.md)、[验收记录](docs/VALIDATION.md)、[CF 接入复现](integrations/chemistry/README.md)和 [版本记录](CHANGELOG.md)。
 
 本仓库公开展示 FE 源码与开发记录。许可证由维护者后续确认。
 

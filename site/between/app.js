@@ -1,0 +1,245 @@
+import { locationFrom, outgoing, rooms, spaces, validPose } from './network.js';
+
+const byId = id => document.getElementById(id);
+const host = byId('scene-host');
+const viewport = byId('spatial-viewer');
+const map = byId('space-map');
+const plan = byId('map-plan');
+const status = byId('scene-status');
+const hint = byId('movement-hint');
+const sceneToggle = byId('scene-toggle');
+const qualityToggle = byId('quality-toggle');
+const mapToggle = byId('map-toggle');
+const touchControls = viewport.querySelector('.touch-controls');
+const stick = touchControls.querySelector('.touch-stick');
+const key = 'fe-between-v1';
+const mapButtons = new Map();
+const appLinks = new Map(Array.from(document.querySelectorAll('[data-portal-app]'),
+  link => [link.dataset.portalApp, link.getAttribute('href')]));
+let id;
+let pose;
+let scene;
+let loading = false;
+let lastSave = 0;
+
+function stored(name) {
+  try {
+    return localStorage.getItem(`${key}-${name}`);
+  } catch {
+    return null;
+  }
+}
+
+function remember(name, value) {
+  try {
+    localStorage.setItem(`${key}-${name}`, value);
+  } catch {
+    // Navigation remains available when storage is disabled.
+  }
+}
+
+const mobile = matchMedia('(pointer: coarse)').matches;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let low = stored('quality') === null ? mobile || reduced : stored('quality') === 'low';
+
+function appHref(space) {
+  return space.href ?? appLinks.get(space.app);
+}
+
+function updatePanel(room, floor = 0) {
+  const space = spaces[room];
+  byId('viewer-room').textContent = space.name;
+  byId('viewer-level').textContent = floor > 2.8 ? 'L0 · 夹层' : space.layer;
+  byId('location-title').textContent = space.name;
+  byId('location-english').textContent = space.english;
+  byId('location-description').textContent = space.description;
+  for (const [name, button] of mapButtons) {
+    if (name === room) button.setAttribute('aria-current', 'location');
+    else button.removeAttribute('aria-current');
+  }
+  const actions = outgoing(room).map(edge => {
+    const target = spaces[edge.to];
+    if (edge.mode === 'walk') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `前往${target.name}`;
+      button.addEventListener('click', () => moveTo(edge.to));
+      return button;
+    }
+    const href = appHref(target);
+    if (!href) return null;
+    const link = document.createElement('a');
+    link.textContent = target.name;
+    link.href = href;
+    link.addEventListener('click', save);
+    return link;
+  });
+  byId('location-actions').replaceChildren(...actions.filter(Boolean));
+}
+
+function setHistory(method, url = location.href) {
+  history[method]({ ...history.state, between: { id, pose } }, '', url);
+}
+
+function save() {
+  if (id) setHistory('replaceState');
+}
+
+function moveTo(room) {
+  save();
+  id = room;
+  pose = spaces[room].arrival;
+  if (locationFrom(location.hash) === room) save();
+  else setHistory('pushState', `#space=${room}`);
+  scene?.position(room, pose);
+  updatePanel(room);
+}
+
+function restore() {
+  const state = history.state?.between;
+  const requested = locationFrom(location.hash);
+  id = requested ?? (validPose(state?.id, state?.pose) ? state.id : 'threshold');
+  pose = state?.id === id && validPose(id, state.pose) ? state.pose : spaces[id].arrival;
+  updatePanel(id);
+  scene?.position(id, pose);
+  save();
+}
+
+function renderMap() {
+  const short = { threshold: '大厅', station: '车站', institute: '研究所', archive: '档案馆' };
+  const width = 54;
+  const depth = 36;
+  const minX = -27;
+  const minZ = -24;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', `${minX} ${minZ} ${width} ${depth}`);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  plan.append(svg);
+  for (const [room, space] of rooms) {
+    const [left, right, north, south] = space.floor;
+    const rect = document.createElementNS(svg.namespaceURI, 'rect');
+    for (const [attr, value] of Object.entries({ x: left, y: north, width: right - left, height: south - north })) {
+      rect.setAttribute(attr, value);
+    }
+    svg.append(rect);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = short[room];
+    button.setAttribute('aria-label', space.name);
+    button.style.left = `${100 * ((left + right) / 2 - minX) / width}%`;
+    button.style.top = `${100 * ((north + south) / 2 - minZ) / depth}%`;
+    button.addEventListener('click', () => moveTo(room));
+    mapButtons.set(room, button);
+    plan.append(button);
+  }
+  for (const { gate } of outgoing('threshold')) {
+    const door = document.createElementNS(svg.namespaceURI, 'line');
+    const [a, b] = gate.span;
+    const coords = gate.axis === 'x' ? [gate.position, a, gate.position, b] : [a, gate.position, b, gate.position];
+    ['x1', 'y1', 'x2', 'y2'].forEach((name, i) => door.setAttribute(name, coords[i]));
+    svg.append(door);
+  }
+  map.hidden = false;
+  mapToggle.hidden = false;
+}
+
+function display(state, message = '') {
+  viewport.dataset.state = state;
+  const ready = state === 'ready';
+  qualityToggle.hidden = !ready;
+  hint.hidden = !ready;
+  touchControls.hidden = !ready;
+  status.hidden = ready;
+  status.textContent = message;
+  sceneToggle.hidden = false;
+  sceneToggle.disabled = state === 'loading';
+  sceneToggle.textContent = ready ? '关闭三维' : '开启三维';
+}
+
+function stopScene(state, message) {
+  scene?.dispose();
+  scene = undefined;
+  display(state, message);
+}
+
+async function startScene() {
+  if (scene || loading) return;
+  loading = true;
+  display('loading', '正在打开中界……');
+  try {
+    const { createScene } = await import('./scene.js');
+    scene = createScene({
+      host, stick, low,
+      onPose(room, current, floor) {
+        id = room;
+        pose = current;
+        byId('viewer-level').textContent = floor > 2.8 ? 'L0 · 夹层' : spaces[room].layer;
+        const now = performance.now();
+        if (now - lastSave > 800) {
+          save();
+          lastSave = now;
+        }
+      },
+      onEnter(room, current) {
+        id = room;
+        pose = current;
+        setHistory('pushState', `#space=${room}`);
+        updatePanel(room);
+      },
+      onTarget(room, target) {
+        const route = outgoing(room).find(edge => edge.to === target);
+        if (!route) return;
+        if (route.mode === 'walk') moveTo(target);
+        else {
+          const href = appHref(spaces[target]);
+          if (href) {
+            save();
+            location.assign(href);
+          }
+        }
+      },
+      onLost() {
+        stopScene('unavailable', '三维画面已中断。可继续使用地图，也可重新开启三维。');
+      }
+    });
+    scene.position(id, pose);
+    display('ready');
+  } catch {
+    stopScene('unavailable', '当前浏览器无法打开三维。请使用地图或直接访问应用。');
+  } finally {
+    loading = false;
+  }
+}
+
+mapToggle.addEventListener('click', () => {
+  map.hidden = !map.hidden;
+  mapToggle.textContent = map.hidden ? '展开地图' : '收起地图';
+  mapToggle.setAttribute('aria-expanded', String(!map.hidden));
+});
+sceneToggle.addEventListener('click', () => {
+  if (scene) {
+    remember('view', 'off');
+    stopScene('off', '三维已关闭。使用地图选择空间。');
+  } else {
+    remember('view', 'on');
+    startScene();
+  }
+});
+qualityToggle.setAttribute('aria-pressed', String(low));
+qualityToggle.addEventListener('click', () => {
+  low = !low;
+  remember('quality', low ? 'low' : 'standard');
+  qualityToggle.setAttribute('aria-pressed', String(low));
+  scene?.setQuality(low);
+});
+window.addEventListener('popstate', restore);
+window.addEventListener('hashchange', () => {
+  if (locationFrom(location.hash)) restore();
+});
+window.addEventListener('pagehide', save);
+
+renderMap();
+restore();
+if (stored('view') === 'off') display('off', '三维已关闭。使用地图选择空间。');
+else startScene();

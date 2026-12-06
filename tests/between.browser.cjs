@@ -1,0 +1,124 @@
+const assert = require('node:assert/strict');
+const { chromium, devices } = require('playwright');
+
+const target = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
+const launch = {
+  executablePath: process.env.CHROMIUM_EXECUTABLE || undefined,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+};
+if (process.env.BETWEEN_BROWSER_PROXY) launch.proxy = { server: process.env.BETWEEN_BROWSER_PROXY };
+const room = (page, name) => page.locator('#map-plan').getByRole('button', { name, exact: true });
+const assertRoute = (page, id) => page.waitForFunction(room => location.hash === `#space=${room}`, id);
+const action = (page, name) => page.locator('#location-actions').getByRole('link', { name, exact: true });
+
+async function monitor(browser, options, check) {
+  const context = await browser.newContext({ ...options, ignoreHTTPSErrors: true });
+  const failures = [];
+  try {
+    const page = await context.newPage();
+    page.on('pageerror', error => failures.push(error.message));
+    page.on('response', response => {
+      if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`);
+    });
+    const response = await page.goto(target);
+    assert.ok(response.ok());
+    await check(page);
+    assert.deepEqual(failures, []);
+  } finally {
+    await context.close();
+  }
+}
+
+async function desktop(page) {
+  const viewer = page.locator('#spatial-viewer');
+  await viewer.locator('canvas').waitFor();
+  await page.locator('[data-state="ready"]').waitFor();
+  await viewer.locator('canvas').focus();
+  await page.keyboard.down('KeyW');
+  await assertRoute(page, 'station');
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('KeyS');
+  await assertRoute(page, 'threshold');
+  await page.keyboard.up('KeyS');
+  await room(page, '研究所').click();
+  await assertRoute(page, 'institute');
+  assert.match(await action(page, 'Chemistry Framework').getAttribute('href'), /\/Chemistry-Framework\/$/);
+  assert.match(await action(page, 'CF Literature').getAttribute('href'), /\/literature\/read\.html$/);
+  await page.reload();
+  await page.locator('[data-state="ready"]').waitFor();
+  assert.equal(await room(page, '研究所').getAttribute('aria-current'), 'location');
+  await room(page, '叙事档案馆').click();
+  assert.equal(await action(page, '《无条件内鬼》').getAttribute('href'), './playground/story.html');
+  await page.goBack();
+  await assertRoute(page, 'institute');
+  await room(page, '中央车站').click();
+  assert.equal(await action(page, '世界大厅').getAttribute('href'), './studio/');
+  assert.equal(await action(page, '登上永光列车').getAttribute('href'),
+    './studio/worlds/dream-atlas/index.html?world=train');
+  await page.getByRole('button', { name: '收起地图' }).click();
+  assert.equal(await page.locator('#space-map').isVisible(), false);
+  await page.getByRole('button', { name: '展开地图' }).click();
+  await page.getByRole('button', { name: '关闭三维' }).click();
+  assert.equal(await viewer.locator('canvas').count(), 0);
+  await page.reload();
+  await page.locator('[data-state="off"]').waitFor();
+  await page.getByRole('button', { name: '开启三维' }).click();
+  await page.locator('[data-state="ready"]').waitFor();
+  assert.equal(await viewer.locator('canvas').count(), 1);
+}
+
+async function touch(page) {
+  await page.locator('[data-state="ready"]').waitFor();
+  const stick = page.getByRole('button', { name: '移动摇杆' });
+  await stick.waitFor();
+  const before = await page.evaluate(() => history.state.between.pose[1]);
+  await stick.scrollIntoViewIfNeeded();
+  const rect = await stick.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const touchPoints = [{ x: rect.x + rect.width / 2, y: rect.y + rect.height * 0.14 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
+  await page.waitForFunction(value => history.state.between.pose[1] < value - 0.75, before);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  await room(page, '中央车站').tap();
+  await assertRoute(page, 'station');
+  await page.setViewportSize({ width: 844, height: 390 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await page.getByRole('button', { name: '低画质' }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: '低画质' }).tap();
+  assert.equal(await page.getByRole('button', { name: '低画质' }).getAttribute('aria-pressed'), 'false');
+}
+
+async function fallback(page) {
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...options) {
+      return type.includes('webgl') ? null : context.call(this, type, ...options);
+    };
+  });
+  await page.reload();
+  await page.locator('[data-state="unavailable"]').waitFor();
+  await room(page, '叙事档案馆').click();
+  await assertRoute(page, 'archive');
+  await action(page, '《无条件内鬼》').waitFor();
+  await page.getByRole('link', { name: '进入梦境群落' }).waitFor();
+}
+
+(async () => {
+  const browser = await chromium.launch(launch);
+  try {
+    await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
+    await monitor(browser, { ...devices['Pixel 7'] }, touch);
+    await monitor(browser, {}, fallback);
+    await monitor(browser, { javaScriptEnabled: false }, async page => {
+      await page.getByRole('link', { name: '进入梦境群落' }).waitFor();
+      await page.locator('#chemistry').getByRole('link', { name: 'CF Literature' }).waitFor();
+    });
+    console.log('The Between: desktop walk and return, refresh, touch and landscape, no WebGL and no JS passed.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
