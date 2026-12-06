@@ -61,6 +61,19 @@
       "ariaLabel": "进入 2:17 AM"
     },
     {
+      "id": "dream-worlds",
+      "category": "worlds",
+      "title": "Dream Worlds",
+      "description": "梦境群落 · 登上永光列车，往返六座站台",
+      "href": "./studio/worlds/dream-atlas/gallery.html",
+      "launch": "local",
+      "parent": "world-studio",
+      "lang": "en",
+      "cover": "./studio/worlds/dream-atlas/covers/train.jpg",
+      "theme": "dream",
+      "ariaLabel": "进入梦境群落"
+    },
+    {
       "id": "cf",
       "category": "chemistry",
       "title": "Chemistry Framework",

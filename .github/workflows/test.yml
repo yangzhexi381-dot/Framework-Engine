@@ -54,6 +54,7 @@ jobs:
           curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8000/
           FE_TEST_URL=http://127.0.0.1:8000/examples/ node tests/browser-acceptance.cjs
           node tests/playground-browser.cjs
+          node tests/dream-worlds.browser.cjs
       - name: Hosted Story at GitHub Pages-style project subpath
         run: |
           python3 -m http.server 8001 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/fe-story-http.log" 2>&1 &
