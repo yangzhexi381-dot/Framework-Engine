@@ -1,0 +1,132 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+const base = process.env.FE_DREAM_URL || 'http://127.0.0.1:8000/';
+const atlas = new URL('studio/worlds/dream-atlas/', base).href;
+const stops = [
+  ['fields', '四季原野'], ['city', '最后一天'], ['stairs', '无限楼层'],
+  ['night', '透明之夜'], ['school', '铃声之后'], ['departure', '始发站台'],
+];
+const visible = (page, id) => page.locator(id).waitFor({ timeout: 60000 });
+
+async function launch(page, id, local = false) {
+  await page.goto(atlas + 'index.html?world=' + id + (local ? '&dev=1' : ''));
+  await page.locator('#start:enabled').click({ timeout: 60000 });
+  await visible(page, '#hud');
+  assert.equal(await page.locator('#fault').isVisible(), false);
+}
+
+async function world(page, label) {
+  await page.waitForFunction(label => document.querySelector('#place').textContent === label, label);
+}
+
+async function run() {
+  const browser = await chromium.launch({
+    executablePath: process.env.WBS_CHROMIUM,
+    proxy: process.env.FE_BROWSER_PROXY ? { server: process.env.FE_BROWSER_PROXY } : undefined,
+    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  });
+  const local = /^http:\/\/127\.0\.0\.1/.test(base);
+  const errors = [];
+  function monitor(page) {
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+      if (response.url().startsWith(base) && response.status() >= 400) {
+        errors.push(response.status() + ' ' + response.url());
+      }
+    });
+  }
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1200, height: 760 }, ignoreHTTPSErrors: Boolean(process.env.FE_BROWSER_PROXY),
+    });
+    const page = await context.newPage();
+    monitor(page);
+    if (local) await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
+    await page.goto(base);
+    await page.getByRole('link', { name: '进入梦境群落' }).click();
+    await page.waitForURL('**/dream-atlas/gallery.html');
+    assert.equal(await page.locator('#world-cards a').count(), 7);
+    assert.equal(await page.locator('#rail-stops li').count(), 6);
+    await page.locator('header a').click();
+    await visible(page, '#enter-two');
+
+    await page.getByRole('link', { name: '进入梦境群落' }).click();
+    await page.getByRole('link', { name: '进入永光列车' }).click();
+    await page.locator('#start:enabled').click({ timeout: 60000 });
+    await world(page, '永光列车');
+    await page.locator('#station-toggle').click();
+    assert.equal(await page.locator('#station-list button').count(), 6);
+    await page.locator('#station-close').click();
+
+    if (local) {
+      await launch(page, 'train', true);
+      const startingZ = await page.evaluate(() => atlasDev.state().z);
+      await page.keyboard.down('KeyW');
+      await page.waitForFunction(z => atlasDev.state().z < z - 0.3, startingZ);
+      await page.keyboard.up('KeyW');
+      await page.waitForFunction(() => atlasDev.state().distance > 2);
+
+      for (const [id, label] of stops) {
+        await page.locator('#station-toggle').click();
+        await page.locator('#station-list').getByRole('button', { name: new RegExp(label) }).click();
+        assert.equal(await page.evaluate(() => atlasDev.state().chosen), id);
+        await page.evaluate(id => {
+          const door = atlasDev.places().portals[0];
+          atlasDev.move(door.x, door.z);
+          atlasDev.station(id);
+        }, id);
+        await page.getByRole('button', { name: new RegExp('下车 · ' + label) }).click();
+        await world(page, label);
+        await page.evaluate(() => {
+          const entrance = atlasDev.places().portals.find(portal => portal.to === 'train');
+          atlasDev.move(entrance.x, entrance.z);
+        });
+        await page.getByRole('button', { name: /登车|上车/ }).click();
+        await world(page, '永光列车');
+      }
+      for (const [from, to, label] of [['fields', 'city', '最后一天'], ['city', 'fields', '四季原野']]) {
+        await launch(page, from, true);
+        await page.evaluate(to => {
+          const road = atlasDev.places().portals.find(portal => portal.to === to);
+          atlasDev.move(road.x, road.z);
+        }, to);
+        await page.locator('#hint').click();
+        await world(page, label);
+      }
+      await page.keyboard.press('Escape');
+      await page.reload();
+      await page.locator('#continue').click();
+      await world(page, '四季原野');
+    } else {
+      for (const [id, label] of stops) {
+        await launch(page, id);
+        await world(page, label);
+      }
+    }
+
+    await page.locator('#hud a').getByText('世界大厅').click();
+    await visible(page, '#enter');
+    await context.close();
+    const mobile = await browser.newContext({
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+      ignoreHTTPSErrors: Boolean(process.env.FE_BROWSER_PROXY),
+    });
+    const touch = await mobile.newPage();
+    monitor(touch);
+    await launch(touch, 'train', local);
+    await visible(touch, '#stick');
+    await touch.locator('#station-toggle').tap();
+    await visible(touch, '#stations');
+    await touch.setViewportSize({ width: 844, height: 390 });
+    assert.equal(await touch.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await touch.locator('#station-close').tap();
+    await touch.locator('#hud a').tap();
+    await visible(touch, '#enter');
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+  console.log(local
+    ? 'Dream Atlas: all six station round trips, both road directions, refresh, touch and local-only resources passed.'
+    : 'Dream Atlas: public FE and WBS, all seven dream entries, touch layout and exit passed.');
+}
+run().catch(error => { console.error(error); process.exitCode = 1; });

@@ -10,6 +10,8 @@ Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、�
 
 首页的「化学与科研」区只列 Chemistry Framework 与 CF Literature。结构化学正文与阅读路径由 CF 维护；旧的 FE 结构化学地址仍可用于已保存的专题链接，但不再作为独立首页入口。
 
+世界大厅新增 **梦境群落**，来自 Dream Atlas v0.5。可从目录直达场景，或在永光列车里选站和下车。详见 [梦境资产与验收](docs/DREAM_WORLDS.md)。
+
 ## 运行
 
 需要 Node.js 22 或更新版本，无运行时第三方依赖。
