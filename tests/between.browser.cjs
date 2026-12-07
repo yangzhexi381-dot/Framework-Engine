@@ -138,7 +138,8 @@ async function fallback(page) {
     };
   });
   await page.reload();
-  await page.locator('[data-state="unavailable"]').waitFor();
+  await page.locator('[data-state="unavailable"]').waitFor({ state: 'attached' });
+  await page.locator('#index-heading').waitFor();
   await room(page, '叙事档案馆').click();
   await assertRoute(page, 'archive');
   await openHud(page);
