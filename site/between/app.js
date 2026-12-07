@@ -1,4 +1,4 @@
-import { locationFrom, outgoing, rooms, spaces, validPose } from './network.js';
+import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=3';
 
 const byId = id => document.getElementById(id);
 const host = byId('scene-host');
@@ -11,7 +11,16 @@ const status = byId('scene-status');
 const hint = byId('movement-hint');
 const sceneToggle = byId('scene-toggle');
 const qualityToggle = byId('quality-toggle');
-const mapToggle = byId('map-toggle');
+const index = byId('index');
+const openIndex = byId('open-index');
+const closeIndex = byId('close-index');
+const indexSearch = byId('index-search');
+const layerButtons = new Map();
+const directory = [...index.querySelectorAll('[data-index-group]')].map(group => ({
+  group,
+  entries: [...group.querySelectorAll('[data-index-entry]')].map(item => [item, item.textContent.toLowerCase()])
+}));
+let selectedLayer = 'L0';
 const touchControls = viewport.querySelector('.touch-controls');
 const stick = touchControls.querySelector('.touch-stick');
 const key = 'fe-between-v1';
@@ -24,6 +33,7 @@ let scene;
 let loading = false;
 let lastSave = 0;
 let hintTimer;
+let canStartScene = false;
 
 function stored(name) {
   try {
@@ -41,6 +51,7 @@ function remember(name, value) {
   }
 }
 
+let sessionIntroSeen = stored('intro') === 'seen';
 const mobile = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let low = stored('quality') === null ? mobile || reduced : stored('quality') === 'low';
@@ -52,6 +63,7 @@ function appHref(space) {
 function updatePanel(room, floor = 0) {
   const space = spaces[room];
   byId('viewer-room').textContent = space.name;
+  byId('index-location').textContent = space.name;
   byId('viewer-level').textContent = floor > 2.8 ? 'L0 · 夹层' : space.layer;
   byId('location-title').textContent = space.name;
   byId('location-english').textContent = space.english;
@@ -96,6 +108,7 @@ function moveTo(room) {
   else setHistory('pushState', `#space=${room}`);
   scene?.position(room, pose);
   updatePanel(room);
+  setMode('explore');
 }
 
 function restore() {
@@ -105,7 +118,104 @@ function restore() {
   pose = state?.id === id && validPose(id, state.pose) ? state.pose : spaces[id].arrival;
   updatePanel(id);
   scene?.position(id, pose);
+  const hash = location.hash;
+  const section = index.querySelectorAll('[data-index-group]');
+  const match = Array.from(section).find(group => '#' + group.id === hash && group.id);
+  if (match) selectLayer(match.dataset.indexLayer);
+  setMode(hash === '#index' || match ? 'index' : 'explore');
   save();
+}
+
+function setMode(mode) {
+  const changed = document.body.dataset.mode !== mode;
+  document.body.dataset.mode = mode;
+  const showingIndex = mode === 'index';
+  byId('spatial-viewer').inert = showingIndex;
+  scene?.setPaused(showingIndex);
+  if (changed && showingIndex) byId('index-heading').focus({ preventScroll: true });
+  if (changed && !showingIndex && canStartScene && !scene && stored('view') !== 'off') startScene();
+  if (changed && !showingIndex && index.contains(document.activeElement)) {
+    openIndex.focus({ preventScroll: true });
+  }
+}
+
+function filterIndex() {
+  const query = indexSearch.value.trim().toLowerCase();
+  let results = 0;
+  for (const { group, entries } of directory) {
+    const inLayer = query || group.dataset.indexLayer === selectedLayer;
+    let matches = 0;
+    for (const [item, text] of entries) {
+      item.hidden = !inLayer || !text.includes(query);
+      if (!item.hidden) matches++;
+    }
+    group.hidden = matches === 0;
+    results += matches;
+  }
+  map.hidden = Boolean(query || selectedLayer !== 'L0');
+  byId('index-empty').hidden = results > 0;
+}
+
+function selectLayer(id) {
+  selectedLayer = id;
+  indexSearch.value = '';
+  for (const [layer, button] of layerButtons) button.setAttribute('aria-pressed', String(layer === id));
+  filterIndex();
+}
+
+function modifiedClick(event) {
+  return event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+}
+
+function bindIndex() {
+  for (const layer of layers) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = `${layer.id} ${layer.name}`;
+    button.addEventListener('click', () => selectLayer(layer.id));
+    layerButtons.set(layer.id, button);
+    byId('index-layers').append(button);
+  }
+  indexSearch.addEventListener('input', filterIndex);
+  for (const link of index.querySelectorAll('a[data-index-layer]')) {
+    link.addEventListener('click', event => {
+      if (modifiedClick(event)) return;
+      event.preventDefault();
+      setHistory('pushState', link.hash);
+      selectLayer(link.dataset.indexLayer);
+      document.getElementById(link.hash.slice(1))?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  for (const link of index.querySelectorAll('a[data-arrival], #home-link')) {
+    link.addEventListener('click', event => {
+      if (modifiedClick(event)) return;
+      event.preventDefault();
+      moveTo(link.dataset.arrival ?? 'threshold');
+    });
+  }
+  openIndex.addEventListener('click', event => {
+    if (modifiedClick(event)) return;
+    event.preventDefault();
+    save();
+    setHistory('pushState', '#index');
+    selectLayer('L0');
+    setMode('index');
+  });
+  closeIndex.addEventListener('click', event => {
+    if (modifiedClick(event)) return;
+    event.preventDefault();
+    setHistory('pushState', `#space=${id}`);
+    setMode('explore');
+  });
+  index.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeIndex.click();
+    }
+  });
+  byId('index-tools').hidden = false;
+  closeIndex.hidden = false;
+  selectLayer('L0');
 }
 
 function renderMap() {
@@ -143,11 +253,10 @@ function renderMap() {
     ['x1', 'y1', 'x2', 'y2'].forEach((name, i) => door.setAttribute(name, coords[i]));
     svg.append(door);
   }
-  map.hidden = false;
-  mapToggle.hidden = false;
 }
 
 function showHint() {
+  hint.hidden = false;
   hint.classList.remove('faded');
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => hint.classList.add('faded'), 4000);
@@ -163,11 +272,24 @@ function display(state, message = '') {
   viewport.dataset.state = state;
   const ready = state === 'ready';
   qualityToggle.hidden = !ready;
-  hint.hidden = !ready;
+  if (!ready) hint.hidden = true;
   help.hidden = !ready;
-  if (ready) showHint();
+  if (ready && !sessionIntroSeen && document.body.dataset.mode === 'explore') {
+    sessionIntroSeen = true;
+    remember('intro', 'seen');
+    const intro = byId('intro-title');
+    if (!reduced) {
+      intro.hidden = false;
+      setTimeout(() => { intro.hidden = true; }, 2600);
+    }
+    showHint();
+  }
   else clearTimeout(hintTimer);
-  if (state === 'unavailable' || state === 'off') hud.open = true;
+  if (state === 'unavailable' || state === 'off') {
+    hud.open = true;
+    if (!location.hash) setHistory('replaceState', '#index');
+    restore();
+  }
   touchControls.hidden = !ready;
   status.hidden = ready;
   status.textContent = message;
@@ -183,11 +305,11 @@ function stopScene(state, message) {
 }
 
 async function startScene() {
-  if (scene || loading) return;
+  if (scene || loading || document.body.dataset.mode === 'index') return;
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js');
+    const { createScene } = await import('./scene.js?v=3');
     scene = createScene({
       host, stick, low,
       onPose(room, current, floor) {
@@ -223,6 +345,7 @@ async function startScene() {
       }
     });
     scene.position(id, pose);
+    scene.setPaused(document.body.dataset.mode === 'index');
     display('ready');
   } catch {
     stopScene('unavailable', '当前浏览器无法打开三维。请使用地图或直接访问应用。');
@@ -231,11 +354,6 @@ async function startScene() {
   }
 }
 
-mapToggle.addEventListener('click', () => {
-  map.hidden = !map.hidden;
-  mapToggle.textContent = map.hidden ? '展开地图' : '收起地图';
-  mapToggle.setAttribute('aria-expanded', String(!map.hidden));
-});
 sceneToggle.addEventListener('click', () => {
   if (scene) {
     remember('view', 'off');
@@ -253,13 +371,14 @@ qualityToggle.addEventListener('click', () => {
   scene?.setQuality(low);
 });
 window.addEventListener('popstate', restore);
-window.addEventListener('hashchange', () => {
-  if (locationFrom(location.hash)) restore();
-});
+window.addEventListener('hashchange', restore);
 window.addEventListener('pagehide', save);
 
 renderMap();
+bindIndex();
 restore();
+canStartScene = true;
 hud.hidden = false;
+sceneToggle.hidden = false;
 if (stored('view') === 'off') display('off', '三维已关闭。使用地图选择空间。');
 else startScene();

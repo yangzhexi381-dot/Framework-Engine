@@ -2,84 +2,83 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090A0F">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#E1E3DC">
   <meta name="description" content="The Between｜中界。穿过大厅，前往梦境车站、化学研究所与叙事档案馆。">
   <link rel="canonical" href="https://yangzhexi381-dot.github.io/Framework-Engine/">
   <title>The Between｜Framework Engine</title>
-  <link rel="stylesheet" href="./portal.css?v=5">
-  <link rel="stylesheet" href="./between/between.css?v=2">
-  <script type="module" src="./between/app.js?v=2"></script>
+  <link rel="stylesheet" href="./portal.css?v=6">
+  <link rel="stylesheet" href="./between/between.css?v=3">
+  <script type="module" src="./between/app.js?v=3"></script>
+  <noscript><style>#index {display:block;position:relative;height:auto;overflow:visible} .between {display:none} body {overflow:auto}</style></noscript>
 </head>
 <body>
-  <a class="skip" href="#main">跳到主要内容</a>
-  <header class="top">
-    <div class="wrap top-inner">
-      <a class="brand" href="./"><span class="monogram" aria-hidden="true">F<span>.</span></span>Framework Engine</a>
-      <nav aria-label="主导航">
-        <!-- PORTAL_NAV -->
-      </nav>
-    </div>
-  </header>
-  <main class="wrap" id="main">
-    <section class="between" aria-labelledby="between-title">
-      <header class="between-heading">
-        <div>
-          <h1 class="visually-hidden">Framework Engine</h1>
-          <h2 id="between-title" lang="en">The Between</h2>
-          <p>A Place Between Worlds</p>
+  <main id="main">
+    <h1 class="visually-hidden">Framework Engine</h1>
+    <section class="between" aria-label="探索中界">
+      <div id="spatial-viewer" data-state="pending">
+        <div id="scene-host"></div>
+        <p id="scene-status" role="status"></p>
+        <div class="touch-controls" hidden>
+          <button class="touch-stick" type="button" aria-label="移动摇杆"><span></span></button>
         </div>
-        <a class="directory-link" href="#worlds">直接访问应用 <span aria-hidden="true">↘</span></a>
-      </header>
+        <p class="movement-hint" id="movement-hint" hidden>
+          <span class="keyboard-hint">WASD / 方向键移动 · 拖动视角 · Q / E 转向</span>
+          <span class="touch-hint">左侧摇杆移动 · 拖动画面转向</span>
+        </p>
+      </div>
+      <p class="intro-title" id="intro-title" hidden lang="en">The Between</p>
 
-      <div class="spatial-layout">
-        <div class="viewer" id="spatial-viewer" data-state="pending">
-          <div class="scene-host" id="scene-host"></div>
-          <p id="scene-status" role="status">用空间地图或下方入口访问各区域。</p>
-          <div class="touch-controls" hidden>
-            <button class="touch-stick" type="button" aria-label="移动摇杆"><span></span></button>
-          </div>
-          <p class="movement-hint" id="movement-hint" hidden>
-            <span class="keyboard-hint">WASD / 方向键移动 · 拖动视角 · Q / E 转向</span>
-            <span class="touch-hint">右侧摇杆移动 · 拖动画面转向</span>
-          </p>
-        </div>
-
+      <nav class="spatial-controls" aria-label="空间控制">
+        <a id="open-index" href="#index">世界索引</a>
         <details class="spatial-hud" id="spatial-hud" hidden>
-          <summary aria-label="空间控制">
-            <span class="hud-icon" aria-hidden="true"></span>
-          <span class="viewer-location">
+          <summary aria-label="当前位置与设置">
             <span id="viewer-level">L0</span>
             <strong id="viewer-room">中界大厅</strong>
-          </span>
-            <span class="hud-chevron" aria-hidden="true">⌄</span>
           </summary>
           <aside class="space-panel" aria-label="空间导航">
-          <div class="viewer-controls">
-            <button type="button" id="map-toggle" aria-expanded="true" aria-controls="space-map" hidden>收起地图</button>
-            <button type="button" id="quality-toggle" aria-pressed="false" hidden>低画质</button>
-            <button type="button" id="scene-toggle" hidden>关闭三维</button>
-            <button type="button" id="movement-help" hidden>操作提示</button>
-          </div>
-
-          <div class="space-map" id="space-map" hidden>
-            <h3>地上层地图</h3>
-            <div class="map-plan" id="map-plan"></div>
-          </div>
-          <div class="location-panel" aria-live="polite">
             <p class="location-english" id="location-english" lang="en">The Threshold</p>
-            <h3 id="location-title">中界大厅</h3>
-            <p id="location-description">从大厅进入中央车站、研究所和叙事档案馆。</p>
+            <h2 id="location-title">中界大厅</h2>
+            <p id="location-description"></p>
             <div id="location-actions"></div>
-          </div>
-
+            <div class="viewer-controls">
+              <button type="button" id="quality-toggle" aria-pressed="false" hidden>低画质</button>
+              <button type="button" id="scene-toggle" hidden>关闭三维</button>
+              <button type="button" id="movement-help" hidden>操作提示</button>
+            </div>
           </aside>
         </details>
-      </div>
+      </nav>
     </section>
 
-    <!-- PORTAL_SECTIONS -->
+    <section class="index" id="index" aria-labelledby="index-heading">
+      <header class="index-header">
+        <div>
+          <p lang="en">The Between / World Index</p>
+          <h2 id="index-heading" tabindex="-1">世界索引</h2>
+        </div>
+        <a href="#" id="close-index" hidden>返回探索</a>
+      </header>
+      <noscript><p>三维探索需要 JavaScript。所有应用仍可从下方入口访问。</p></noscript>
+      <div id="index-tools" hidden>
+        <p class="where"><span>当前位置</span><strong id="index-location"></strong> <a id="home-link" href="#space=threshold">返回中界大厅</a></p>
+        <label class="search">搜索世界、空间或应用<input id="index-search" type="search" placeholder="例如：列车、档案馆、Chemistry"></label>
+        <div class="layers" id="index-layers" aria-label="楼层"></div>
+      </div>
+      <div class="index-layout">
+        <div class="space-map" id="space-map" hidden>
+          <h3>地上层平面图</h3>
+          <div class="map-plan" id="map-plan"></div>
+          <p class="map-key">导视线标记连通门洞。选择房间可快速抵达。</p>
+        </div>
+        <div class="index-directory">
+          <!-- SPATIAL_ENTRIES -->
+          <!-- PORTAL_NAV -->
+          <!-- PORTAL_SECTIONS -->
+          <p id="index-empty" role="status" hidden>未找到匹配的空间或应用。</p>
+        </div>
+      </div>
+    </section>
   </main>
-  <footer class="wrap footer"><a href="./">Framework Engine</a></footer>
 </body>
 </html>

@@ -5,7 +5,8 @@
       "id": "worlds",
       "title": "虚拟世界",
       "layout": "worlds",
-      "subtitle": "Worlds Between Studio"
+      "subtitle": "Worlds Between Studio",
+      "layer": "L∞"
     },
     {
       "id": "chemistry",
@@ -16,12 +17,14 @@
           "id": "knowledge",
           "title": "学习与阅读"
         }
-      ]
+      ],
+      "layer": "L0"
     },
     {
       "id": "stories",
       "title": "互动叙事",
-      "layout": "list"
+      "layout": "list",
+      "layer": "L0"
     }
   ],
   "apps": [
@@ -32,7 +35,8 @@
       "description": "打开世界大厅",
       "href": "./studio/",
       "launch": "local",
-      "role": "hub"
+      "role": "hub",
+      "ariaLabel": "打开世界大厅"
     },
     {
       "id": "last-summer",
