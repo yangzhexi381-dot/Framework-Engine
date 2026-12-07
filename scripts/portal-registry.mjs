@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { layers, planned, rooms, spaces } from '../site/between/network.js';
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -18,6 +19,7 @@ export function validateRegistry(r){
       if(!Array.isArray(c.groups)||!c.groups.length)fail("missing groups "+c.id);
       for(const g of c.groups){if(!id(g.id)||!str(g.title)||groups.has(g.id))fail("invalid group "+g.id);groups.add(g.id);claim(g.id+"-title")}
     }else if(c.groups!==undefined)fail("unexpected groups "+c.id);
+    if(c.layer!==undefined&&!layers.some(layer=>layer.id===c.layer))fail("invalid layer "+c.id);
     if(c.subtitle!==undefined&&!str(c.subtitle))fail("invalid subtitle "+c.id);
   }
   for(const a of r.apps){
@@ -29,7 +31,8 @@ export function validateRegistry(r){
     if(a.role!==undefined&&(a.role!=="hub"||c.layout!=="worlds"))fail("invalid role "+a.id);
     if(c.layout==="worlds"&&a.role!=="hub"){
       if(!local(a.cover)||!/\.(webp|jpg|svg)$/.test(a.cover)||!id(a.theme)||!str(a.ariaLabel))fail("invalid world presentation "+a.id);
-    }else if(c.layout!=="worlds"){claim(a.id+"-name");claim(a.id+"-description")}
+    }
+    claim(a.id+"-name");claim(a.id+"-description");
     apps.set(a.id,a);
   }
   for(const c of categories.values()){
@@ -47,47 +50,53 @@ export function validateRegistry(r){
 
 export function renderPortal(r,template){
   validateRegistry(r);
-  const e=escapeHtml;
-  const lang=a=>a.lang?' lang="'+e(a.lang)+'"':'';
-  const tags = {
-    cf: ['LAB-01 // KNOWLEDGE ATLAS', 'atlas'],
-    literature: ['LAB-02 // PAPER READER', 'paper'],
-    traitor: ['ARCHIVE // MULTI-ENDING', 'folder']
+  const e = escapeHtml;
+  const entry = app => `<li data-index-entry>
+    <a href="${e(app.href)}" data-portal-app="${e(app.id)}"${app.ariaLabel ? ` aria-label="${e(app.ariaLabel)}"` : ` aria-labelledby="${e(app.id)}-name"`} aria-describedby="${e(app.id)}-description">
+      <strong id="${e(app.id)}-name"${app.lang ? ` lang="${e(app.lang)}"` : ''}>${e(app.title)}</strong>
+      <span id="${e(app.id)}-description">${e(app.description)}</span>
+    </a>
+  </li>`;
+  const nav = `<nav class="legacy-index-links" aria-label="应用分区">${r.categories.map(c =>
+    `<a href="#${e(c.id)}" data-index-layer="${e(c.layer ?? 'L0')}">${e(c.title)}</a>`).join('')}</nav>`;
+  const sections = r.categories.map(c => {
+    const items = r.apps.filter(app => app.category === c.id);
+    const content = c.layout === 'groups' ? c.groups.map(g => `<section aria-labelledby="${e(g.id)}-title">
+      <h4 id="${e(g.id)}-title" class="visually-hidden">${e(g.title)}</h4>
+      <ul class="index-list">${items.filter(app => app.group === g.id).map(entry).join('')}</ul>
+    </section>`).join('') : `<ul class="index-list">${items.map(entry).join('')}</ul>`;
+    return `<section id="${e(c.id)}" data-index-group data-index-layer="${e(c.layer ?? 'L0')}" aria-labelledby="${e(c.id)}-title">
+      <h3 id="${e(c.id)}-title">${e(c.title)}</h3>
+      ${content}
+    </section>`;
+  }).join('\n');
+  const roomsList = rooms.map(([id, room]) => `<li data-index-entry>
+    <a href="#space=${e(id)}" data-arrival="${e(id)}">
+      <strong>${e(room.name)}</strong><span lang="en">${e(room.english)}</span>
+    </a>
+  </li>`).join('');
+  const train = spaces.train;
+  const spaceEntries = `<section data-index-group data-index-layer="L0">
+    <h3>开放空间</h3><ul class="index-list">${roomsList}</ul>
+  </section>
+  <section data-index-group data-index-layer="${e(train.layer)}">
+    <h3>交通</h3><ul class="index-list"><li data-index-entry>
+      <a href="${e(train.href)}"><strong>${e(train.name)}</strong><span lang="en">${e(train.english)}</span></a>
+    </li></ul>
+  </section>` + layers.map(layer => `<section data-index-group data-index-layer="${e(layer.id)}">
+    <h3>${e(layer.name)}规划</h3><ul class="index-list">${planned.filter(item => item.layer === layer.id).map(item =>
+      `<li data-index-entry><strong>${e(item.name)}</strong><span>规划中 · 未开放</span></li>`).join('')}</ul>
+  </section>`).join('');
+  const content = {
+    '<!-- PORTAL_NAV -->': nav,
+    '<!-- PORTAL_SECTIONS -->': sections,
+    '<!-- SPATIAL_ENTRIES -->': spaceEntries
   };
-  const entry=a=>`<li>
-  <a href="${e(a.href)}" data-portal-app="${e(a.id)}" aria-labelledby="${a.id}-name" aria-describedby="${a.id}-description">
-    ${tags[a.id] ? `<span class="entry-meta"><span class="entry-icon ${tags[a.id][1]}" aria-hidden="true"></span><span lang="en">${tags[a.id][0]}</span></span>` : ''}
-    <span class="entry-title" id="${a.id}-name"${lang(a)}>${e(a.title)}</span>
-    <span class="entry-detail" id="${a.id}-description">${e(a.description)}</span>
-    <span class="entry-arrow" aria-hidden="true">↗</span>
-  </a>
-</li>`;
-  const nav=r.categories.map(c=>`<a href="#${c.id}">${e(c.title)}</a>`).join("\n        ");
-  const sections=r.categories.map(c=>{
-    const items=r.apps.filter(a=>a.category===c.id);
-    if(c.layout==="worlds"){
-      const hub=items.find(a=>a.role==="hub");
-      const cards=items.filter(a=>a!==hub).map(a=>`<a class="world ${e(a.theme)}" href="${e(a.href)}" aria-label="${e(a.ariaLabel)}">
-  <img src="${e(a.cover)}" alt="" width="960" height="492" loading="lazy" decoding="async">
-  <div class="world-copy"><h3${lang(a)}>${e(a.title)}</h3><p>${e(a.description)}</p></div>
-  <span class="play" aria-hidden="true"><span class="triangle"></span>进入世界 <span aria-hidden="true">→</span></span>
-</a>`).join("\n");
-      return `<section id="${c.id}" aria-labelledby="${c.id}-title">
-  <div class="section-head"><div><h2 id="${c.id}-title">${e(c.title)}</h2>${c.subtitle?`<p>${e(c.subtitle)}</p>`:""}</div><a class="subtle-button" href="${e(hub.href)}" data-portal-app="${e(hub.id)}">${e(hub.description)}</a></div>
-  <div class="world-grid">${cards}</div>
-</section>`;
-    }
-    const groupContent=c.layout==="groups"?`<div class="project-groups">${c.groups.map(g=>`<section class="project-group" aria-labelledby="${g.id}-title">
-  <h3 id="${g.id}-title">${e(g.title)}</h3>
-  <ul class="entry-list">${items.filter(a=>a.group===g.id).map(entry).join("\n")}</ul>
-</section>`).join("\n")}</div>`:`<ul class="entry-list story-list">${items.map(entry).join("\n")}</ul>`;
-    return `<section id="${c.id}" class="project-section${c.layout==="list"?" stories":""}" aria-labelledby="${c.id}-title">
-  <div class="section-head"><h2 id="${c.id}-title">${e(c.title)}</h2><p lang="en">${c.id === "chemistry" ? "Chemistry &amp; Literature" : c.id === "stories" ? "Interactive Narrative" : ""}</p></div>
-  ${groupContent}
-</section>`;
-  }).join("\n\n");
-  for(const marker of ["<!-- PORTAL_NAV -->","<!-- PORTAL_SECTIONS -->"])if(template.split(marker).length!==2)throw new Error("Invalid portal template: "+marker);
-  return template.replace("<!-- PORTAL_NAV -->",()=>nav).replace("<!-- PORTAL_SECTIONS -->",()=>sections);
+  for (const [marker, markup] of Object.entries(content)) {
+    if (template.split(marker).length !== 2) throw new Error("Invalid portal template: " + marker);
+    template = template.replace(marker, () => markup);
+  }
+  return template;
 }
 
 export function loadPortal() {

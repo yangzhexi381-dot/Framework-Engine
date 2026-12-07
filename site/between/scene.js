@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js';
-import { contains, passage } from './network.js';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=3';
+import { contains, passage } from './network.js?v=3';
 
 const movementKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'
@@ -15,10 +15,10 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
   if (!context) throw new Error('WebGL 2 unavailable');
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xcbd8d4);
-  scene.fog = new THREE.FogExp2(0xcbd8d4, 0.023);
+  scene.background = new THREE.Color(0xc7dce0);
+  scene.fog = new THREE.FogExp2(0xc7dce0, 0.016);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 85);
@@ -33,6 +33,7 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
   let floor = 0;
   let heading;
   let pitch = -0.045;
+  let paused = false;
   let frame = 0;
   let last = 0;
   let looking;
@@ -45,7 +46,7 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
   }
 
   function schedule() {
-    if (!frame && !document.hidden) frame = requestAnimationFrame(draw);
+    if (!paused && !frame && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
   function halt() {
@@ -219,6 +220,12 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
       const width = host.clientWidth;
       pitch = width < 470 ? 0.065 : -0.045;
       schedule();
+    },
+    setPaused(value) {
+      if (paused === value) return;
+      paused = value;
+      if (paused) halt();
+      else schedule();
     },
     setQuality(value) {
       low = value;

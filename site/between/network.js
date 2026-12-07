@@ -1,21 +1,25 @@
 /** Public spatial registry. Coordinates are metres on the L0 floor plan, with north at negative z. */
 export const spaces = {
   threshold: {
+    marker: 'L0 · 01',
     name: '中界大厅', english: 'The Threshold', layer: 'L0', kind: 'space',
     floor: [-11, 11, -9, 10], arrival: [0, 7, 0], color: '#455e58',
     description: '穿过中庭的三道门，或沿旋转楼梯走上休息平台。'
   },
   station: {
+    marker: 'L0 · 02',
     name: '中央车站', english: 'The Station', layer: 'L0', kind: 'space',
     floor: [-5, 5, -22, -9], arrival: [0, -12, 0], color: '#355b5c',
     description: '在站台登上永光列车，或前往世界大厅。'
   },
   institute: {
+    marker: 'L0 · 03',
     name: '研究所', english: 'The Institute', layer: 'L0', kind: 'space',
     floor: [11, 25, -7, 3], arrival: [14, -2, Math.PI / 2], color: '#616a50',
     description: '进入化学知识网络、结构与物理化学，以及 CF Literature。'
   },
   archive: {
+    marker: 'L0 · 04',
     name: '叙事档案馆', english: 'The Archive', layer: 'L0', kind: 'space',
     floor: [-25, -11, -7, 3], arrival: [-14, -2, -Math.PI / 2], color: '#775e51',
     description: '从档案馆进入已开放的互动作品。'
@@ -37,6 +41,24 @@ export const spaces = {
     name: '《无条件内鬼》', layer: 'L0', kind: 'artifact', app: 'traitor'
   }
 };
+
+export const layers = [
+  { id: 'L0', name: '地上层' },
+  { id: 'L−1', name: '地下层' },
+  { id: 'L∞', name: '边界层' }
+];
+
+export const planned = [
+  { name: '共享校园', layer: 'L0' },
+  { name: '美术馆与剧场', layer: 'L0' },
+  { name: '旧城区', layer: 'L0' },
+  { name: '地下实验设施', layer: 'L−1' },
+  { name: '时间观测站', layer: 'L∞' },
+  { name: '位错光轴', layer: 'L∞' },
+  { name: '平行楼层', layer: 'L∞' },
+  { name: '镜中体验', layer: 'L∞' },
+  { name: '异常校园区域', layer: 'L∞' }
+];
 
 const gates = {
   station: { axis: 'z', position: -9, span: [-2.4, 2.4] },

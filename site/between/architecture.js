@@ -1,9 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
-import { outgoing, rooms, spaces } from './network.js';
+import { outgoing, rooms, spaces } from './network.js?v=3';
 
-const white = 0xd9d9cc;
-const stone = 0xa5b1a3;
-const trim = 0x53675c;
+const white = 0xe1e3dc;
+const stone = 0xa7b6ad;
+const trim = 0x495b51;
+const timber = 0xb0987e;
+const darkWood = 0x78634f;
 const glass = 0xb6d1d1;
 const stairs = { x: -4.9, z: 2, inner: 0.95, outer: 2.75, count: 22, arc: 0.246, rise: 0.16 };
 
@@ -50,22 +52,33 @@ export function buildArchitecture(scene) {
     return mesh;
   }
 
-  function sign({ x, y, z, rotation = 0, width = 3.7, title, english, target }) {
+  function sign({ x, y, z, rotation = 0, width = 3.7, title, english, target, marker, arrow }) {
     const art = document.createElement('canvas');
     art.width = 640;
     art.height = 192;
     const ctx = art.getContext('2d');
-    ctx.fillStyle = '#344d44';
+    ctx.fillStyle = '#ecefe4';
     ctx.fillRect(0, 0, art.width, art.height);
-    ctx.strokeStyle = '#9eb4a4';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(12, 12, art.width - 24, art.height - 24);
-    ctx.fillStyle = '#f2f0e5';
-    ctx.textAlign = 'center';
-    ctx.font = '50px sans-serif';
-    ctx.fillText(title, art.width / 2, 84);
-    ctx.font = '28px Georgia';
-    ctx.fillText(english, art.width / 2, 139);
+    ctx.fillStyle = '#34443f';
+    ctx.fillRect(0, 0, 10, 192);
+    ctx.textAlign = 'left';
+    ctx.font = '24px monospace';
+    if (marker) ctx.fillText(marker, 33, 42);
+    ctx.font = '48px sans-serif';
+    ctx.fillText(title, 32, 109, 513);
+    ctx.font = '29px sans-serif';
+    ctx.fillText(english, 33, 155, 505);
+    if (arrow) {
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#34443f';
+      ctx.beginPath();
+      ctx.moveTo(560, 100);
+      ctx.lineTo(608, 100);
+      ctx.lineTo(592, 84);
+      ctx.moveTo(608, 100);
+      ctx.lineTo(592, 116);
+      ctx.stroke();
+    }
     const texture = new THREE.CanvasTexture(art);
     texture.colorSpace = THREE.SRGBColorSpace;
     textures.push(texture);
@@ -91,12 +104,12 @@ export function buildArchitecture(scene) {
       slice((start + end) / 2, 0.13, length, 0.26, 0.25, trim);
       return;
     }
-    const bottom = 0.72;
+    const bottom = 0.48;
     const top = height - 0.85;
     const middle = (start + end) / 2;
     slice(middle, bottom / 2, length, bottom, 0.22, stone);
     slice(middle, (top + height) / 2, length, height - top, 0.22, white);
-    slice(middle, (bottom + top) / 2, length, top - bottom, 0.04, glass, 0.12);
+    slice(middle, (bottom + top) / 2, length, top - bottom, 0.03, glass, 0.075);
     const count = Math.ceil(length / 2.25);
     for (let i = 0; i <= count; i++) {
       slice(start + i * length / count, height / 2, 0.1, height, 0.23, trim);
@@ -111,7 +124,7 @@ export function buildArchitecture(scene) {
     const height = hall ? 7.6 : 4.8;
     const x = (left + right) / 2;
     const z = (north + south) / 2;
-    box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xa9917a : 0xc6c7b6);
+    box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
     for (let stripe = left + 2; stripe < right; stripe += 2) {
       box(stripe, 0.002, z, 0.012, 0.005, depth, 0x929c8f);
     }
@@ -122,7 +135,16 @@ export function buildArchitecture(scene) {
       box(x, height, z - 7.2, 12, 0.32, 4.6, white);
       box(x, height, z + 7.2, 12, 0.32, 4.6, white);
       for (let beam = -4; beam <= 4; beam += 2) {
-        box(beam, height, z, 0.13, 0.2, 10.2, trim);
+        box(beam, height - 0.08, z, 0.11, 0.22, 10.2, trim);
+      }
+      for (const support of [-6.15, 6.15]) {
+        box(support, height - 0.24, z, 0.28, 0.42, depth, stone);
+      }
+      for (const side of [-1, 1]) {
+        for (const post of [5.6, -4.9]) {
+          box(side * 10.18, 3.61, post, 0.42, 7.22, 0.42, white);
+          blocked.push([side * 10.18 - .3, side * 10.18 + .3, post - .3, post + .3]);
+        }
       }
     } else {
       box(x, height, z, width, 0.26, depth, white);
@@ -170,6 +192,7 @@ export function buildArchitecture(scene) {
       { depth: 0.14, bevelEnabled: false, curveSegments: 8 });
     treads.rotateX(Math.PI / 2);
     const rail = [];
+    const innerRail = [];
     for (let i = 0; i < count; i++) {
       const angle = i * arc;
       const y = (i + 1) * rise;
@@ -179,6 +202,15 @@ export function buildArchitecture(scene) {
       const rz = z + Math.sin(angle) * outer;
       box(rx, y + 0.48, rz, 0.045, 0.96, 0.045, trim);
       rail.push(new THREE.Vector3(rx, y + 0.96, rz));
+      const ix = x + Math.cos(angle) * inner;
+      const iz = z + Math.sin(angle) * inner;
+      innerRail.push(new THREE.Vector3(ix, y + 0.91, iz));
+      if (i % 3 === 0) box(ix, y + 0.46, iz, .036, .92, .036, trim);
+      if (i % 3 === 1) {
+        const brace = box(x + Math.cos(angle) * 0.62, y - 0.16, z + Math.sin(angle) * 0.62,
+          1.07, .14, .16, trim);
+        brace.rotation.y = -angle;
+      }
     }
     const platform = new THREE.ExtrudeGeometry(arcShape(inner, outer, count * arc, 2 * Math.PI),
       { depth: 0.19, bevelEnabled: false, curveSegments: 8 });
@@ -189,6 +221,8 @@ export function buildArchitecture(scene) {
       rail.push(new THREE.Vector3(x + Math.cos(angle) * outer, rise * count + 0.96, z + Math.sin(angle) * outer));
     }
     shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), 64, 0.036, 6, false),
+      material(darkWood), 0, 0, 0);
+    shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(innerRail), 48, 0.031, 6, false),
       material(trim), 0, 0, 0);
     box(x + 1.74, rise * count + 0.48, z - 0.025, 1.64, 0.96, 0.075, trim);
   }
@@ -225,7 +259,7 @@ export function buildArchitecture(scene) {
       const angle = i * 2.4 + random();
       const spread = height * (i === 0 ? 0 : 0.28);
       const leaves = shape(foliage, material(shades[i]), x + Math.cos(angle) * spread,
-        height * (0.98 - i * 0.067) + (inRoom ? 0.3 : 0), z + Math.sin(angle) * spread);
+        height * (0.94 - i * 0.12) + (inRoom ? 0.3 : 0), z + Math.sin(angle) * spread);
       leaves.scale.setScalar(height * (0.19 + random() * 0.07));
       leaves.scale.y *= 1.4;
       leaves.rotation.y = angle;
@@ -239,20 +273,20 @@ export function buildArchitecture(scene) {
     ];
     for (const [id, x, z, rotation] of signs) {
       const space = spaces[id];
-      sign({ x, y: 4.17, z, rotation, title: space.name, english: space.english, target: id });
+      sign({ x, y: 4.17, z, rotation, title: space.name, english: space.english, marker: space.marker, target: id });
     }
     // Signs inside each room locate the original applications.
-    sign({ x: 0, y: 2.4, z: -21.65, width: 5.2, title: '永光列车', english: 'Lightbound', target: 'train' });
+    sign({ x: 0, y: 2.4, z: -21.65, width: 5.2, title: '永光列车', english: 'Lightbound', marker: 'PLATFORM 01', arrow: true, target: 'train' });
     sign({ x: -3, y: 2.16, z: -18.4, rotation: Math.PI / 2, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
-    sign({ x: 24.72, y: 2.7, z: -3.5, rotation: -Math.PI / 2, width: 5.1, title: '化学知识大厅', english: 'Chemistry Framework', target: 'cf' });
-    sign({ x: 24.72, y: 2.7, z: 0.85, rotation: -Math.PI / 2, width: 3.3, title: '文献阅读室', english: 'CF Literature', target: 'literature' });
-    sign({ x: -24.72, y: 2.7, z: -2.3, rotation: Math.PI / 2, width: 5.1, title: '无条件内鬼', english: 'Story Framework', target: 'traitor' });
+    sign({ x: 24.72, y: 2.7, z: -3.5, rotation: -Math.PI / 2, width: 5.1, title: '化学知识大厅', english: 'Chemistry Framework', marker: 'L0 · 03', arrow: true, target: 'cf' });
+    sign({ x: 24.72, y: 2.7, z: 0.85, rotation: -Math.PI / 2, width: 3.3, title: '文献阅读室', english: 'CF Literature', marker: 'READING ROOM', arrow: true, target: 'literature' });
+    sign({ x: -24.72, y: 2.7, z: -2.3, rotation: Math.PI / 2, width: 5.1, title: '无条件内鬼', english: 'Story Framework', marker: 'L0 · 04', arrow: true, target: 'traitor' });
   }
 
   for (const [id, space] of rooms) createRoom(id, space);
   spiral();
   doorwayLabels();
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < 58; i++) {
     const x = (random() - 0.5) * 85;
     const z = (random() - 0.55) * 70;
     if (rooms.some(([, { floor }]) => x > floor[0] - 1 && x < floor[1] + 1
@@ -267,22 +301,91 @@ export function buildArchitecture(scene) {
   bench(5.8, 5.7, 2.8);
   bench(4.1, -16, 3.1, Math.PI / 2);
   bench(-21, 0, 2.8);
-  for (let i = 0; i < 4; i++) {
-    // Low shelves remain outside the path from the archive entrance.
-    box(-17 - i * 1.65, 0.62, -6.4, 1.25, 1.24, 0.42, 0x876e5a);
-    blocked.push([-17 - i * 1.65 - 0.78, -17 - i * 1.65 + 0.78, -6.85, -6.02]);
-  }
   box(0, -0.45, 0, 180, 0.34, 180, 0x82957b);
-  // Station safety strip and north-facing platform window.
-  box(0, 0.009, -20.55, 9.64, 0.014, 0.09, 0x9c793e);
-  const light = new THREE.DirectionalLight(0xfff2d2, 2.1);
-  light.position.set(-14, 20, 10);
+  function worktable(x, z, w, d, color) {
+    box(x, .76, z, w, .08, d, color);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) box(x + side * (w / 2 - .14), .37, z + end * (d / 2 - .11), .095, .74, .095, trim);
+    }
+    blocked.push([x - w / 2 - .15, x + w / 2 + .15, z - d / 2 - .15, z + d / 2 + .15]);
+  }
+
+  // Platform paving, safety line and rails outside the north glazing.
+  box(0, .008, -20.9, 9.72, .014, .38, 0xd1c6a4);
+  box(0, .02, -20.75, 9.68, .018, .057, 0xad8951);
+  box(0, -.245, -24.2, 20, .14, 3.4, 0x767d74);
+  for (const offset of [-.68, .68]) box(0, -.12, -24.2 + offset, 20, .08, .085, 0x536161);
+  for (let offset = -9; offset <= 9; offset += 1.1) box(offset, -.175, -24.2, .19, .07, 2.1, darkWood);
+  bench(-4.1, -15.8, 3.1, Math.PI / 2);
+
+  // Reading and study tables leave a straight passage between the east wing doors.
+  worktable(18.7, -5.25, 4, 1.1, white);
+  worktable(18.6, 1.66, 3.1, 1.0, timber);
+  box(18.6, .813, 1.65, .45, .035, .32, 0xe9e7da);
+  const model = new THREE.OctahedronGeometry(.36);
+  const modelStand = shape(model, material(0x6e9b9d), 18.68, 1.16, -5.26);
+  modelStand.rotation.y = .55;
+  shape(new THREE.CylinderGeometry(.31, .31, .04, 18), material(trim), 18.68, .82, -5.26);
+
+  // Archive shelving, numbered drawers and a timber reading table.
+  worktable(-18.2, .98, 3.1, .95, timber);
+  box(-18.2, .815, .9, .41, .03, .32, 0xe9e5d3);
+  for (const x of [-16.5, -20, -23.5]) {
+    box(x, 1.15, -6.61, 2.65, 2.3, .43, darkWood);
+    for (let tier = 1; tier <= 3; tier++) {
+      const y = .43 + tier * .46;
+      box(x, y, -6.35, 2.48, .39, .11, tier === 2 ? timber : 0x9b836b);
+      for (const offset of [-.74, 0, .74]) box(x + offset, y, -6.276, .26, .044, .045, trim);
+    }
+    blocked.push([x - 1.5, x + 1.5, -6.95, -6.13]);
+  }
+  // Floor-plan board at the edge of the hall, generated from the same room dimensions as the index.
+  const mapArt = document.createElement('canvas');
+  mapArt.width = 640;
+  mapArt.height = 370;
+  const mapContext = mapArt.getContext('2d');
+  mapContext.fillStyle = '#ecf0e6';
+  mapContext.fillRect(0, 0, 640, 370);
+  mapContext.fillStyle = '#34443f';
+  mapContext.font = '28px sans-serif';
+  mapContext.fillText('L0  公共平面图 / Floor plan', 35, 40);
+  mapContext.strokeStyle = '#557162';
+  for (const [id, room] of rooms) {
+    const [left, right, north, south] = room.floor;
+    const x = 320 + left * 10;
+    const y = 251 + north * 8;
+    const w = (right - left) * 10;
+    const d = (south - north) * 8;
+    mapContext.fillStyle = id === 'threshold' ? '#c4d4c4' : '#f6f7ef';
+    mapContext.fillRect(x, y, w, d);
+    mapContext.strokeRect(x, y, w, d);
+    mapContext.fillStyle = '#34443f';
+    mapContext.textAlign = 'center';
+    mapContext.font = '16px sans-serif';
+    mapContext.fillText(room.name, x + w / 2, y + d / 2 + 6);
+  }
+  mapContext.fillStyle = '#426d56';
+  mapContext.beginPath();
+  mapContext.arc(385, 280, 7, 0, 2 * Math.PI);
+  mapContext.fill();
+  mapContext.font = '18px sans-serif';
+  mapContext.textAlign = 'left';
+  mapContext.fillText('● 当前位置 / You are here', 35, 347);
+  const mapTexture = new THREE.CanvasTexture(mapArt);
+  mapTexture.colorSpace = THREE.SRGBColorSpace;
+  textures.push(mapTexture);
+  shape(new THREE.PlaneGeometry(2.42, 1.4), new THREE.MeshBasicMaterial({ map: mapTexture }), 6.5, 1.42, 3.73);
+  for (const x of [5.43, 7.57]) box(x, .62, 3.71, .04, 1.24, .04, trim);
+  blocked.push([5.24, 7.75, 3.56, 3.86]);
+
+  const light = new THREE.DirectionalLight(0xffeed6, 2.55);
+  light.position.set(-16, 24, 9);
   light.castShadow = true;
   light.shadow.mapSize.set(1536, 1536);
   Object.assign(light.shadow.camera, { left: -31, right: 31, top: 28, bottom: -28, far: 80 });
   light.shadow.normalBias = 0.032;
   scene.add(light);
-  scene.add(new THREE.HemisphereLight(0xf1faff, 0xa4a293, 1.45));
+  scene.add(new THREE.HemisphereLight(0xe6f2ff, 0xbfc3b9, 1.34));
 
   return {
     clickable,

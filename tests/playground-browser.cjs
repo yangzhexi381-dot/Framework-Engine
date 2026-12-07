@@ -18,6 +18,7 @@ async function verify(browser, target, [name, options]) {
       const response = await page.goto(target);
       assert.ok(response.ok(), `catalog returned HTTP ${response.status()}`);
       await page.getByRole('heading', { level: 1, name: 'Framework Engine', exact: true }).waitFor();
+      await activate(page.locator('#open-index'));
       assert.ok(await page.evaluate(() =>
         document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     };
@@ -94,6 +95,8 @@ async function verifyWorldEntries(browser, target) {
       page.on('pageerror', recordError);
       try {
         assert.ok((await page.goto(target)).ok());
+        await page.locator('#open-index').click();
+        await page.getByRole('button', { name: 'L∞ 边界层' }).click();
         await page.getByRole('link', { name: label, exact: true }).click();
         const frame = page.locator('#viewport iframe');
         await frame.waitFor({ state: 'attached' });

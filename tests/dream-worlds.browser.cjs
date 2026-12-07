@@ -43,7 +43,7 @@ async function run() {
     const page = await context.newPage();
     monitor(page);
     if (local) await context.route('**/*', route => route.request().url().startsWith(base) ? route.continue() : route.abort());
-    await page.goto(base);
+    await page.goto(new URL("#worlds", base).href);
     await page.getByRole('link', { name: '进入梦境群落' }).click();
     await page.waitForURL('**/dream-atlas/gallery.html');
     assert.equal(await page.locator('#world-cards a').count(), 7);

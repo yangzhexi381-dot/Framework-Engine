@@ -19,7 +19,7 @@ const { chromium, devices } = require('playwright');
         const response = await route.fetch();
         await route.fulfill({response,headers:{...response.headers(),'content-security-policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"}});
       });
-      await page.goto(base);
+      await page.goto(new URL("#stories", base).href);
       await page.getByRole('link', {name:'《无条件内鬼》',exact:true}).tap();
       await page.waitForURL(new URL('playground/story.html',base).href);
       await page.locator('#story-startup').waitFor({state:'hidden'});
