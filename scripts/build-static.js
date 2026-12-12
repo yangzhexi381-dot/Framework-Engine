@@ -1,3 +1,4 @@
+import { hostedWorld, hostedWorlds } from './hosted-atlas.mjs';
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadPortal } from './portal-registry.mjs';
@@ -41,14 +42,10 @@ async function build(output) {
       throw new Error('Portal is stale. Run npm run portal:generate.');
     }
     await copyAppTree(path.join(projectRoot, 'site'), staging);
-    // Add the FE exits only to the hosted Atlas. Keep the self-contained source intact.
-    const atlasPage = path.join(staging, 'studio/worlds/dream-atlas/index.html');
-    const atlas = await readFile(atlasPage, 'utf8');
-    const exit = '<a class="return-link" href="../../../#space=station">返回中央车站</a>';
-    const lobbyLink = '<a class="return-link" href="../../">世界大厅</a>';
-    const intro = atlas.indexOf('<div id="intro">');
-    if (intro < 0 || atlas.slice(intro).split(lobbyLink).length !== 3) throw new Error('Atlas return panels missing');
-    await writeFile(atlasPage, atlas.slice(0, intro) + atlas.slice(intro).replaceAll(lobbyLink, lobbyLink + exit));
+    for (const id of hostedWorlds) {
+      const entry = path.join(staging, 'studio/worlds', id, 'index.html');
+      await writeFile(entry, hostedWorld(id, await readFile(entry, 'utf8')));
+    }
     for (const notice of [
       'between/vendor/LICENSE-three.txt',
       'between/fonts/cormorant-garamond-OFL.txt',

@@ -1,8 +1,9 @@
-import { worlds as atlas } from '../studio/worlds/dream-atlas/catalog.js';
+import { worlds as atlas, studioStops } from '../studio/worlds/dream-atlas/catalog.js?v=51';
 
 // The Studio owns the timetable and story reveals. Only public stops get FE shortcuts.
 export const publicDreams = atlas.filter(world => world.status === 'available' && world.id !== 'school');
-const studioChildren = ['last-summer', 'two-seventeen', 'dream-worlds'];
+export const destinations = [...publicDreams.filter(world => world.id !== 'train'), ...studioStops];
+const studioChildren = [...studioStops.map(stop => stop.id), 'dream-worlds'];
 const atlasRoot = './studio/worlds/dream-atlas/';
 
 /** Public spatial registry. Coordinates are metres on the L0 floor plan, with north at negative z. */
@@ -87,7 +88,7 @@ export const edges = [
     connection(id, 'threshold', 'walk', 'continuous', id, { gate })
   ]),
   connection('station', 'train', 'train', 'existing-world', 'station'),
-  ...publicDreams.filter(world => world.id !== 'train').flatMap(({ id }) => [
+  ...destinations.flatMap(({ id }) => [
     connection('train', id, 'train', 'disembark', 'station'),
     connection(id, 'train', 'train', 'reboard', 'station')
   ]),

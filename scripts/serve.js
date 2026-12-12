@@ -1,3 +1,4 @@
+import { hostedWorld, hostedWorlds } from './hosted-atlas.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -40,7 +41,9 @@ export async function serveDemo(req, res) {
     : /^\/(?:examples|playground|src)\//.test(path) ? path : '/site' + path;
 
   try {
-    const bytes = await readFile(new URL('..' + source, import.meta.url));
+    const raw = await readFile(new URL('..' + source, import.meta.url));
+    const id = hostedWorlds.find(world => path === '/studio/worlds/' + world + '/index.html');
+    const bytes = id ? hostedWorld(id, raw.toString()) : raw;
     res.writeHead(200, { 'Content-Type': contentTypes[match[1].toLowerCase()] });
     res.end(req.method === 'HEAD' ? undefined : bytes);
   } catch (error) {

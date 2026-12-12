@@ -1,4 +1,4 @@
-import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=5';
+import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=51';
 
 import { bindVisits } from './visits.js?v=5';
 
@@ -73,6 +73,19 @@ function remember(name, value) {
 let sessionIntroSeen = stored('intro') === 'seen';
 const mobile = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const touchToggle = byId('touch-pitch');
+let inverted = stored('touchPitch') === 'reverse';
+function showPitch() {
+  touchToggle.setAttribute('aria-pressed', String(inverted));
+  touchToggle.textContent = inverted ? '上滑低头' : '上滑抬头';
+}
+showPitch();
+touchToggle.addEventListener('click', () => {
+  inverted = !inverted;
+  remember('touchPitch', inverted ? 'reverse' : 'normal');
+  showPitch();
+});
+
 let low = stored('quality') === null ? mobile || reduced : stored('quality') === 'low';
 
 function appHref(space) {
@@ -320,6 +333,7 @@ function display(state, message = '') {
   viewport.dataset.state = state;
   const ready = state === 'ready';
   qualityToggle.hidden = !ready;
+  touchToggle.hidden = !ready;
   if (!ready) hint.hidden = true;
   help.hidden = !ready;
   if (ready && !sessionIntroSeen && document.body.dataset.mode === 'explore') {
@@ -357,9 +371,9 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=5.2');
+    const { createScene } = await import('./scene.js?v=5.3');
     scene = createScene({
-      host, stick, low,
+      host, stick, low, invertTouch: () => inverted,
       onPose(room, current, floor) {
         id = room;
         pose = current;

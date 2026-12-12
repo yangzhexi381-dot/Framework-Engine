@@ -1,14 +1,14 @@
 import { stickVector } from './joystick.js';
 import { lookAngles } from './look.js';
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js?v=5';
-import { contains, passage } from './network.js?v=5';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=51';
+import { contains, passage } from './network.js?v=51';
 
 const movementKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'
 ]);
 
-export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLost }) {
+export function createScene({ host, stick, low, invertTouch, onPose, onEnter, onTarget, onLost }) {
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', '第一人称探索空间');
@@ -165,7 +165,8 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
     if (event.pointerId !== looking?.id) return;
     const dx = event.clientX - looking.x;
     const dy = event.clientY - looking.y;
-    const angles = lookAngles(heading, pitch, dx, dy);
+    const reverse = event.pointerType === 'touch' && invertTouch();
+    const angles = lookAngles(heading, pitch, dx, reverse ? -dy : dy);
     heading = angles.heading;
     pitch = angles.pitch;
     looking.x = event.clientX;

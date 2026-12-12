@@ -14,7 +14,7 @@
 
 `studio/` 是 WBS 世界大厅，原有两个世界继续走 Studio 的 iframe 运行器。`studio/worlds/dream-atlas/gallery.html` 是梦境目录。每个深链接使用 `index.html?world=<id>`，支持 `departure`、`train`、`fields`、`city`、`stairs`、`night`、`school`。
 
-梦境图集保留原有第一人称场景、列车动态窗景和摄影。站点配置在 WBS 的 `public/worlds/dream-atlas/catalog.js`，车站由同一表成对生成去返连接，沿湖车道连接原野和城市。每站有物理登车口，暂停菜单可以回到本站入口。单独的「世界大厅」入口随时可退出，WebGL 上下文中断时也可使用。进入画面后自动保存最近检查点，刷新后可点「继续探索」。
+梦境图集保留原有第一人称场景、列车动态窗景和摄影。托管站点配置在 FE 的 `site/studio/worlds/dream-atlas/catalog.js`，车站由同一表成对生成去返连接，沿湖车道连接原野和城市。原有六站有物理登车口，暂停菜单可以回到本站入口。夏日小镇和凌晨两点十七分为跨运行器站点，可从列车车门下车，使用世界顶部「登车」返回环线。单独的「世界大厅」入口随时可退出，WebGL 上下文中断时也可使用。进入画面后自动保存最近检查点，刷新后可点「继续探索」。
 
 公开站用 GitHub Pages 静态部署，需要 WebGL 2。下载构建后经本机 HTTP 服务可无网运行。Dream Atlas 使用自己的画质、摄影和检查点，旧世界仍用 Studio 的 Moment Library。Dream Atlas 的摄影与检查点没有归并到共享 Moment 列表。
 
