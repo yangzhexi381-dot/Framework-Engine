@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
-import { edges, locationFrom, outgoing, passage, rooms, spaces, validPose } from '../site/between/network.js';
+import { publicDreams, edges, locationFrom, outgoing, passage, rooms, spaces, validPose } from '../site/between/network.js';
 
 const apps = JSON.parse(readFileSync(new URL('../portal/apps.json', import.meta.url))).apps;
 
@@ -54,5 +54,33 @@ test('only open rooms can restore positions, and malformed state falls back', ()
   }
   for (const pose of [null, [], [300, 2, 0], [0, 0, Infinity], ['0', 1, 2]]) {
     assert.ok(!validPose('threshold', pose));
+  }
+});
+
+test('public Atlas shortcuts retain the original train, platform and return contracts', () => {
+  for (const world of publicDreams) {
+    assert.ok(spaces[world.id].href.endsWith('/' + world.launch));
+    if (world.id === 'train') continue;
+    assert.ok(outgoing('train').some(edge => edge.to === world.id));
+    assert.ok(outgoing(world.id).some(edge => edge.to === 'train' && edge.returnTo === 'station'));
+  }
+  assert.equal(Object.hasOwn(spaces, 'school'), false);
+});
+
+test('joystick ignores drift, eases into diagonals and clamps speed outside the pad', async () => {
+  const { stickVector } = await import('../site/between/joystick.js');
+  assert.deepEqual(stickVector(4, 4, 34), { right: 0, forward: 0, label: '' });
+  const straight = stickVector(5, -32, 34);
+  assert.ok(Math.abs(straight.right) < 1e-8 && straight.forward > .9);
+  assert.equal(straight.label, '前进');
+  const slow = stickVector(0, 12, 34);
+  assert.ok(slow.forward < 0 && slow.forward > -.3);
+  for (const side of [-1, 1]) {
+    for (const up of [-1, 1]) {
+      const { right, forward } = stickVector(95 * side, -95 * up, 34);
+      assert.ok(Math.abs(Math.hypot(right, forward) - 1) < 1e-8);
+      assert.ok(Math.abs(right * side - forward * up) < 1e-8);
+      assert.equal(Math.sign(right), side);
+    }
   }
 });

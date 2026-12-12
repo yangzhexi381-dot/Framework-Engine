@@ -3,7 +3,7 @@
 #scene-host canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 #scene-host canvas:active { cursor: grabbing; }
 #scene-host canvas:focus-visible { outline-offset: -4px; }
-#spatial-viewer { background: #dce4e0; }
+#spatial-viewer { background: #243849; color: #edf0e9; }
 .spatial-controls {
   position: absolute;
   inset: max(.85rem, env(safe-area-inset-top)) max(.85rem, env(safe-area-inset-right)) auto max(.85rem, env(safe-area-inset-left));
@@ -37,20 +37,39 @@
 #scene-status { position: absolute; top: 30%; left: 1rem; max-width: min(18rem, 80%); font-size: .9rem; }
 .intro-title, .movement-hint { pointer-events: none; position: absolute; margin: 0; }
 .intro-title {
-  inset: 43% 1rem auto; text-align: center; color: #293b33;
+  inset: 43% 1rem auto; text-align: center; color: #f4efdf; text-shadow: 0 1px 6px #122127;
   font: 500 clamp(2.8rem, 8vw, 6rem)/1 "Cormorant Garamond", Georgia, serif;
   animation: arrival-title 2.6s both;
 }
 @keyframes arrival-title { 0%, 100% {opacity: 0} 22%, 60% {opacity: 1} }
-.movement-hint { right: 1rem; bottom: max(1rem, env(safe-area-inset-bottom)); padding: .45rem .6rem; border: 1px solid #aab9ad; background: #f4f6ef; font: .75rem/1.5 ui-monospace, monospace; transition: opacity .3s; }
+.movement-hint { color: var(--green); right: 1rem; bottom: max(1rem, env(safe-area-inset-bottom)); padding: .45rem .6rem; border: 1px solid #aab9ad; background: #f4f6ef; font: .75rem/1.5 ui-monospace, monospace; transition: opacity .3s; }
 .movement-hint.faded { opacity: 0; }
 .touch-controls, .touch-hint { display: none; }
 @media (pointer: coarse) {
   .touch-controls:not([hidden]) { position: absolute; display: block; left: max(1.15rem, env(safe-area-inset-left)); bottom: max(1.25rem, env(safe-area-inset-bottom)); }
-  .touch-stick { width: clamp(3.9rem, 18vmin, 4.8rem); aspect-ratio: 1; display: grid; place-items: center; padding: 0; border: 1px solid #374d4480; border-radius: 50%; background: #e4ede19c; touch-action: none; }
-  .touch-stick span { width: 45%; aspect-ratio: 1; border-radius: 50%; background: #42594caa; transform: translate(var(--joystick-x, 0px), var(--joystick-y, 0px)); pointer-events: none; }
+  .touch-stick {
+    position: relative; width: clamp(108px, 26vmin, 130px); aspect-ratio: 1;
+    display: grid; place-items: center; padding: 0; touch-action: none;
+    user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    border: 1px solid #ecf6e9a8; border-radius: 50%; background: #152d35a6;
+  }
+  .touch-stick i {
+    position: absolute; inset: 5%; color: #e3ebe5; font: normal 14px/1 system-ui;
+    pointer-events: none; transform: rotate(var(--turn));
+  }
+  .touch-stick i:first-child { color: #ffdb96; }
+  .touch-stick span {
+    width: 34%; aspect-ratio: 1; border-radius: 50%; background: #e3ebe5;
+    border: 2px solid #314c4b; pointer-events: none;
+    transform: translate(var(--joystick-x, 0px), var(--joystick-y, 0px));
+  }
+  .touch-stick[data-direction]::after {
+    content: attr(data-direction); position: absolute; bottom: calc(100% + 6px);
+    background: #122b32e0; color: #fff4d7; font-size: .8rem; padding: .2rem .55rem;
+    white-space: nowrap; pointer-events: none;
+  }
   .keyboard-hint { display: none; }
   .touch-hint { display: inline; }
-  .movement-hint { left: max(1rem, env(safe-area-inset-left)); right: auto; bottom: max(7rem, calc(env(safe-area-inset-bottom) + 6rem)); }
+  .movement-hint { left: max(1rem, env(safe-area-inset-left)); right: auto; bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + clamp(108px, 26vmin, 130px) + 2.5rem); }
 }
 @media (prefers-reduced-motion: reduce) { .intro-title { display: none; } .movement-hint { transition: none; } }

@@ -32,3 +32,12 @@
 ## 门户应用注册中心（v0.3 开发阶段）
 
 `portal/apps.json` 是公开应用目录的唯一人工维护来源。每个条目具备稳定 ID、分类、可选分组、标题、说明及 local/external 启动类型，`parent` 仅描述所属关系，不代表运行时依赖。`portal/index.template.html` 保留公共页面骨架；`npm run portal:generate` 生成可直接阅读的 `playground/index.html`。静态构建拒绝过期生成文件，并发布只包含公开目录数据的 `/apps.json`。本地服务器同样使用注册表生成门户。新增类别或应用无需重写导航。此目录与 `engine.modules` 的运行时依赖管理是两层独立结构，不修改现有存档键、应用协议或子项目源代码。
+
+## v0.5.0 空间与世界契约
+
+- Core 复用 `src/data/json-document.js`。探索记录由门户读写，独立键为 `fe-between-v1-visits`，不读写 WBS、CF 或 Story 的业务存档。
+- 应用适配由 `portal/apps.json` 的既有 v1 协议增量扩展。分类提供 `space`、`layer` 与 `saveOwner`，应用提供 `kind`、`status`、原 ID、名称、地址、启动方式与简介。生成器校验空间边的返回房间和楼层，输出静态链接。规划项只渲染文字。
+- 空间运行时沿用 `network.js` 的房间、门洞与边。保留 `worlds` → `world-studio` 映射。Atlas 的公共入口直接取自原 catalog，使用它的 ID 和启动路径。FE 索引及站牌不预告隐藏场景。原版 WBS 目录已列出所有站台，原解锁逻辑由作品维护。
+- 世界体验由场景、建筑和各原运行器维护。WBS 适配器仅根据当前 iframe 同步原有 world 参数。静态构建在 Atlas 开始、暂停面板及小说主菜单添加返程链接。历史条目保留原房间与平面位姿，增加可选索引楼层。显式返程落在所属房间入口，浏览器后退按历史条目恢复。
+
+导出的 JSON 样例为 `{"version":1,"room":"station","visited":["fields","train"],"favorites":["fields"]}`。visited 按最近启动顺序去重，包含从 FE 打开的外部应用入口，不能证明用户已完成阅读或体验。导入仅接受已知房间、有效入口和无重复编号的列表，校验后确认替换。移除本机记录仅影响上述键。恢复后的房间可通过记录面板进入。

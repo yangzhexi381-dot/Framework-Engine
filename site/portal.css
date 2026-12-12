@@ -76,3 +76,18 @@ body[data-mode="index"] .between { visibility: hidden; }
   .index { padding-top: max(.6rem, env(safe-area-inset-top)); }
   .index-header h2 { font-size: 1.55rem; }
 }
+
+.index-list li:has(.star) { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
+.index-list a { overflow-wrap: anywhere; }
+.star, #journal button, #journal a { min-height: 44px; background: transparent; border: 0; padding: .55rem; color: var(--green); text-underline-offset: .2em; }
+.star { font-size: 1.3rem; }
+.star[aria-pressed="true"] { color: #88612e; }
+.star:hover, #journal button:hover, #journal a:hover { background: var(--selection); }
+#journal { border-block: 1px solid var(--line); font-size: .9rem; }
+#journal summary { padding: .7rem 0; cursor: pointer; }
+#journal h3 { margin: .7rem 0 .2rem; font-size: .88rem; color: var(--muted); }
+#journal p { margin: .3rem 0; }
+#journal button { text-decoration: underline; }
+#visited, #favorites, .record-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.record-tools { border-top: 1px solid var(--line); margin-top: .8rem; }
+.record-tools input { max-width: 100%; width: 12rem; }

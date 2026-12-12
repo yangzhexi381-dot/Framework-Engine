@@ -7,9 +7,9 @@
   <meta name="description" content="The Between｜中界。穿过大厅，前往梦境车站、化学研究所与叙事档案馆。">
   <link rel="canonical" href="https://yangzhexi381-dot.github.io/Framework-Engine/">
   <title>The Between｜Framework Engine</title>
-  <link rel="stylesheet" href="./portal.css?v=6">
-  <link rel="stylesheet" href="./between/between.css?v=3">
-  <script type="module" src="./between/app.js?v=3"></script>
+  <link rel="stylesheet" href="./portal.css?v=7">
+  <link rel="stylesheet" href="./between/between.css?v=5.2">
+  <script type="module" src="./between/app.js?v=5.2"></script>
   <noscript><style>#index {display:block;position:relative;height:auto;overflow:visible} .between {display:none} body {overflow:auto}</style></noscript>
 </head>
 <body>
@@ -20,11 +20,15 @@
         <div id="scene-host"></div>
         <p id="scene-status" role="status"></p>
         <div class="touch-controls" hidden>
-          <button class="touch-stick" type="button" aria-label="移动摇杆"><span></span></button>
+          <button class="touch-stick" type="button" aria-label="移动摇杆" aria-describedby="stick-help">
+            <i aria-hidden="true" style="--turn:0deg">▲</i><i aria-hidden="true" style="--turn:90deg">▲</i>
+            <i aria-hidden="true" style="--turn:180deg">▲</i><i aria-hidden="true" style="--turn:270deg">▲</i>
+            <span></span>
+          </button>
         </div>
         <p class="movement-hint" id="movement-hint" hidden>
           <span class="keyboard-hint">WASD / 方向键移动 · 拖动视角 · Q / E 转向</span>
-          <span class="touch-hint">左侧摇杆移动 · 拖动画面转向</span>
+          <span class="touch-hint" id="stick-help">上推朝视线前进 · 左右平移 · 拖动画面转向</span>
         </p>
       </div>
       <p class="intro-title" id="intro-title" hidden lang="en">The Between</p>
@@ -62,6 +66,18 @@
       <noscript><p>三维探索需要 JavaScript。所有应用仍可从下方入口访问。</p></noscript>
       <div id="index-tools" hidden>
         <p class="where"><span>当前位置</span><strong id="index-location"></strong> <a id="home-link" href="#space=threshold">返回中界大厅</a></p>
+        <details id="journal" hidden>
+          <summary>探索记录与收藏 · <span id="visit-count"></span></summary>
+          <p>最近所在空间 <button id="last-room" type="button"></button></p>
+          <h3>收藏</h3><div id="favorites"></div>
+          <h3>从中界打开过的世界与应用 · 最近优先</h3><div id="visited"></div>
+          <div class="record-tools">
+            <button id="visit-export" type="button">导出 JSON</button>
+            <label>恢复备份 <input id="visit-import" type="file" accept=".json,application/json"></label>
+            <button id="visit-clear" type="button">清除记录</button>
+          </div>
+          <p role="status" id="visit-status"></p>
+        </details>
         <label class="search">搜索世界、空间或应用<input id="index-search" type="search" placeholder="例如：列车、档案馆、Chemistry"></label>
         <div class="layers" id="index-layers" aria-label="楼层"></div>
       </div>
@@ -92,9 +108,7 @@
   </li></ul>
   </section>
   <section data-index-group data-index-layer="L∞">
-    <h3>交通</h3><ul class="index-list"><li data-index-entry>
-      <a href="./studio/worlds/dream-atlas/index.html?world=train"><strong>登上永光列车</strong><span lang="en">Lightbound</span></a>
-    </li></ul>
+    <h3>中央车站 · 梦境线路</h3><ul class="index-list"><li data-index-entry><a href="./studio/worlds/dream-atlas/index.html?world=departure" data-world="departure" data-return="station" data-kind="platform" data-owner="WBS"><strong>始发站台</strong><span>从沿轨站台登上永光列车。</span></a></li><li data-index-entry><a href="./studio/worlds/dream-atlas/index.html?world=train" data-world="train" data-return="station" data-kind="transit" data-owner="WBS"><strong>登上永光列车</strong><span>穿过车厢，沿窗坐下，选站等候停靠。</span></a></li><li data-index-entry><a href="./studio/worlds/dream-atlas/index.html?world=fields" data-world="fields" data-return="station" data-kind="dream" data-owner="WBS"><strong>四季原野</strong><span>沿湖散步，或从原野滑翔与飞行。</span></a></li><li data-index-entry><a href="./studio/worlds/dream-atlas/index.html?world=city" data-world="city" data-return="station" data-kind="dream" data-owner="WBS"><strong>最后一天</strong><span>在下午的街道上步行或骑车。</span></a></li><li data-index-entry><a href="./studio/worlds/dream-atlas/index.html?world=stairs" data-world="stairs" data-return="station" data-kind="dream" data-owner="WBS"><strong>无限楼层</strong><span>沿旋转楼梯进入似曾相识的楼层。</span></a></li><li data-index-entry><a href="./studio/worlds/dream-atlas/index.html?world=night" data-world="night" data-return="station" data-kind="dream" data-owner="WBS"><strong>透明之夜</strong><span>从毕业后的街道走向暮色与星空。</span></a></li></ul>
   </section><section data-index-group data-index-layer="L0">
     <h3>地上层规划</h3><ul class="index-list"><li data-index-entry><strong>共享校园</strong><span>规划中 · 未开放</span></li><li data-index-entry><strong>美术馆与剧场</strong><span>规划中 · 未开放</span></li><li data-index-entry><strong>旧城区</strong><span>规划中 · 未开放</span></li></ul>
   </section><section data-index-group data-index-layer="L−1">
@@ -106,22 +120,22 @@
           <section id="worlds" data-index-group data-index-layer="L∞" aria-labelledby="worlds-title">
       <h3 id="worlds-title">虚拟世界</h3>
       <ul class="index-list"><li data-index-entry>
-    <a href="./studio/" data-portal-app="world-studio" aria-label="打开世界大厅" aria-describedby="world-studio-description">
+    <a href="./studio/" data-portal-app="world-studio" data-world="world-studio" data-return="station" data-kind="hub" data-owner="WBS" aria-label="打开世界大厅" aria-describedby="world-studio-description">
       <strong id="world-studio-name">Worlds Between Studio</strong>
       <span id="world-studio-description">打开世界大厅</span>
     </a>
   </li><li data-index-entry>
-    <a href="./studio/?world=last-summer" data-portal-app="last-summer" aria-label="进入夏日小镇" aria-describedby="last-summer-description">
+    <a href="./studio/?world=last-summer" data-portal-app="last-summer" data-world="last-summer" data-return="station" data-kind="world" data-owner="WBS" aria-label="进入夏日小镇" aria-describedby="last-summer-description">
       <strong id="last-summer-name" lang="en">Last Summer</strong>
       <span id="last-summer-description">夏日小镇 · 沿海街巷与暮色</span>
     </a>
   </li><li data-index-entry>
-    <a href="./studio/?world=two-seventeen" data-portal-app="two-seventeen" aria-label="进入 2:17 AM" aria-describedby="two-seventeen-description">
+    <a href="./studio/?world=two-seventeen" data-portal-app="two-seventeen" data-world="two-seventeen" data-return="station" data-kind="world" data-owner="WBS" aria-label="进入 2:17 AM" aria-describedby="two-seventeen-description">
       <strong id="two-seventeen-name" lang="en">2:17 AM</strong>
       <span id="two-seventeen-description">凌晨两点十七分 · 雨夜街道与霓虹</span>
     </a>
   </li><li data-index-entry>
-    <a href="./studio/worlds/dream-atlas/gallery.html" data-portal-app="dream-worlds" aria-label="进入梦境群落" aria-describedby="dream-worlds-description">
+    <a href="./studio/worlds/dream-atlas/gallery.html" data-portal-app="dream-worlds" data-world="dream-worlds" data-return="station" data-kind="collection" data-owner="WBS" aria-label="进入梦境群落" aria-describedby="dream-worlds-description">
       <strong id="dream-worlds-name" lang="en">Dream Worlds</strong>
       <span id="dream-worlds-description">梦境群落 · 登上永光列车，往返六座站台</span>
     </a>
@@ -132,12 +146,12 @@
       <section aria-labelledby="knowledge-title">
       <h4 id="knowledge-title" class="visually-hidden">学习与阅读</h4>
       <ul class="index-list"><li data-index-entry>
-    <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/" data-portal-app="cf" aria-labelledby="cf-name" aria-describedby="cf-description">
+    <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/" data-portal-app="cf" data-world="cf" data-return="institute" data-kind="framework" data-owner="CF" aria-labelledby="cf-name" aria-describedby="cf-description">
       <strong id="cf-name" lang="en">Chemistry Framework</strong>
       <span id="cf-description">查找化学概念、查看知识关联和验证问题。</span>
     </a>
   </li><li data-index-entry>
-    <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html" data-portal-app="literature" aria-labelledby="literature-name" aria-describedby="literature-description">
+    <a href="https://yangzhexi381-dot.github.io/Chemistry-Framework/literature/read.html" data-portal-app="literature" data-world="literature" data-return="institute" data-kind="reader" data-owner="CF" aria-labelledby="literature-name" aria-describedby="literature-description">
       <strong id="literature-name" lang="en">CF Literature</strong>
       <span id="literature-description">阅读和翻译论文 PDF，保存批注。</span>
     </a>
@@ -147,7 +161,7 @@
 <section id="stories" data-index-group data-index-layer="L0" aria-labelledby="stories-title">
       <h3 id="stories-title">互动叙事</h3>
       <ul class="index-list"><li data-index-entry>
-    <a href="./playground/story.html" data-portal-app="traitor" aria-labelledby="traitor-name" aria-describedby="traitor-description">
+    <a href="./playground/story.html" data-portal-app="traitor" data-world="traitor" data-return="archive" data-kind="novel" data-owner="Story Framework" aria-labelledby="traitor-name" aria-describedby="traitor-description">
       <strong id="traitor-name">《无条件内鬼》</strong>
       <span id="traitor-description">Story Framework 的多周目互动小说。</span>
     </a>

@@ -106,6 +106,44 @@ async function desktop(page) {
   assert.equal(await viewer.locator('canvas').count(), 1);
 }
 
+async function journal(page) {
+  await page.locator('[data-state="ready"]').waitFor();
+  await page.locator('#open-index').click();
+  await room(page, '中央车站').click();
+  await openHud(page);
+  await page.getByRole('button', { name: '梦境站点与世界导览' }).click();
+  const fields = page.locator('.index-directory [data-world="fields"]');
+  await fields.waitFor();
+  assert.equal(await page.locator('[data-world="school"]').count(), 0);
+  await page.getByRole('button', { name: '收藏 四季原野' }).click();
+  await page.reload();
+  await fields.waitFor();
+  assert.equal(await page.getByRole('button', { name: '收藏 四季原野' }).getAttribute('aria-pressed'), 'true');
+  await fields.click();
+  await page.locator('#intro a[href$="space=station"]').click();
+  await assertRoute(page, 'station');
+  await page.locator('#open-index').click();
+  await room(page, '叙事档案馆').click();
+  await openHud(page);
+  await page.getByRole('button', { name: '查看探索档案' }).click();
+  await page.locator('#visited a[data-world="fields"]').waitFor();
+  const exported = page.waitForEvent('download');
+  await page.locator('#visit-export').click();
+  const file = await (await exported).path();
+  page.on('dialog', dialog => dialog.accept());
+  await page.locator('#visit-clear').click();
+  assert.equal(await page.locator('#visit-count').textContent(), '0');
+  await page.locator('#visit-import').setInputFiles(file);
+  await page.locator('#favorites a[data-world="fields"]').waitFor();
+  await page.locator('#visit-import').setInputFiles({
+    name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"version":1,"room":"private"}')
+  });
+  await page.locator('#visit-status').getByText(/无效/).waitFor();
+  assert.equal(await page.locator('#visit-count').textContent(), '1');
+  await page.locator('#close-index').click();
+  await assertRoute(page, 'archive');
+}
+
 async function touch(page) {
   await page.locator('[data-state="ready"]').waitFor();
   const stick = page.getByRole('button', { name: '移动摇杆' });
@@ -114,10 +152,28 @@ async function touch(page) {
   await stick.scrollIntoViewIfNeeded();
   const rect = await stick.boundingBox();
   const cdp = await page.context().newCDPSession(page);
-  const touchPoints = [{ x: rect.x + rect.width / 2, y: rect.y + rect.height * 0.14 }];
+  const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id: 1 };
+  const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', [{ ...center, x: center.x + 3 }]);
+  assert.equal(await stick.getAttribute('data-direction'), null);
+  await send('touchEnd', []);
+  const touchPoints = [{ ...center, x: center.x + 5, y: rect.y + rect.height * .14 }];
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints });
   await page.waitForFunction(value => history.state.between.pose[1] < value - 0.75, before);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.equal(await stick.getAttribute('data-direction'), null);
+  await page.locator('#open-index').tap();
+  const [x, z] = await page.evaluate(() => history.state.between.pose);
+  assert.ok(Math.abs(x) < .001 && z < before);
+  await room(page, '研究所').tap();
+  await send('touchStart', [center]);
+  await send('touchMove', [{ ...center, y: center.y - 45 }]);
+  await page.waitForFunction(() => history.state.between.pose[0] > 14.3);
+  assert.equal(await stick.getAttribute('data-direction'), '前进');
+  await send('touchMove', [{ ...center, x: center.x + 32, y: center.y - 32 }]);
+  await page.waitForFunction(() => document.querySelector('.touch-stick').dataset.direction === '右前');
+  await send('touchCancel', []);
+  await page.waitForFunction(() => !document.querySelector('.touch-stick').dataset.direction);
   await cdp.detach();
   await page.locator('#open-index').tap();
   await room(page, '中央车站').tap();
@@ -153,6 +209,7 @@ async function fallback(page) {
   try {
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
     await monitor(browser, { ...devices['Pixel 7'] }, touch);
+    await monitor(browser, {}, journal);
     await monitor(browser, {}, fallback);
     await monitor(browser, { javaScriptEnabled: false }, async page => {
       await page.getByRole('link', { name: '进入梦境群落' }).waitFor();

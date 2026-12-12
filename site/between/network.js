@@ -1,3 +1,10 @@
+import { worlds as atlas } from '../studio/worlds/dream-atlas/catalog.js';
+
+// The Studio owns the timetable and story reveals. Only public stops get FE shortcuts.
+export const publicDreams = atlas.filter(world => world.status === 'available' && world.id !== 'school');
+const studioChildren = ['last-summer', 'two-seventeen', 'dream-worlds'];
+const atlasRoot = './studio/worlds/dream-atlas/';
+
 /** Public spatial registry. Coordinates are metres on the L0 floor plan, with north at negative z. */
 export const spaces = {
   threshold: {
@@ -24,10 +31,14 @@ export const spaces = {
     floor: [-25, -11, -7, 3], arrival: [-14, -2, -Math.PI / 2], color: '#775e51',
     description: '从档案馆进入已开放的互动作品。'
   },
-  train: {
-    name: '登上永光列车', english: 'Lightbound', layer: 'L∞', kind: 'world',
-    href: './studio/worlds/dream-atlas/index.html?world=train'
-  },
+  ...Object.fromEntries(publicDreams.map(world => [world.id, {
+    name: world.id === 'train' ? '登上' + world.title : world.title,
+    english: world.name, layer: 'L∞', kind: world.category, description: world.description,
+    href: atlasRoot + world.launch, cover: atlasRoot + world.cover, saveOwner: 'WBS'
+  }])),
+  ...Object.fromEntries(studioChildren.map(app => [app, {
+    app, kind: app === 'dream-worlds' ? 'collection' : 'world', layer: 'L∞'
+  }])),
   worlds: {
     name: '世界大厅', english: 'Worlds Between Studio', layer: 'L∞', kind: 'framework', app: 'world-studio'
   },
@@ -76,6 +87,12 @@ export const edges = [
     connection(id, 'threshold', 'walk', 'continuous', id, { gate })
   ]),
   connection('station', 'train', 'train', 'existing-world', 'station'),
+  ...publicDreams.filter(world => world.id !== 'train').flatMap(({ id }) => [
+    connection('train', id, 'train', 'disembark', 'station'),
+    connection(id, 'train', 'train', 'reboard', 'station')
+  ]),
+  ...studioChildren.map(id =>
+    connection('worlds', id, 'quick', 'existing-world', 'station')),
   connection('station', 'worlds', 'teleport', 'existing-world', 'station'),
   connection('institute', 'cf', 'quick', 'application', 'institute'),
   connection('institute', 'literature', 'quick', 'application', 'institute'),

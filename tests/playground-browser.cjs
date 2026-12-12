@@ -50,6 +50,9 @@ async function verify(browser, target, [name, options]) {
     assert.equal(restored.run.node, original.run.node);
     assert.deepEqual(restored.run.history, original.run.history);
     assert.equal(await page.locator('#designRevealBtn').isVisible(), false);
+    await activate(page.getByRole('link', { name: '返回叙事档案馆' }));
+    await page.waitForURL('**/#space=archive');
+    assert.deepEqual(JSON.parse(await readSave()), restored);
 
     await openCatalog();
     await page.goto(new URL('./playground/structure.html#chapter-4', target).href);
@@ -111,9 +114,15 @@ async function verifyWorldEntries(browser, target) {
           return stage && !stage.hidden && controls && !controls.inert && status && status.hidden;
         }, null, { timeout: 90000 });
         await page.frameLocator('#viewport iframe').locator('canvas').first().waitFor({ state: 'visible', timeout: 15000 });
+        await page.waitForFunction(id => new URL(location.href).searchParams.get('world') === id, id);
+        if (id === 'last-summer') {
+          await page.reload();
+          await page.frameLocator('#viewport iframe').locator('canvas').first().waitFor({ timeout: 60000 });
+        }
         await page.locator('#exit').click();
         await page.locator('#library').waitFor({ state: 'visible' });
-        await page.getByRole('link', { name: 'Framework Engine', exact: true }).click();
+        await page.getByRole('link', { name: '返回中央车站 · Framework Engine' }).click();
+        await page.waitForURL('**/#space=station');
         await page.getByRole('heading', { level: 1, name: 'Framework Engine', exact: true }).waitFor();
         assert.deepEqual(errors, [], id + ' browser errors');
         console.log(id + ' passed: direct entry, real runtime ready, canvas and return to FE');
