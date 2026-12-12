@@ -85,13 +85,18 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
 
   function draw(time) {
     frame = 0;
-    const dt = last ? Math.min((time - last) / 1000, 0.045) : 1 / 60;
+    // Slow frames must not slow walking to a crawl. Cap long stalls and keep
+    // each collision probe within the original 45 ms movement budget.
+    const elapsed = last ? Math.min((time - last) / 1000, .25) : 1 / 60;
+    const steps = Math.max(1, Math.ceil(elapsed / .045));
+    const dt = elapsed / steps;
     const move = forward + Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
     const strafe = horizontal + Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
     const turn = Number(keys.has('KeyE')) - Number(keys.has('KeyQ'));
-    heading += turn * dt * 1.6;
-    if (move || strafe) {
-      const distance = 4.45 * dt / Math.max(1, Math.hypot(move, strafe));
+    const distance = 4.45 * dt / Math.max(1, Math.hypot(move, strafe));
+    for (let step = 0; step < steps; step++) {
+      heading += turn * dt * 1.6;
+      if (!move && !strafe) continue;
       const dx = (Math.sin(heading) * move + Math.cos(heading) * strafe) * distance;
       const dz = (-Math.cos(heading) * move + Math.sin(heading) * strafe) * distance;
       if (!tryStep(dx, dz)) {
