@@ -1,4 +1,4 @@
-import { findDream, railStops, roadBranches, worlds } from './catalog.js';
+import { findDream, railStops, roadBranches, worlds } from './catalog.js?v=51';
 
 function element(tag, text) {
   const node = document.createElement(tag);
@@ -9,7 +9,7 @@ function element(tag, text) {
 for (const id of railStops) {
   const world = findDream(id);
   const stop = element('li');
-  const link = element('a', world.title);
+  const link = element('a', world.category ? world.title : world.title + ' · ' + world.name);
   link.href = world.launch;
   stop.append(link);
   document.querySelector('#rail-stops').append(stop);

@@ -154,6 +154,33 @@ async function touch(page) {
   const cdp = await page.context().newCDPSession(page);
   const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id: 1 };
   const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+  // Read the rendered camera, independently of the input math.
+  await page.evaluate(async () => {
+    const { PerspectiveCamera } = await import('./between/vendor/three.module.min.js');
+    const update = PerspectiveCamera.prototype.updateMatrixWorld;
+    PerspectiveCamera.prototype.updateMatrixWorld = function (...args) {
+      const result = update.apply(this, args);
+      window.viewY = -this.matrixWorld.elements[9];
+      return result;
+    };
+  });
+  // The scene sleeps between inputs. Request a frame without moving.
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForFunction(() => Number.isFinite(window.viewY));
+  async function swipe(dy, sign) {
+    const start = await page.evaluate(() => window.viewY);
+    await send('touchStart', [{ x: 240, y: 380, id: 2 }]);
+    await send('touchMove', [{ x: 240, y: 380 + dy, id: 2 }]);
+    await send('touchEnd', []);
+    await page.waitForFunction(([y, direction]) => (window.viewY - y) * direction > .08, [start, sign]);
+  }
+  await swipe(-60, 1);
+  await swipe(60, -1);
+  await openHud(page);
+  await page.locator('#touch-pitch').tap();
+  await hud(page).locator('summary').tap();
+  await swipe(-60, -1);
+  await swipe(60, 1);
   await send('touchStart', [{ ...center, x: center.x + 3 }]);
   assert.equal(await stick.getAttribute('data-direction'), null);
   await send('touchEnd', []);

@@ -47,7 +47,7 @@ async function run() {
     await page.getByRole('link', { name: '进入梦境群落' }).click();
     await page.waitForURL('**/dream-atlas/gallery.html');
     assert.equal(await page.locator('#world-cards a').count(), 7);
-    assert.equal(await page.locator('#rail-stops li').count(), 6);
+    assert.equal(await page.locator('#rail-stops li').count(), 8);
     await page.locator('header a').click();
     await visible(page, '#enter-two');
 
@@ -56,7 +56,7 @@ async function run() {
     await page.locator('#start:enabled').click({ timeout: 60000 });
     await world(page, '永光列车');
     await page.locator('#station-toggle').click();
-    assert.equal(await page.locator('#station-list button').count(), 6);
+    assert.equal(await page.locator('#station-list button').count(), 8);
     await page.locator('#station-close').click();
 
     if (local) {
@@ -84,6 +84,32 @@ async function run() {
         });
         await page.getByRole('button', { name: /登车|上车/ }).click();
         await world(page, '永光列车');
+      }
+      for (const [id, label, next] of [
+        ['last-summer', '夏日小镇', 'two-seventeen'],
+        ['two-seventeen', '凌晨两点十七分', 'fields'],
+      ]) {
+        await launch(page, 'train', true);
+        await page.locator('#station-toggle').click();
+        await page.locator('#station-list').getByRole('button', { name: new RegExp(label) }).click();
+        assert.equal(await page.evaluate(() => atlasDev.state().chosen), id);
+        await page.evaluate(id => {
+          const door = atlasDev.places().portals[0];
+          atlasDev.move(door.x, door.z);
+          atlasDev.station(id);
+        }, id);
+        await page.getByRole('button', { name: new RegExp('下车 · ' + label) }).click();
+        await page.waitForURL('**/studio/?world=' + id);
+        await page.waitForFunction(() => !document.querySelector('#stage-ui')?.inert &&
+          document.querySelector('#stage-status')?.hidden, null, { timeout: 90000 });
+        await page.frameLocator('#viewport iframe').locator('canvas').first().waitFor();
+        await page.locator('#board-train').click();
+        await page.waitForURL('**/index.html?world=train&from=' + id);
+        await page.locator('#start:enabled').click();
+        await world(page, '永光列车');
+        await page.locator('#station-toggle').click();
+        assert.match(await page.locator('#station-list [data-current=true]').textContent(),
+          next === 'fields' ? /四季原野/ : /凌晨两点十七分/);
       }
       for (const [from, to, label] of [['fields', 'city', '最后一天'], ['city', 'fields', '四季原野']]) {
         await launch(page, from, true);
@@ -123,10 +149,25 @@ async function run() {
     await touch.locator('#station-close').tap();
     await touch.locator('#hud a').tap();
     await visible(touch, '#enter');
+    for (const [id, width, height] of [['last-summer', 360, 800], ['two-seventeen', 844, 390]]) {
+      await touch.setViewportSize({ width, height });
+      await touch.goto(new URL('studio/?world=' + id, base).href);
+      await touch.waitForFunction(() => document.querySelector('#stage-status')?.hidden &&
+        document.querySelector('#stage-ui')?.inert === false, null, { timeout: 90000 });
+      const board = touch.locator('#board-train');
+      const rect = await board.boundingBox();
+      assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width);
+      assert.ok(await touch.evaluate(() => document.querySelector('.top-tools').getBoundingClientRect().right <= innerWidth &&
+        document.querySelector('#hide-ui').getBoundingClientRect().right <= innerWidth));
+      await board.tap();
+      await touch.waitForURL('**/index.html?world=train&from=' + id);
+      await touch.locator('#start:enabled').tap();
+      await world(touch, '永光列车');
+    }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
   console.log(local
-    ? 'Dream Atlas: all six station round trips, both road directions, refresh, touch and local-only resources passed.'
+    ? 'Dream Atlas: all eight station round trips, both road directions, refresh, touch and local-only resources passed.'
     : 'Dream Atlas: public FE and WBS, all seven dream entries, touch layout and exit passed.');
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

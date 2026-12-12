@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { outgoing, publicDreams, rooms, spaces } from './network.js?v=5';
+import { outgoing, destinations, rooms, spaces } from './network.js?v=51';
 
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
@@ -321,7 +321,7 @@ export function buildArchitecture(scene) {
       english: spaces.threshold.english, marker: 'L0 · 01', target: 'threshold' });
   }
   directoryBoard(4.77, -17, -Math.PI / 2, '梦境线路   /   站点导览  →',
-    publicDreams.filter(world => world.id !== 'train').map(world => [world.title, world.name]), 4.6, '#ecbf78');
+    destinations.map(world => [world.title, world.name]), 4.6, '#ecbf78');
   directoryBoard(-18, -6.12, 0, '中界档案   /   探索记录  →', [
     ['原作', '《无条件内鬼》'], ['空间改编', '本馆公共阅读区'], ['跨世界扩展', '中界通行记录']
   ], 3.55, '#e3b88b');

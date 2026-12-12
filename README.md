@@ -2,6 +2,12 @@
 
 Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、管理依赖和状态、交换事件、保存 JSON 数据由 FE 提供。知识、科学模型和叙事规则由各领域应用维护。
 
+## 永光列车与触屏视角
+
+中央车站 → 永光列车 → 选站。列车停稳后走到车门下车。夏日小镇和凌晨两点十七分使用完整的 WBS 世界，在顶部点「登车」返回列车，再点开始沿环线前往下一站。「大厅」仍返回世界大厅。中界右上角可切换「上滑抬头 / 上滑低头」，下次进入列车及两座新站时沿用。
+
+站点配置见 `site/studio/worlds/dream-atlas/catalog.js` 的 `studioStops`。托管版以 `?world=train&from=<站点 ID>` 返回，仅接受登记站点。开发服务器和静态构建都使用 `scripts/hosted-atlas.mjs`，不改离线包与世界存档。升级运行器后若挂接位置变化，构建会报错。回退时还原对应合并提交并重新构建。
+
 ## Framework Engine 网站
 
 [打开 Framework Engine](https://yangzhexi381-dot.github.io/Framework-Engine/)。本仓库的 `main` 分支自动发布网站，从 The Between｜中界大厅出发，可步行到中央车站、研究所与叙事档案馆。三维地图之外也可直接启动 Worlds Between Studio、Chemistry Framework、CF Literature 和 Story Framework 互动小说。

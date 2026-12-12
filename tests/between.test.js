@@ -84,3 +84,12 @@ test('joystick ignores drift, eases into diagonals and clamps speed outside the 
     }
   }
 });
+
+test('the two WBS worlds retain their own runner and bidirectional rail connections', () => {
+  for (const id of ['last-summer', 'two-seventeen']) {
+    assert.equal(spaces[id].app, id);
+    assert.ok(outgoing('worlds').some(edge => edge.to === id));
+    assert.ok(outgoing('train').some(edge => edge.to === id));
+    assert.ok(outgoing(id).some(edge => edge.to === 'train'));
+  }
+});
