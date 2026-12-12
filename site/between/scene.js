@@ -1,4 +1,5 @@
 import { stickVector } from './joystick.js';
+import { lookAngles } from './look.js';
 import * as THREE from './vendor/three.module.min.js';
 import { buildArchitecture, surfaceAt } from './architecture.js?v=5';
 import { contains, passage } from './network.js?v=5';
@@ -164,8 +165,9 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
     if (event.pointerId !== looking?.id) return;
     const dx = event.clientX - looking.x;
     const dy = event.clientY - looking.y;
-    heading += dx * 0.005;
-    pitch = THREE.MathUtils.clamp(pitch + dy * 0.004, -0.78, 0.78);
+    const angles = lookAngles(heading, pitch, dx, dy);
+    heading = angles.heading;
+    pitch = angles.pitch;
     looking.x = event.clientX;
     looking.y = event.clientY;
     looking.distance += Math.hypot(dx, dy);
