@@ -73,3 +73,37 @@
   .movement-hint { left: max(1rem, env(safe-area-inset-left)); right: auto; bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + clamp(108px, 26vmin, 130px) + 2.5rem); }
 }
 @media (prefers-reduced-motion: reduce) { .intro-title { display: none; } .movement-hint { transition: none; } }
+
+/* The first archive room is an accessible reading desk, not a second portal. */
+#narrative-archive {
+  box-sizing: border-box;
+  width: min(44rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #65778a;
+  border-radius: .6rem;
+  color: #f4e9d7;
+  background: #202b37;
+  color-scheme: dark;
+}
+#narrative-archive::backdrop { background: rgb(11 18 27 / 76%); }
+.archive-header { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.archive-header p { letter-spacing: .08em; font-size: .75rem; color: #d5bc98; }
+#close-archive { flex: none; min-height: 2.75rem; }
+#archive-import { display: block; max-width: 100%; margin-block: .45rem; }
+#archive-reading { overflow-wrap: anywhere; }
+#archive-text {
+  max-height: 45dvh;
+  overflow: auto;
+  background: #15202b;
+  color: inherit;
+  border-radius: .35rem;
+  padding: 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.8;
+}
+#narrative-archive a { color: #efceaa; }
+#narrative-archive #journal { margin-block-start: 1rem; }

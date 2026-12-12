@@ -140,7 +140,7 @@ async function journal(page) {
   });
   await page.locator('#visit-status').getByText(/无效/).waitFor();
   assert.equal(await page.locator('#visit-count').textContent(), '1');
-  await page.locator('#close-index').click();
+  await page.locator('#close-archive').click();
   await assertRoute(page, 'archive');
 }
 
@@ -213,6 +213,68 @@ async function touch(page) {
   assert.equal(await page.getByRole('button', { name: '低画质' }).getAttribute('aria-pressed'), 'false');
 }
 
+async function nativeArchive(page) {
+  await page.locator('[data-state="ready"]').waitFor();
+  const canvas = page.locator('#scene-host canvas');
+  await canvas.focus();
+  await page.keyboard.down('e');
+  try {
+    await page.waitForFunction(() => Math.abs(history.state.between.pose[2]) > .1);
+  } finally { await page.keyboard.up('e'); }
+  await page.locator('#open-index').click();
+  const pose = await page.evaluate(() => history.state.between.pose);
+  await page.getByRole('link', { name: '打开叙事档案馆' }).click();
+  const dialog = page.getByRole('dialog', { name: '叙事档案馆' });
+  await dialog.waitFor();
+  const body = dialog.locator('#archive-text');
+  const fixture = '虚构测试文本。\n<script>只是原稿文字</script>\n\n' + '测试段落。\n'.repeat(120);
+  let manuscriptRequests = 0;
+  const imported = request => {
+    if (request.postData()?.includes('虚构测试文本')) manuscriptRequests++;
+  };
+  page.on('request', imported);
+  await dialog.locator('#archive-import').setInputFiles({
+    name: '虚构测试.md', mimeType: 'text/markdown', buffer: Buffer.from(fixture)
+  });
+  await dialog.getByText('已导入，仅保存在当前浏览器。').waitFor();
+  assert.equal(await body.textContent(), fixture);
+  assert.equal(await body.locator('script').count(), 0);
+  await body.evaluate(node => { node.scrollTop = 240; });
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('fe-narrative-local-v1-position'))?.progress === 240);
+  await page.reload();
+  await dialog.waitFor();
+  assert.equal(await body.textContent(), fixture);
+  assert.equal(await body.evaluate(node => node.scrollTop), 240);
+  await dialog.locator('#archive-import').setInputFiles({
+    name: 'bad.txt', mimeType: 'text/plain', buffer: Buffer.from([255, 255])
+  });
+  await dialog.getByText(/UTF-8 编码/).waitFor();
+  assert.equal(await body.textContent(), fixture);
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => location.hash === '#index');
+  await dialog.waitFor({ state: 'hidden' });
+  await page.goForward();
+  await dialog.waitFor();
+  await dialog.getByRole('button', { name: '返回', exact: true }).click();
+  await page.waitForFunction(() => location.hash === '#index');
+  await page.locator('#close-index').click();
+  await assertRoute(page, 'threshold');
+  await page.locator('[data-state="ready"]').waitFor();
+  assert.deepEqual(await page.evaluate(() => history.state.between.pose), pose);
+  assert.equal(manuscriptRequests, 0);
+}
+
+async function archiveMobile(page) {
+  await page.goto(new URL('#archive', target).href);
+  const dialog = page.getByRole('dialog', { name: '叙事档案馆' });
+  await dialog.waitFor();
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    assert.equal(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth), true);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  }
+}
+
 async function fallback(page) {
   await page.addInitScript(() => {
     const context = HTMLCanvasElement.prototype.getContext;
@@ -227,6 +289,15 @@ async function fallback(page) {
   await assertRoute(page, 'archive');
   await openHud(page);
   await action(page, '《无条件内鬼》').waitFor();
+  await page.goto(new URL('#archive', target).href);
+  const dialog = page.getByRole('dialog', { name: '叙事档案馆' });
+  await dialog.waitFor();
+  await dialog.locator('#archive-import').setInputFiles({
+    name: '无 WebGL.txt', mimeType: 'text/plain', buffer: Buffer.from('仅供测试')
+  });
+  await dialog.locator('#archive-text').getByText('仅供测试').waitFor();
+  await dialog.getByRole('button', { name: '返回', exact: true }).click();
+  await page.locator('#index-heading').waitFor();
   await page.goto(new URL('#worlds', target).href);
   await page.getByRole('link', { name: '进入梦境群落' }).waitFor();
 }
@@ -237,12 +308,14 @@ async function fallback(page) {
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
     await monitor(browser, { ...devices['Pixel 7'] }, touch);
     await monitor(browser, {}, journal);
+    await monitor(browser, { viewport: { width: 1360, height: 960 } }, nativeArchive);
+    await monitor(browser, { ...devices['Pixel 7'] }, archiveMobile);
     await monitor(browser, {}, fallback);
     await monitor(browser, { javaScriptEnabled: false }, async page => {
       await page.getByRole('link', { name: '进入梦境群落' }).waitFor();
       await page.locator('#chemistry').getByRole('link', { name: 'CF Literature' }).waitFor();
     });
-    console.log('The Between: desktop walk and return, refresh, touch and landscape, no WebGL and no JS passed.');
+    console.log('The Between: desktop walk and return, archive import and resume, touch and landscape, no WebGL and no JS passed.');
   } finally {
     await browser.close();
   }

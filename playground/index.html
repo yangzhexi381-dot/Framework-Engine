@@ -8,8 +8,8 @@
   <link rel="canonical" href="https://yangzhexi381-dot.github.io/Framework-Engine/">
   <title>The Between｜Framework Engine</title>
   <link rel="stylesheet" href="./portal.css?v=7">
-  <link rel="stylesheet" href="./between/between.css?v=5.2">
-  <script type="module" src="./between/app.js?v=5.3"></script>
+  <link rel="stylesheet" href="./between/between.css?v=6.0">
+  <script type="module" src="./between/app.js?v=6.0"></script>
   <noscript><style>#index {display:block;position:relative;height:auto;overflow:visible} .between {display:none} body {overflow:auto}</style></noscript>
 </head>
 <body>
@@ -34,7 +34,7 @@
       <p class="intro-title" id="intro-title" hidden lang="en">The Between</p>
 
       <nav class="spatial-controls" aria-label="空间控制">
-        <a id="open-index" href="#index">世界索引</a>
+        <a id="open-index" href="#index">中界导航终端</a>
         <details class="spatial-hud" id="spatial-hud" hidden>
           <summary aria-label="当前位置与设置">
             <span id="viewer-level">L0</span>
@@ -59,26 +59,15 @@
     <section class="index" id="index" aria-labelledby="index-heading">
       <header class="index-header">
         <div>
-          <p lang="en">The Between / World Index</p>
-          <h2 id="index-heading" tabindex="-1">世界索引</h2>
+          <p lang="en">The Between / Navigation Terminal</p>
+          <h2 id="index-heading" tabindex="-1">中界导航终端</h2>
         </div>
         <a href="#" id="close-index" hidden>返回探索</a>
       </header>
       <noscript><p>三维探索需要 JavaScript。所有应用仍可从下方入口访问。</p></noscript>
       <div id="index-tools" hidden>
         <p class="where"><span>当前位置</span><strong id="index-location"></strong> <a id="home-link" href="#space=threshold">返回中界大厅</a></p>
-        <details id="journal" hidden>
-          <summary>探索记录与收藏 · <span id="visit-count"></span></summary>
-          <p>最近所在空间 <button id="last-room" type="button"></button></p>
-          <h3>收藏</h3><div id="favorites"></div>
-          <h3>从中界打开过的世界与应用 · 最近优先</h3><div id="visited"></div>
-          <div class="record-tools">
-            <button id="visit-export" type="button">导出 JSON</button>
-            <label>恢复备份 <input id="visit-import" type="file" accept=".json,application/json"></label>
-            <button id="visit-clear" type="button">清除记录</button>
-          </div>
-          <p role="status" id="visit-status"></p>
-        </details>
+        <a class="archive-link" href="#archive" data-open-archive>打开叙事档案馆</a>
         <label class="search">搜索世界、空间或应用<input id="index-search" type="search" placeholder="例如：列车、档案馆、Chemistry"></label>
         <div class="layers" id="index-layers" aria-label="楼层"></div>
       </div>
@@ -172,6 +161,35 @@
         </div>
       </div>
     </section>
+    <dialog id="narrative-archive" aria-labelledby="archive-heading">
+      <header class="archive-header">
+        <div><p lang="en">The Between / Narrative Archive</p><h2 id="archive-heading" tabindex="-1">叙事档案馆</h2></div>
+        <button id="close-archive" type="button">返回</button>
+      </header>
+      <section aria-labelledby="local-reading-heading">
+        <h3 id="local-reading-heading">本地阅览台</h3>
+        <p>导入一份 UTF-8 文本（TXT 或 Markdown，最大 512 KiB）。原稿不上传，原文件不会被修改；下一次成功导入将更换此阅览台的副本。</p>
+        <label for="archive-import">选择本地原稿</label>
+        <input id="archive-import" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown">
+        <p id="archive-status" role="status"></p>
+        <section id="archive-reading" aria-labelledby="archive-title" hidden>
+          <h4 id="archive-title"></h4>
+          <pre id="archive-text" tabindex="0" aria-label="原稿正文"></pre>
+        </section>
+      </section>
+        <details id="journal" hidden>
+          <summary>探索记录与收藏 · <span id="visit-count"></span></summary>
+          <p>最近所在空间 <button id="last-room" type="button"></button></p>
+          <h3>收藏</h3><div id="favorites"></div>
+          <h3>从中界打开过的世界与应用 · 最近优先</h3><div id="visited"></div>
+          <div class="record-tools">
+            <button id="visit-export" type="button">导出 JSON</button>
+            <label>恢复备份 <input id="visit-import" type="file" accept=".json,application/json"></label>
+            <button id="visit-clear" type="button">清除记录</button>
+          </div>
+          <p role="status" id="visit-status"></p>
+        </details>
+    </dialog>
   </main>
 </body>
 </html>
