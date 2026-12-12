@@ -77,3 +77,5 @@ npm run integrate:story -- ./source.html ./story-fe.html
 ```
 
 使用浏览器直接打开生成的 `story-fe.html`。输出须是新文件。故事原有的存档键、分支和设计理念揭示条件沿用。真实作品由作者另行保管，GitHub 仓库中的测试使用合成数据。[接入与测试说明](integrations/story/README.md)
+
+- [Narrative Archive first release slice](docs/narrative-archive-first-slice.md)

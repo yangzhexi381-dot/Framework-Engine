@@ -1,5 +1,11 @@
 # 版本记录
 
+## Unreleased · Narrative Archive first slice
+
+- Retain `#index` as the Navigation Terminal and add the independent `#archive` workspace.
+- Move exploration records and favorites management to the archive; add private local TXT/Markdown reading and resume.
+
+
 ## 0.5.0 · Spatial Continuity
 
 - 复用应用注册表与 Dream Atlas 目录生成公共站点索引，补齐世界大厅、梦境和小说的定向返回。WBS 场景刷新继续打开当前世界。

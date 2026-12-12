@@ -1,5 +1,6 @@
 import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=51';
 
+import { bindArchive } from './archive.js?v=1';
 import { bindVisits } from './visits.js?v=5';
 
 const byId = id => document.getElementById(id);
@@ -14,6 +15,9 @@ const hint = byId('movement-hint');
 const sceneToggle = byId('scene-toggle');
 const qualityToggle = byId('quality-toggle');
 const index = byId('index');
+const archive = byId('narrative-archive');
+const reader = bindArchive(archive);
+const archiveRoute = '#archive';
 const openIndex = byId('open-index');
 const closeIndex = byId('close-index');
 const indexSearch = byId('index-search');
@@ -124,28 +128,57 @@ function updatePanel(room, floor = 0) {
   if (room === 'archive' || room === 'station') {
     const button = document.createElement('button');
     button.textContent = room === 'archive' ? '查看探索档案' : '梦境站点与世界导览';
-    button.onclick = () => showDirectory(room);
+    button.onclick = () => room === 'archive' ? openArchive('journal') : showDirectory(room);
     actions.push(button);
   }
   byId('location-actions').replaceChildren(...actions.filter(Boolean));
 }
 
 function showDirectory(room) {
+  if (room === 'archive') return openArchive('journal');
   openIndex.click();
   if (room === 'station') {
     selectLayer('L∞');
     save();
   }
-  const journal = byId('journal');
-  journal.open = room === 'archive';
   index.scrollTop = 0;
-  if (journal.open) journal.querySelector('summary').focus();
   if (room === 'institute') byId('chemistry').scrollIntoView({ block: 'nearest' });
 }
 
-function setHistory(method, url = location.href) {
-  history[method]({ ...history.state, between: { id, pose, layer: selectedLayer } }, '', url);
+function setHistory(method, url = location.href, extra = {}) {
+  history[method]({ ...history.state, ...extra, between: { id, pose, layer: selectedLayer } }, '', url);
 }
+
+function openArchive(tab) {
+  if (location.hash === archiveRoute) return;
+  save();
+  setHistory('pushState', archiveRoute, { archiveFrom: location.hash || '#index' });
+  if (tab === 'journal') byId('journal').open = true;
+  setMode(document.body.dataset.mode);
+}
+
+function closeArchive() {
+  if (!archive.open) return;
+  reader.saveProgress();
+  if (history.state?.archiveFrom) history.back();
+  else {
+    setHistory('replaceState', '#index', { archiveFrom: null });
+    restore();
+  }
+}
+
+for (const link of document.querySelectorAll('[data-open-archive]')) {
+  link.addEventListener('click', event => {
+    if (modifiedClick(event)) return;
+    event.preventDefault();
+    openArchive();
+  });
+}
+byId('close-archive').addEventListener('click', closeArchive);
+archive.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeArchive();
+});
 
 function save() {
   if (id) setHistory('replaceState');
@@ -153,11 +186,12 @@ function save() {
 
 function moveTo(room) {
   save();
+  const fromArchive = location.hash === archiveRoute;
   id = room;
   visits.room(room);
   pose = spaces[room].arrival;
   if (locationFrom(location.hash) === room) save();
-  else setHistory('pushState', `#space=${room}`);
+  else setHistory(fromArchive ? 'replaceState' : 'pushState', `#space=${room}`, { archiveFrom: null });
   scene?.position(room, pose);
   updatePanel(room);
   setMode('explore');
@@ -166,12 +200,16 @@ function moveTo(room) {
 function restore() {
   const state = history.state?.between;
   const requested = locationFrom(location.hash);
+  const previousRoom = id;
+  const previousPose = pose;
   id = requested ?? (validPose(state?.id, state?.pose) ? state.id : 'threshold');
   pose = state?.id === id && validPose(id, state.pose) ? state.pose : spaces[id].arrival;
   if (requested) visits.room(id);
   updatePanel(id);
-  scene?.position(id, pose);
-  const hash = location.hash;
+  if (id !== previousRoom || !previousPose || pose.some((value, i) => value !== previousPose[i])) {
+    scene?.position(id, pose);
+  }
+  const hash = location.hash === archiveRoute ? history.state?.archiveFrom ?? '#index' : location.hash;
   const section = index.querySelectorAll('[data-index-group]');
   const match = Array.from(section).find(group => '#' + group.id === hash && group.id);
   if (match) selectLayer(match.dataset.indexLayer);
@@ -187,11 +225,20 @@ function setMode(mode) {
   closeIndex.textContent = viewport.dataset.state === 'unavailable' ? '空间导航' : '返回探索';
   document.body.dataset.mode = mode;
   const showingIndex = mode === 'index';
-  byId('spatial-viewer').inert = showingIndex;
-  scene?.setPaused(showingIndex);
-  if (changed && showingIndex) byId('index-heading').focus({ preventScroll: true });
-  if (changed && !showingIndex && viewport.dataset.state !== 'unavailable' && canStartScene && !scene && stored('view') !== 'off') startScene();
-  if (changed && !showingIndex && index.contains(document.activeElement)) {
+  const showingArchive = location.hash === archiveRoute;
+  byId('spatial-viewer').inert = showingIndex || showingArchive;
+  scene?.setPaused(showingIndex || showingArchive);
+  if (showingArchive && !archive.open) {
+    archive.showModal();
+    byId('archive-heading').focus({ preventScroll: true });
+    reader.restoreProgress();
+  } else if (!showingArchive && archive.open) {
+    reader.saveProgress();
+    archive.close();
+  }
+  if (!showingArchive && changed && showingIndex) byId('index-heading').focus({ preventScroll: true });
+  if (!showingArchive && changed && !showingIndex && viewport.dataset.state !== 'unavailable' && canStartScene && !scene && stored('view') !== 'off') startScene();
+  if (!showingArchive && changed && !showingIndex && index.contains(document.activeElement)) {
     openIndex.focus({ preventScroll: true });
   }
 }
@@ -367,7 +414,7 @@ function stopScene(state, message) {
 }
 
 async function startScene() {
-  if (scene || loading || document.body.dataset.mode === 'index') return;
+  if (scene || loading || document.body.dataset.mode === 'index' || location.hash === archiveRoute) return;
   loading = true;
   display('loading', '正在打开中界……');
   try {
@@ -411,7 +458,7 @@ async function startScene() {
       }
     });
     scene.position(id, pose);
-    scene.setPaused(document.body.dataset.mode === 'index');
+    scene.setPaused(document.body.dataset.mode === 'index' || archive.open);
     display('ready');
   } catch {
     stopScene('unavailable', '当前浏览器无法打开三维。请使用地图或直接访问应用。');
@@ -438,7 +485,7 @@ qualityToggle.addEventListener('click', () => {
 });
 window.addEventListener('popstate', restore);
 window.addEventListener('hashchange', restore);
-window.addEventListener('pagehide', save);
+window.addEventListener('pagehide', () => { reader.saveProgress(); save(); });
 
 renderMap();
 bindIndex();
