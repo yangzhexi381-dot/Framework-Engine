@@ -24,6 +24,7 @@ export function prepareHostedStory(source) {
   if (!html.includes('<nav class="menu-actions" aria-label="主菜单操作">')) throw new Error('Story menu missing');
   html = html.replace('<nav class="menu-actions" aria-label="主菜单操作">', '<p id="story-startup" role="status">正在加载游戏… 若长时间没有响应，请刷新页面或使用系统浏览器打开。</p><nav class="menu-actions" aria-label="主菜单操作" inert>');
   html = html.replace('</head>', '<style>#story-startup{font:12px/1.5 system-ui,sans-serif;color:#e8d5c3;margin:0 0 8px}#story-startup[hidden]{display:none}</style></head>');
+  html = html.replace('<div class="menu-topline">', '<div class="menu-topline"><a style="color:inherit;display:inline-block;padding:8px 0" href="../#space=archive">← 返回叙事档案馆</a>　');
   return { html, runtime, assets };
 }
 

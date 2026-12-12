@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js?v=3';
-import { contains, passage } from './network.js?v=3';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=5';
+import { contains, passage } from './network.js?v=5';
 
 const movementKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'
@@ -15,10 +15,10 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
   if (!context) throw new Error('WebGL 2 unavailable');
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc7dce0);
-  scene.fog = new THREE.FogExp2(0xc7dce0, 0.016);
+  scene.background = new THREE.Color(0x273f55);
+  scene.fog = new THREE.FogExp2(0x273f55, 0.016);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = .9;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 85);

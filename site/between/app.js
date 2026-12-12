@@ -1,4 +1,6 @@
-import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=3';
+import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=5';
+
+import { bindVisits } from './visits.js?v=5';
 
 const byId = id => document.getElementById(id);
 const host = byId('scene-host');
@@ -25,8 +27,25 @@ const touchControls = viewport.querySelector('.touch-controls');
 const stick = touchControls.querySelector('.touch-stick');
 const key = 'fe-between-v1';
 const mapButtons = new Map();
+const visits = bindVisits(index, moveTo);
 const appLinks = new Map(Array.from(document.querySelectorAll('[data-portal-app]'),
   link => [link.dataset.portalApp, link.getAttribute('href')]));
+function destinationLink(link, world) {
+  link.dataset.world = world;
+  if (link.origin !== location.origin) {
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.title = '在新标签页打开，关闭该页可回到中界';
+  }
+}
+for (const link of index.querySelectorAll('a[data-world]')) destinationLink(link, link.dataset.world);
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[data-world]');
+  if (link && !event.defaultPrevented) {
+    save();
+    visits.visit(link.dataset.world);
+  }
+});
 let id;
 let pose;
 let scene;
@@ -86,14 +105,33 @@ function updatePanel(room, floor = 0) {
     const link = document.createElement('a');
     link.textContent = target.name;
     link.href = href;
-    link.addEventListener('click', save);
+    destinationLink(link, target.app ?? edge.to);
     return link;
   });
+  if (room === 'archive' || room === 'station') {
+    const button = document.createElement('button');
+    button.textContent = room === 'archive' ? '查看探索档案' : '梦境站点与世界导览';
+    button.onclick = () => showDirectory(room);
+    actions.push(button);
+  }
   byId('location-actions').replaceChildren(...actions.filter(Boolean));
 }
 
+function showDirectory(room) {
+  openIndex.click();
+  if (room === 'station') {
+    selectLayer('L∞');
+    save();
+  }
+  const journal = byId('journal');
+  journal.open = room === 'archive';
+  index.scrollTop = 0;
+  if (journal.open) journal.querySelector('summary').focus();
+  if (room === 'institute') byId('chemistry').scrollIntoView({ block: 'nearest' });
+}
+
 function setHistory(method, url = location.href) {
-  history[method]({ ...history.state, between: { id, pose } }, '', url);
+  history[method]({ ...history.state, between: { id, pose, layer: selectedLayer } }, '', url);
 }
 
 function save() {
@@ -103,6 +141,7 @@ function save() {
 function moveTo(room) {
   save();
   id = room;
+  visits.room(room);
   pose = spaces[room].arrival;
   if (locationFrom(location.hash) === room) save();
   else setHistory('pushState', `#space=${room}`);
@@ -116,24 +155,29 @@ function restore() {
   const requested = locationFrom(location.hash);
   id = requested ?? (validPose(state?.id, state?.pose) ? state.id : 'threshold');
   pose = state?.id === id && validPose(id, state.pose) ? state.pose : spaces[id].arrival;
+  if (requested) visits.room(id);
   updatePanel(id);
   scene?.position(id, pose);
   const hash = location.hash;
   const section = index.querySelectorAll('[data-index-group]');
   const match = Array.from(section).find(group => '#' + group.id === hash && group.id);
   if (match) selectLayer(match.dataset.indexLayer);
-  setMode(hash === '#index' || match ? 'index' : 'explore');
+  else if (hash === '#index') selectLayer(history.state?.between?.layer ?? 'L0');
+  else if (viewport.dataset.state === 'unavailable') selectLayer('L0');
+  const fallback = viewport.dataset.state === 'unavailable';
+  setMode(hash === '#index' || match || fallback ? 'index' : 'explore');
   save();
 }
 
 function setMode(mode) {
   const changed = document.body.dataset.mode !== mode;
+  closeIndex.textContent = viewport.dataset.state === 'unavailable' ? '空间导航' : '返回探索';
   document.body.dataset.mode = mode;
   const showingIndex = mode === 'index';
   byId('spatial-viewer').inert = showingIndex;
   scene?.setPaused(showingIndex);
   if (changed && showingIndex) byId('index-heading').focus({ preventScroll: true });
-  if (changed && !showingIndex && canStartScene && !scene && stored('view') !== 'off') startScene();
+  if (changed && !showingIndex && viewport.dataset.state !== 'unavailable' && canStartScene && !scene && stored('view') !== 'off') startScene();
   if (changed && !showingIndex && index.contains(document.activeElement)) {
     openIndex.focus({ preventScroll: true });
   }
@@ -157,9 +201,9 @@ function filterIndex() {
 }
 
 function selectLayer(id) {
-  selectedLayer = id;
+  selectedLayer = layerButtons.has(id) ? id : 'L0';
   indexSearch.value = '';
-  for (const [layer, button] of layerButtons) button.setAttribute('aria-pressed', String(layer === id));
+  for (const [layer, button] of layerButtons) button.setAttribute('aria-pressed', String(layer === selectedLayer));
   filterIndex();
 }
 
@@ -172,7 +216,10 @@ function bindIndex() {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = `${layer.id} ${layer.name}`;
-    button.addEventListener('click', () => selectLayer(layer.id));
+    button.addEventListener('click', () => {
+      selectLayer(layer.id);
+      setHistory('replaceState', '#index');
+    });
     layerButtons.set(layer.id, button);
     byId('index-layers').append(button);
   }
@@ -181,8 +228,8 @@ function bindIndex() {
     link.addEventListener('click', event => {
       if (modifiedClick(event)) return;
       event.preventDefault();
-      setHistory('pushState', link.hash);
       selectLayer(link.dataset.indexLayer);
+      setHistory('pushState', link.hash);
       document.getElementById(link.hash.slice(1))?.scrollIntoView({ block: 'nearest' });
     });
   }
@@ -197,8 +244,9 @@ function bindIndex() {
     if (modifiedClick(event)) return;
     event.preventDefault();
     save();
-    setHistory('pushState', '#index');
     selectLayer('L0');
+    setHistory('pushState', '#index');
+    index.scrollTop = 0;
     setMode('index');
   });
   closeIndex.addEventListener('click', event => {
@@ -288,7 +336,7 @@ function display(state, message = '') {
   if (state === 'unavailable' || state === 'off') {
     hud.open = true;
     if (!location.hash) setHistory('replaceState', '#index');
-    restore();
+    if (state === 'unavailable' || location.hash === '#index') setMode('index');
   }
   touchControls.hidden = !ready;
   status.hidden = ready;
@@ -309,7 +357,7 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=3');
+    const { createScene } = await import('./scene.js?v=5');
     scene = createScene({
       host, stick, low,
       onPose(room, current, floor) {
@@ -324,11 +372,13 @@ async function startScene() {
       },
       onEnter(room, current) {
         id = room;
+        visits.room(room);
         pose = current;
         setHistory('pushState', `#space=${room}`);
         updatePanel(room);
       },
       onTarget(room, target) {
+        if (target === 'index') return showDirectory(room);
         const route = outgoing(room).find(edge => edge.to === target);
         if (!route) return;
         if (route.mode === 'walk') moveTo(target);
@@ -336,7 +386,9 @@ async function startScene() {
           const href = appHref(spaces[target]);
           if (href) {
             save();
-            location.assign(href);
+            visits.visit(spaces[target].app ?? target);
+            if (new URL(href, location.href).origin === location.origin) location.assign(href);
+            else window.open(href, '_blank', 'noopener');
           }
         }
       },

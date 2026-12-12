@@ -6,7 +6,9 @@
       "title": "虚拟世界",
       "layout": "worlds",
       "subtitle": "Worlds Between Studio",
-      "layer": "L∞"
+      "layer": "L∞",
+      "space": "station",
+      "saveOwner": "WBS"
     },
     {
       "id": "chemistry",
@@ -18,13 +20,17 @@
           "title": "学习与阅读"
         }
       ],
-      "layer": "L0"
+      "layer": "L0",
+      "space": "institute",
+      "saveOwner": "CF"
     },
     {
       "id": "stories",
       "title": "互动叙事",
       "layout": "list",
-      "layer": "L0"
+      "layer": "L0",
+      "space": "archive",
+      "saveOwner": "Story Framework"
     }
   ],
   "apps": [
@@ -36,7 +42,9 @@
       "href": "./studio/",
       "launch": "local",
       "role": "hub",
-      "ariaLabel": "打开世界大厅"
+      "ariaLabel": "打开世界大厅",
+      "kind": "hub",
+      "status": "open"
     },
     {
       "id": "last-summer",
@@ -49,7 +57,9 @@
       "lang": "en",
       "cover": "./media/last-summer.webp",
       "theme": "sunset",
-      "ariaLabel": "进入夏日小镇"
+      "ariaLabel": "进入夏日小镇",
+      "kind": "world",
+      "status": "open"
     },
     {
       "id": "two-seventeen",
@@ -62,7 +72,9 @@
       "lang": "en",
       "cover": "./media/two-seventeen.webp",
       "theme": "night",
-      "ariaLabel": "进入 2:17 AM"
+      "ariaLabel": "进入 2:17 AM",
+      "kind": "world",
+      "status": "open"
     },
     {
       "id": "dream-worlds",
@@ -75,7 +87,9 @@
       "lang": "en",
       "cover": "./studio/worlds/dream-atlas/covers/train.jpg",
       "theme": "dream",
-      "ariaLabel": "进入梦境群落"
+      "ariaLabel": "进入梦境群落",
+      "kind": "collection",
+      "status": "open"
     },
     {
       "id": "cf",
@@ -85,7 +99,9 @@
       "href": "https://yangzhexi381-dot.github.io/Chemistry-Framework/",
       "launch": "external",
       "group": "knowledge",
-      "lang": "en"
+      "lang": "en",
+      "kind": "framework",
+      "status": "open"
     },
     {
       "id": "literature",
@@ -96,7 +112,9 @@
       "launch": "external",
       "group": "knowledge",
       "parent": "cf",
-      "lang": "en"
+      "lang": "en",
+      "kind": "reader",
+      "status": "open"
     },
     {
       "id": "traitor",
@@ -104,7 +122,9 @@
       "title": "《无条件内鬼》",
       "description": "Story Framework 的多周目互动小说。",
       "href": "./playground/story.html",
-      "launch": "local"
+      "launch": "local",
+      "kind": "novel",
+      "status": "open"
     }
   ]
 }

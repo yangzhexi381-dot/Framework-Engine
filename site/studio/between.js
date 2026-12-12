@@ -1,0 +1,23 @@
+// The bundled runner consumes ?world= on startup. Mirror the active frame for reloads.
+const home = document.querySelector('.engine-home');
+if (home) {
+  home.href = '../#space=station';
+  home.textContent = '← 中央车站';
+  home.setAttribute('aria-label', '返回中央车站 · Framework Engine');
+}
+const viewport = document.getElementById('viewport');
+const stage = document.getElementById('stage');
+function syncWorld() {
+  const frame = viewport.querySelector('iframe[src]');
+  const url = new URL(location.href);
+  const world = frame && new URL(frame.src).pathname.match(/\/worlds\/([a-z0-9-]+)\/index\.html$/)?.[1];
+  if (world && !stage.hidden) url.searchParams.set('world', world);
+  else url.searchParams.delete('world');
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+if (viewport && stage) {
+  const observer = new MutationObserver(syncWorld);
+  observer.observe(viewport, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+  observer.observe(stage, { attributes: true, attributeFilter: ['hidden'] });
+  syncWorld();
+}

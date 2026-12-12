@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync, existsSync } from 'node:fs';
-import { edges, locationFrom, outgoing, passage, rooms, spaces, validPose } from '../site/between/network.js';
+import { publicDreams, edges, locationFrom, outgoing, passage, rooms, spaces, validPose } from '../site/between/network.js';
 
 const apps = JSON.parse(readFileSync(new URL('../portal/apps.json', import.meta.url))).apps;
 
@@ -55,4 +55,14 @@ test('only open rooms can restore positions, and malformed state falls back', ()
   for (const pose of [null, [], [300, 2, 0], [0, 0, Infinity], ['0', 1, 2]]) {
     assert.ok(!validPose('threshold', pose));
   }
+});
+
+test('public Atlas shortcuts retain the original train, platform and return contracts', () => {
+  for (const world of publicDreams) {
+    assert.ok(spaces[world.id].href.endsWith('/' + world.launch));
+    if (world.id === 'train') continue;
+    assert.ok(outgoing('train').some(edge => edge.to === world.id));
+    assert.ok(outgoing(world.id).some(edge => edge.to === 'train' && edge.returnTo === 'station'));
+  }
+  assert.equal(Object.hasOwn(spaces, 'school'), false);
 });

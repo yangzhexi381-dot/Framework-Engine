@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { outgoing, rooms, spaces } from './network.js?v=3';
+import { outgoing, publicDreams, rooms, spaces } from './network.js?v=5';
 
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
@@ -52,6 +52,19 @@ export function buildArchitecture(scene) {
     return mesh;
   }
 
+  function panel(art, x, y, z, width, rotation, target) {
+    const texture = new THREE.CanvasTexture(art);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    textures.push(texture);
+    const mesh = shape(new THREE.PlaneGeometry(width, width * art.height / art.width),
+      new THREE.MeshBasicMaterial({ map: texture, toneMapped: false }), x, y, z);
+    mesh.rotation.y = rotation;
+    if (target) {
+      mesh.userData.target = target;
+      clickable.push(mesh);
+    }
+  }
+
   function sign({ x, y, z, rotation = 0, width = 3.7, title, english, target, marker, arrow }) {
     const art = document.createElement('canvas');
     art.width = 640;
@@ -79,16 +92,33 @@ export function buildArchitecture(scene) {
       ctx.lineTo(592, 116);
       ctx.stroke();
     }
-    const texture = new THREE.CanvasTexture(art);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    textures.push(texture);
-    const mesh = shape(new THREE.PlaneGeometry(width, width * 0.3),
-      new THREE.MeshBasicMaterial({ map: texture }), x, y, z);
-    mesh.rotation.y = rotation;
-    if (target) {
-      mesh.userData.target = target;
-      clickable.push(mesh);
-    }
+    panel(art, x, y, z, width, rotation, target);
+  }
+
+  // Each board has one unlit canvas. The route diagram lists public destinations.
+  function directoryBoard(x, z, rotation, title, rows, width, accent) {
+    const art = document.createElement('canvas');
+    art.width = 768;
+    art.height = 448;
+    const ctx = art.getContext('2d');
+    ctx.fillStyle = '#14272c';
+    ctx.fillRect(0, 0, art.width, art.height);
+    ctx.fillStyle = accent;
+    ctx.fillRect(0, 0, 768, 8);
+    ctx.font = 'bold 44px sans-serif';
+    ctx.fillText(title, 36, 76);
+    ctx.font = '30px sans-serif';
+    const step = 305 / rows.length;
+    rows.forEach(([label, note], i) => {
+      const y = 103 + (i + .7) * step;
+      ctx.fillStyle = accent;
+      ctx.fillRect(38, y - 16, 10, 10);
+      ctx.fillStyle = '#eff2e7';
+      ctx.fillText(label, 70, y, 275);
+      ctx.fillStyle = '#b0c9c7';
+      ctx.fillText(note, 367, y, 375);
+    });
+    panel(art, x, 2.05, z, width, rotation, 'index');
   }
 
   function wall(axis, at, start, end, height, windows) {
@@ -286,6 +316,25 @@ export function buildArchitecture(scene) {
   for (const [id, space] of rooms) createRoom(id, space);
   spiral();
   doorwayLabels();
+  for (const [x, z, rotation] of [[0, -9.29, Math.PI], [11.3, -2, Math.PI / 2], [-11.3, -2, -Math.PI / 2]]) {
+    sign({ x, z, rotation, y: 4.15, width: 2.9, title: spaces.threshold.name,
+      english: spaces.threshold.english, marker: 'L0 · 01', target: 'threshold' });
+  }
+  directoryBoard(4.77, -17, -Math.PI / 2, '梦境线路   /   站点导览  →',
+    publicDreams.filter(world => world.id !== 'train').map(world => [world.title, world.name]), 4.6, '#ecbf78');
+  directoryBoard(-18, -6.12, 0, '中界档案   /   探索记录  →', [
+    ['原作', '《无条件内鬼》'], ['空间改编', '本馆公共阅读区'], ['跨世界扩展', '中界通行记录']
+  ], 3.55, '#e3b88b');
+  directoryBoard(18.65, -6.76, 0, '研究所   /   馆藏索引  →', [
+    [spaces.cf.name, '知识与科学模型'], [spaces.literature.name, '文献与批注']
+  ], 3.9, '#91d6cc');
+  // Recessed strips and brass floor inlays follow the three walkable axes.
+  for (const side of [-1, 1]) {
+    box(side * 1.88, .009, -.95, .036, .008, 16, 0xc9ad76);
+    box(side * 6.36, .009, -2, 8.88, .008, .036, 0xc9ad76);
+    box(side * 5.95, 7.08, .4, .14, .055, 17.8, 0xffdfae).material =
+      new THREE.MeshBasicMaterial({ color: 0xffdfae });
+  }
   for (let i = 0; i < 58; i++) {
     const x = (random() - 0.5) * 85;
     const z = (random() - 0.55) * 70;
@@ -296,8 +345,8 @@ export function buildArchitecture(scene) {
   tree(7.7, -5.9, 3.1, true);
   tree(-8.9, 7.55, 2.9, true);
   tree(8.7, 7.5, 3.4, true);
-  tree(22.7, 1.55, 2.7, true);
-  tree(-22.7, 1.55, 2.7, true);
+  tree(15.85, 2.03, 2.1, true);
+  tree(-22.7, 1.8, 2.2, true);
   bench(5.8, 5.7, 2.8);
   bench(4.1, -16, 3.1, Math.PI / 2);
   bench(-21, 0, 2.8);
@@ -327,6 +376,14 @@ export function buildArchitecture(scene) {
   modelStand.rotation.y = .55;
   shape(new THREE.CylinderGeometry(.31, .31, .04, 18), material(trim), 18.68, .82, -5.26);
 
+  // Lattice teaching exhibit, distinct from CF's interactive scientific models.
+  const bead = new THREE.SphereGeometry(.075, 10, 8);
+  for (const dx of [-.24, .24]) for (const dy of [0, .48]) for (const dz of [-.24, .24]) {
+    shape(bead, material(dy ? 0xe2cb9c : 0x75bcc4), 17.45 + dx, .91 + dy, -5.25 + dz);
+    if (dy === 0) box(17.45 + dx, 1.15, -5.25 + dz, .025, .48, .025, trim);
+    if (dx < 0) box(17.45, .91 + dy, -5.25 + dz, .48, .025, .025, trim);
+    if (dz < 0) box(17.45 + dx, .91 + dy, -5.25, .025, .025, .48, trim);
+  }
   // Archive shelving, numbered drawers and a timber reading table.
   worktable(-18.2, .98, 3.1, .95, timber);
   box(-18.2, .815, .9, .41, .03, .32, 0xe9e5d3);
@@ -371,21 +428,32 @@ export function buildArchitecture(scene) {
   mapContext.font = '18px sans-serif';
   mapContext.textAlign = 'left';
   mapContext.fillText('● 当前位置 / You are here', 35, 347);
-  const mapTexture = new THREE.CanvasTexture(mapArt);
-  mapTexture.colorSpace = THREE.SRGBColorSpace;
-  textures.push(mapTexture);
-  shape(new THREE.PlaneGeometry(2.42, 1.4), new THREE.MeshBasicMaterial({ map: mapTexture }), 6.5, 1.42, 3.73);
+  panel(mapArt, 6.5, 1.42, 3.73, 2.42, 0, 'index');
   for (const x of [5.43, 7.57]) box(x, .62, 3.71, .04, 1.24, .04, trim);
   blocked.push([5.24, 7.75, 3.56, 3.86]);
 
-  const light = new THREE.DirectionalLight(0xffeed6, 2.55);
+  // Fixed ceiling lamps share one material. No additional shadow passes.
+  const diffuser = new THREE.MeshBasicMaterial({ color: 0xffe6b9 });
+  for (const x of [-19, 19]) {
+    for (const z of [-4.7, .65]) {
+      box(x, 4.53, z, 8.4, .12, .32, trim);
+      shape(boxGeometry, diffuser, x, 4.456, z).scale.set(8.25, .04, .21);
+    }
+    const pool = new THREE.PointLight(x < 0 ? 0xffbd80 : 0xcbe7fa, 23, 9, 2);
+    pool.position.set(x, 3.9, x < 0 ? -3.8 : -3.3);
+    scene.add(pool);
+  }
+  for (const z of [-13.6, -16.3, -19]) {
+    shape(boxGeometry, diffuser, 0, 4.53, z).scale.set(7.3, .075, .13);
+  }
+  const light = new THREE.DirectionalLight(0xf6c696, 1.15);
   light.position.set(-16, 24, 9);
   light.castShadow = true;
   light.shadow.mapSize.set(1536, 1536);
   Object.assign(light.shadow.camera, { left: -31, right: 31, top: 28, bottom: -28, far: 80 });
   light.shadow.normalBias = 0.032;
   scene.add(light);
-  scene.add(new THREE.HemisphereLight(0xe6f2ff, 0xbfc3b9, 1.34));
+  scene.add(new THREE.HemisphereLight(0xa8c2dd, 0x887868, 1.1));
 
   return {
     clickable,
@@ -400,6 +468,7 @@ export function buildArchitecture(scene) {
       for (const texture of textures) texture.dispose();
       for (const geometry of geometries) geometry.dispose();
       for (const mat of usedMaterials) mat.dispose();
+      light.shadow.dispose();
       scene.clear();
     }
   };

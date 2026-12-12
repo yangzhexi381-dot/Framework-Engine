@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { layers, planned, rooms, spaces } from '../site/between/network.js';
+import { edges, layers, planned, publicDreams, rooms, spaces } from '../site/between/network.js';
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
@@ -32,6 +32,13 @@ export function validateRegistry(r){
     if(c.layout==="worlds"&&a.role!=="hub"){
       if(!local(a.cover)||!/\.(webp|jpg|svg)$/.test(a.cover)||!id(a.theme)||!str(a.ariaLabel))fail("invalid world presentation "+a.id);
     }
+    const destination = Object.entries(spaces).find(([,space]) => space.app === a.id);
+    if (destination || c.space) {
+      const arrival = edges.find(edge => edge.to === destination?.[0]);
+      if (!arrival || !spaces[c.space]?.floor || arrival.returnTo !== c.space ||
+          destination[1].layer !== c.layer || !str(c.saveOwner) || !id(a.kind) || a.status !== 'open')
+        fail('invalid spatial contract ' + a.id);
+    }
     claim(a.id+"-name");claim(a.id+"-description");
     apps.set(a.id,a);
   }
@@ -51,12 +58,16 @@ export function validateRegistry(r){
 export function renderPortal(r,template){
   validateRegistry(r);
   const e = escapeHtml;
-  const entry = app => `<li data-index-entry>
-    <a href="${e(app.href)}" data-portal-app="${e(app.id)}"${app.ariaLabel ? ` aria-label="${e(app.ariaLabel)}"` : ` aria-labelledby="${e(app.id)}-name"`} aria-describedby="${e(app.id)}-description">
+  const entry = app => {
+    const category = r.categories.find(c => c.id === app.category);
+    const destination = category.space ? ` data-world="${e(app.id)}" data-return="${e(category.space)}" data-kind="${e(app.kind)}" data-owner="${e(category.saveOwner)}"` : '';
+    return `<li data-index-entry>
+    <a href="${e(app.href)}" data-portal-app="${e(app.id)}"${destination}${app.ariaLabel ? ` aria-label="${e(app.ariaLabel)}"` : ` aria-labelledby="${e(app.id)}-name"`} aria-describedby="${e(app.id)}-description">
       <strong id="${e(app.id)}-name"${app.lang ? ` lang="${e(app.lang)}"` : ''}>${e(app.title)}</strong>
       <span id="${e(app.id)}-description">${e(app.description)}</span>
     </a>
   </li>`;
+  };
   const nav = `<nav class="legacy-index-links" aria-label="应用分区">${r.categories.map(c =>
     `<a href="#${e(c.id)}" data-index-layer="${e(c.layer ?? 'L0')}">${e(c.title)}</a>`).join('')}</nav>`;
   const sections = r.categories.map(c => {
@@ -76,13 +87,16 @@ export function renderPortal(r,template){
     </a>
   </li>`).join('');
   const train = spaces.train;
+  const stops = publicDreams.map(({ id }) => {
+    const world = spaces[id];
+    const route = edges.find(edge => edge.to === id);
+    return `<li data-index-entry><a href="${e(world.href)}" data-world="${id}" data-return="${route.returnTo}" data-kind="${world.kind}" data-owner="${world.saveOwner}"><strong>${e(world.name)}</strong><span>${e(world.description)}</span></a></li>`;
+  }).join('');
   const spaceEntries = `<section data-index-group data-index-layer="L0">
     <h3>开放空间</h3><ul class="index-list">${roomsList}</ul>
   </section>
   <section data-index-group data-index-layer="${e(train.layer)}">
-    <h3>交通</h3><ul class="index-list"><li data-index-entry>
-      <a href="${e(train.href)}"><strong>${e(train.name)}</strong><span lang="en">${e(train.english)}</span></a>
-    </li></ul>
+    <h3>中央车站 · 梦境线路</h3><ul class="index-list">${stops}</ul>
   </section>` + layers.map(layer => `<section data-index-group data-index-layer="${e(layer.id)}">
     <h3>${e(layer.name)}规划</h3><ul class="index-list">${planned.filter(item => item.layer === layer.id).map(item =>
       `<li data-index-entry><strong>${e(item.name)}</strong><span>规划中 · 未开放</span></li>`).join('')}</ul>
