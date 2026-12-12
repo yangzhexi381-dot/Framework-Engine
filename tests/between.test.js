@@ -66,3 +66,21 @@ test('public Atlas shortcuts retain the original train, platform and return cont
   }
   assert.equal(Object.hasOwn(spaces, 'school'), false);
 });
+
+test('joystick ignores drift, eases into diagonals and clamps speed outside the pad', async () => {
+  const { stickVector } = await import('../site/between/joystick.js');
+  assert.deepEqual(stickVector(4, 4, 34), { right: 0, forward: 0, label: '' });
+  const straight = stickVector(5, -32, 34);
+  assert.ok(Math.abs(straight.right) < 1e-8 && straight.forward > .9);
+  assert.equal(straight.label, '前进');
+  const slow = stickVector(0, 12, 34);
+  assert.ok(slow.forward < 0 && slow.forward > -.3);
+  for (const side of [-1, 1]) {
+    for (const up of [-1, 1]) {
+      const { right, forward } = stickVector(95 * side, -95 * up, 34);
+      assert.ok(Math.abs(Math.hypot(right, forward) - 1) < 1e-8);
+      assert.ok(Math.abs(right * side - forward * up) < 1e-8);
+      assert.equal(Math.sign(right), side);
+    }
+  }
+});

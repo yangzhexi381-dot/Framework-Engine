@@ -8,8 +8,8 @@
   <link rel="canonical" href="https://yangzhexi381-dot.github.io/Framework-Engine/">
   <title>The Between｜Framework Engine</title>
   <link rel="stylesheet" href="./portal.css?v=7">
-  <link rel="stylesheet" href="./between/between.css?v=5">
-  <script type="module" src="./between/app.js?v=5.1"></script>
+  <link rel="stylesheet" href="./between/between.css?v=5.2">
+  <script type="module" src="./between/app.js?v=5.2"></script>
   <noscript><style>#index {display:block;position:relative;height:auto;overflow:visible} .between {display:none} body {overflow:auto}</style></noscript>
 </head>
 <body>
@@ -20,11 +20,15 @@
         <div id="scene-host"></div>
         <p id="scene-status" role="status"></p>
         <div class="touch-controls" hidden>
-          <button class="touch-stick" type="button" aria-label="移动摇杆"><span></span></button>
+          <button class="touch-stick" type="button" aria-label="移动摇杆" aria-describedby="stick-help">
+            <i aria-hidden="true" style="--turn:0deg">▲</i><i aria-hidden="true" style="--turn:90deg">▲</i>
+            <i aria-hidden="true" style="--turn:180deg">▲</i><i aria-hidden="true" style="--turn:270deg">▲</i>
+            <span></span>
+          </button>
         </div>
         <p class="movement-hint" id="movement-hint" hidden>
           <span class="keyboard-hint">WASD / 方向键移动 · 拖动视角 · Q / E 转向</span>
-          <span class="touch-hint">左侧摇杆移动 · 拖动画面转向</span>
+          <span class="touch-hint" id="stick-help">上推朝视线前进 · 左右平移 · 拖动画面转向</span>
         </p>
       </div>
       <p class="intro-title" id="intro-title" hidden lang="en">The Between</p>

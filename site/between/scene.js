@@ -1,3 +1,4 @@
+import { stickVector } from './joystick.js';
 import * as THREE from './vendor/three.module.min.js';
 import { buildArchitecture, surfaceAt } from './architecture.js?v=5';
 import { contains, passage } from './network.js?v=5';
@@ -49,14 +50,19 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
     if (!paused && !frame && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
-  function halt() {
-    keys.clear();
-    looking = undefined;
+  function centerStick() {
+    delete stick.dataset.direction;
     joystick = undefined;
     horizontal = forward = 0;
     stick.style.removeProperty('--joystick-x');
     stick.style.removeProperty('--joystick-y');
     last = 0;
+  }
+
+  function halt() {
+    keys.clear();
+    looking = undefined;
+    centerStick();
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
   }
@@ -119,6 +125,7 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
 
   function resize() {
     const bounds = host.getBoundingClientRect();
+    if (joystick !== undefined) centerStick();
     camera.aspect = Math.max(bounds.width, 1) / Math.max(bounds.height, 1);
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(low ? 0.78 : Math.min(window.devicePixelRatio, 1.35));
@@ -179,24 +186,28 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
     if (sign && sign.distance < 21) onTarget(room, sign.object.userData.target);
   });
   for (const event of ['pointercancel', 'lostpointercapture']) {
-    listen(canvas, event, () => { looking = undefined; });
+    listen(canvas, event, pointer => {
+      if (pointer.pointerId === looking?.id) looking = undefined;
+    });
   }
 
   function placeJoystick(event) {
     if (joystick !== event.pointerId) return;
     const rect = stick.getBoundingClientRect();
-    const radius = rect.width * 0.29;
-    const sx = event.clientX - rect.left - rect.width / 2;
-    const sy = event.clientY - rect.top - rect.height / 2;
-    const amplitude = Math.max(radius, Math.hypot(sx, sy));
-    horizontal = sx / amplitude;
-    forward = -sy / amplitude;
+    const radius = rect.width * .32;
+    const vector = stickVector(event.clientX - rect.left - rect.width / 2,
+      event.clientY - rect.top - rect.height / 2, radius);
+    horizontal = vector.right;
+    forward = vector.forward;
+    if (vector.label) stick.dataset.direction = vector.label;
+    else delete stick.dataset.direction;
     stick.style.setProperty('--joystick-x', `${horizontal * radius}px`);
     stick.style.setProperty('--joystick-y', `${-forward * radius}px`);
     schedule();
   }
   listen(stick, 'pointerdown', event => {
     event.preventDefault();
+    if (joystick !== undefined || event.button !== 0) return;
     joystick = event.pointerId;
     stick.setPointerCapture(joystick);
     placeJoystick(event);
@@ -205,10 +216,7 @@ export function createScene({ host, stick, low, onPose, onEnter, onTarget, onLos
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     listen(stick, event, pointer => {
       if (pointer.pointerId !== joystick) return;
-      joystick = undefined;
-      horizontal = forward = 0;
-      stick.style.removeProperty('--joystick-x');
-      stick.style.removeProperty('--joystick-y');
+      centerStick();
       schedule();
     });
   }
