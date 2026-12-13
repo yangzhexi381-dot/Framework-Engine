@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.5.1 · The Living Threshold
+
+- 增加站西街与中央车站之间的双向步行通道、地图入口和街景导视。
+- 引入程序化铺装、分区实例化、街屋、树木、灯具、钟楼和两个公共光景预设。光景按浏览器保存，独立世界沿用原有环境。
+- 保持旧世界、站点与故事存档格式。回退时撤销本次合并并重新构建。
+
 ## Unreleased · Narrative Archive catalogue and local shelves
 
 - Open and return from the existing public Story adaptation through a stable work entry.

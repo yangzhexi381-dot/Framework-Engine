@@ -20,6 +20,11 @@ export const spaces = {
     floor: [-5, 5, -22, -9], arrival: [0, -12, 0], color: '#355b5c',
     description: '在站台登上永光列车，或前往世界大厅。'
   },
+  west: {
+    marker: 'L0 · 05', name: '站西街', english: 'Station West', layer: 'L0', kind: 'space',
+    floor: [-39, -5, -19.5, -11.5], arrival: [-7, -15.5, -Math.PI / 2], color: '#945f44',
+    description: '沿石街走到钟楼下。沿原路向东，穿过拱门回到中央车站。'
+  },
   institute: {
     marker: 'L0 · 03',
     name: '研究所', english: 'The Institute', layer: 'L0', kind: 'space',
@@ -82,7 +87,10 @@ function connection(from, to, mode, transition, returnTo, options = {}) {
   return { from, to, mode, transition, returnTo, condition: 'open', ...options };
 }
 
+const westDoor = { axis: 'x', position: -5, span: [-17.9, -13.1] };
 export const edges = [
+  connection('station', 'west', 'walk', 'continuous', 'station', { gate: westDoor }),
+  connection('west', 'station', 'walk', 'continuous', 'west', { gate: westDoor }),
   ...Object.entries(gates).flatMap(([id, gate]) => [
     connection('threshold', id, 'walk', 'continuous', 'threshold', { gate }),
     connection(id, 'threshold', 'walk', 'continuous', id, { gate })

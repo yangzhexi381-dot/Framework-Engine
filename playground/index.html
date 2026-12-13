@@ -8,8 +8,8 @@
   <link rel="canonical" href="https://yangzhexi381-dot.github.io/Framework-Engine/">
   <title>The Between｜Framework Engine</title>
   <link rel="stylesheet" href="./portal.css?v=7">
-  <link rel="stylesheet" href="./between/between.css?v=6.1">
-  <script type="module" src="./between/app.js?v=6.1"></script>
+  <link rel="stylesheet" href="./between/between.css?v=6.2">
+  <script type="module" src="./between/app.js?v=6.2"></script>
   <noscript><style>#index {display:block;position:relative;height:auto;overflow:visible} .between {display:none} body {overflow:auto}</style></noscript>
 </head>
 <body>
@@ -46,6 +46,10 @@
             <p id="location-description"></p>
             <div id="location-actions"></div>
             <div class="viewer-controls">
+              <select id="street-sky" aria-label="中界光景" hidden>
+                <option value="blue">暮蓝时分</option>
+                <option value="sun">雨后晴日</option>
+              </select>
               <button type="button" id="touch-pitch" title="切换触屏上下方向" hidden>上滑抬头</button>
               <button type="button" id="quality-toggle" aria-pressed="false" hidden>低画质</button>
               <button type="button" id="scene-toggle" hidden>关闭三维</button>
@@ -86,6 +90,10 @@
   </li><li data-index-entry>
     <a href="#space=station" data-arrival="station">
       <strong>中央车站</strong><span lang="en">The Station</span>
+    </a>
+  </li><li data-index-entry>
+    <a href="#space=west" data-arrival="west">
+      <strong>站西街</strong><span lang="en">Station West</span>
     </a>
   </li><li data-index-entry>
     <a href="#space=institute" data-arrival="institute">

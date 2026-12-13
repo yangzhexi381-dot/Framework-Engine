@@ -93,3 +93,29 @@ test('the two WBS worlds retain their own runner and bidirectional rail connecti
     assert.ok(outgoing(id).some(edge => edge.to === 'train'));
   }
 });
+
+test('west street is walkable along its full centre line, with no shortcut through the station wall', () => {
+  let room = 'station';
+  for (let step = 0; step < 380; step++) {
+    const x = -step / 10;
+    room = passage(room, x, -15.5, x - .1, -15.5);
+    assert.ok(room);
+  }
+  assert.equal(room, 'west');
+  assert.equal(passage('station', -4.9, -19, -5.1, -19), null);
+  assert.equal(passage('west', -39, -15.5, -40, -15.5), null);
+  assert.equal(locationFrom('#space=west'), 'west');
+});
+
+test('the atrium spiral retains its rise, landing, and impassable core', async () => {
+  const { surfaceAt } = await import('../site/between/architecture.js');
+  assert.equal(surfaceAt(-4.9, 2), null);
+  let last = 0;
+  for (let i = 0; i < 120; i++) {
+    const angle = i * .05;
+    const y = surfaceAt(-4.9 + 2 * Math.cos(angle), 2 + 2 * Math.sin(angle));
+    assert.ok(y >= last && y - last <= .161);
+    last = y;
+  }
+  assert.equal(last, 3.52);
+});

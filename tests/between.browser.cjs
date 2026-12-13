@@ -33,6 +33,28 @@ async function monitor(browser, options, check) {
   }
 }
 
+async function walkWest(page) {
+  await page.locator('#open-index').click();
+  await room(page, '站西街').click();
+  await assertRoute(page, 'west');
+  await page.locator('[data-state="ready"]').waitFor();
+  const canvas = page.locator('#spatial-viewer canvas');
+  await canvas.focus();
+  await page.keyboard.down('KeyS');
+  await assertRoute(page, 'station');
+  await page.keyboard.up('KeyS');
+  await page.keyboard.down('KeyW');
+  await assertRoute(page, 'west');
+  await page.waitForFunction(() => history.state.between.pose[0] < -32);
+  await page.keyboard.up('KeyW');
+  await openHud(page);
+  await page.locator('#street-sky').selectOption('sun');
+  await page.reload();
+  await page.locator('[data-state="ready"]').waitFor();
+  assert.equal(await page.locator('#street-sky').inputValue(), 'sun');
+  assert.equal(await page.evaluate(() => history.state.between.id), 'west');
+}
+
 async function desktop(page) {
   const viewer = page.locator('#spatial-viewer');
   await viewer.locator('canvas').waitFor();
@@ -364,6 +386,7 @@ async function fallback(page) {
   try {
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
     await monitor(browser, { ...devices['Pixel 7'] }, touch);
+    await monitor(browser, { viewport: { width: 900, height: 580 } }, walkWest);
     await monitor(browser, {}, journal);
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, nativeArchive);
     await monitor(browser, { ...devices['Pixel 7'] }, archiveMobile);

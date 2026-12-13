@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { outgoing, destinations, rooms, spaces } from './network.js?v=51';
+import { outgoing, destinations, rooms, spaces } from './network.js?v=52';
 
+import { buildStreet, batchSolids } from './street.js?v=52';
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
 const trim = 0x495b51;
@@ -307,13 +308,13 @@ export function buildArchitecture(scene) {
     }
     // Signs inside each room locate the original applications.
     sign({ x: 0, y: 2.4, z: -21.65, width: 5.2, title: '永光列车', english: 'Lightbound', marker: 'PLATFORM 01', arrow: true, target: 'train' });
-    sign({ x: -3, y: 2.16, z: -18.4, rotation: Math.PI / 2, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
+    sign({ x: -4.72, y: 2.16, z: -19.97, width: 3.2, rotation: Math.PI / 2, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
     sign({ x: 24.72, y: 2.7, z: -3.5, rotation: -Math.PI / 2, width: 5.1, title: '化学知识大厅', english: 'Chemistry Framework', marker: 'L0 · 03', arrow: true, target: 'cf' });
     sign({ x: 24.72, y: 2.7, z: 0.85, rotation: -Math.PI / 2, width: 3.3, title: '文献阅读室', english: 'CF Literature', marker: 'READING ROOM', arrow: true, target: 'literature' });
     sign({ x: -24.72, y: 2.7, z: -2.3, rotation: Math.PI / 2, width: 5.1, title: '无条件内鬼', english: 'Story Framework', marker: 'L0 · 04', arrow: true, target: 'traitor' });
   }
 
-  for (const [id, space] of rooms) createRoom(id, space);
+  for (const [id, space] of rooms) if (id !== 'west') createRoom(id, space);
   spiral();
   doorwayLabels();
   for (const [x, z, rotation] of [[0, -9.29, Math.PI], [11.3, -2, Math.PI / 2], [-11.3, -2, -Math.PI / 2]]) {
@@ -338,6 +339,7 @@ export function buildArchitecture(scene) {
   for (let i = 0; i < 58; i++) {
     const x = (random() - 0.5) * 85;
     const z = (random() - 0.55) * 70;
+    if (x < -4 && z < -9) continue;
     if (rooms.some(([, { floor }]) => x > floor[0] - 1 && x < floor[1] + 1
       && z > floor[2] - 1 && z < floor[3] + 1)) continue;
     tree(x, z, 2.7 + random() * 4);
@@ -365,7 +367,8 @@ export function buildArchitecture(scene) {
   box(0, -.245, -24.2, 20, .14, 3.4, 0x767d74);
   for (const offset of [-.68, .68]) box(0, -.12, -24.2 + offset, 20, .08, .085, 0x536161);
   for (let offset = -9; offset <= 9; offset += 1.1) box(offset, -.175, -24.2, .19, .07, 2.1, darkWood);
-  bench(-4.1, -15.8, 3.1, Math.PI / 2);
+  sign({ x: -4.68, y: 4.14, z: -15.5, rotation: Math.PI / 2, title: '站西街', english: 'Station West', target: 'west', width: 3 });
+  sign({ x: -5.49, y: 4.14, z: -15.5, rotation: -Math.PI / 2, title: '中央车站', english: 'Central Station', target: 'station', width: 3 });
 
   // Reading and study tables leave a straight passage between the east wing doors.
   worktable(18.7, -5.25, 4, 1.1, white);
@@ -409,9 +412,9 @@ export function buildArchitecture(scene) {
   mapContext.strokeStyle = '#557162';
   for (const [id, room] of rooms) {
     const [left, right, north, south] = room.floor;
-    const x = 320 + left * 10;
+    const x = 381 + left * 9;
     const y = 251 + north * 8;
-    const w = (right - left) * 10;
+    const w = (right - left) * 9;
     const d = (south - north) * 8;
     mapContext.fillStyle = id === 'threshold' ? '#c4d4c4' : '#f6f7ef';
     mapContext.fillRect(x, y, w, d);
@@ -423,7 +426,7 @@ export function buildArchitecture(scene) {
   }
   mapContext.fillStyle = '#426d56';
   mapContext.beginPath();
-  mapContext.arc(385, 280, 7, 0, 2 * Math.PI);
+  mapContext.arc(439, 280, 7, 0, 2 * Math.PI);
   mapContext.fill();
   mapContext.font = '18px sans-serif';
   mapContext.textAlign = 'left';
@@ -453,15 +456,20 @@ export function buildArchitecture(scene) {
   Object.assign(light.shadow.camera, { left: -31, right: 31, top: 28, bottom: -28, far: 80 });
   light.shadow.normalBias = 0.032;
   scene.add(light);
-  scene.add(new THREE.HemisphereLight(0xa8c2dd, 0x887868, 1.1));
+  const sky = new THREE.HemisphereLight();
+  scene.add(sky);
+  const street = buildStreet({ scene, blocked, textures, light, sky });
+  batchSolids(scene, boxGeometry, foliage, trunk);
 
   return {
+    ...street,
     clickable,
     blocked,
     dispose() {
       const geometries = new Set();
       const usedMaterials = new Set();
       scene.traverse(object => {
+        if (object.isInstancedMesh) object.dispose();
         if (object.geometry) geometries.add(object.geometry);
         if (object.material) usedMaterials.add(object.material);
       });
