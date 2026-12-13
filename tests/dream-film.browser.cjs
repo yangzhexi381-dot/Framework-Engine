@@ -50,6 +50,14 @@ async function afterFrames(page){
       const file=path.join(out,id+'-'+mode+'.png');
       const png=await page.locator('#view canvas').screenshot({path:file,timeout:60000});files.push(png);
     }
+    if(id==='night'){
+      for(const [name,pose] of [['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-132,0,-.05]]]){
+        await page.evaluate(p=>atlasDev.move(...p),pose);await afterFrames(page);
+        const state=await page.evaluate(()=>atlasDev.state());
+        assert.ok(Math.abs(state.x-pose[0])<.6&&Math.abs(state.z-pose[1])<.6,name+' is reachable in expanded layout');
+        await page.locator('#view canvas').screenshot({path:path.join(out,'night-'+name+'.png'),timeout:60000});
+      }
+    }
     if(id==='fields'||id==='train'){
       assert.equal(await page.evaluate(()=>typeof window.atlasValley),'function');
       await page.evaluate(world=>{
