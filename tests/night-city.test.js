@@ -16,11 +16,22 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=street1"'));
+  assert.ok(html.includes('src="./night-city.js?v=street2"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
-  assert.ok(html.includes('nightCity?.street(i);c();nightCity?.finish()'));
+  assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
   assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
   assert.ok(html.includes('allowPortal:()=>y<3'));
   assert.ok(html.includes('canSave:()=>y<3'));
+});
+
+test('city walkable layout connects original street, garden loop, store doorway and bridge',()=>{
+ const {blocked,obstacles,bounds}=window.atlasNightCity;
+ const walk=(x,z)=>!blocked(x,z)&&!obstacles.some(b=>x>b.minX-.21&&x<b.maxX+.21&&z>b.minZ-.21&&z<b.maxZ+.21);
+ const segment=(a,b)=>{const n=Math.ceil(Math.hypot(a[0]-b[0],a[1]-b[1])*4);for(let i=0;i<=n;i++)assert.ok(walk(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n),'walk path '+a+' to '+b)};
+ const route=[[0,12],[0,-95],[11,-95],[11,-112],[16,-112],[11,-112],[11,-128],[0,-128],[0,-152]];
+ for(let i=1;i<route.length;i++)segment(route[i-1],route[i]);
+ assert.equal(walk(0,-111),false);assert.equal(walk(12,-143),false);assert.equal(walk(14.18,-116),false);
+ assert.equal(walk(-20,-112),false);assert.equal(walk(20,-85),false);
+ assert.ok(bounds.minZ<-150);
 });
