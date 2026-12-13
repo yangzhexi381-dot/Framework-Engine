@@ -6,6 +6,8 @@ Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、�
 
 [透明之夜 · Starry River](https://yangzhexi381-dot.github.io/Framework-Engine/studio/worlds/dream-atlas/index.html?world=night) 沿毕业大道直走，绕过庭院，再过桥。正对桥的招牌下，左侧是入口。靠近木凳按 E 或点「坐下」，再操作一次起身。
 
+[天台望远镜](https://yangzhexi381-dot.github.io/Framework-Engine/studio/worlds/dream-atlas/index.html?world=night) 在过桥前左转，走西侧外梯到楼顶。靠近望远镜点「观星」，拖动寻找星群，双指或滚轮调节倍率。
+
 ## 永光列车与触屏视角
 
 中央车站 → 永光列车 → 选站。列车停稳后走到车门下车。夏日小镇和凌晨两点十七分使用完整的 WBS 世界，在顶部点「登车」返回列车，再点开始沿环线前往下一站。「大厅」仍返回世界大厅。中界右上角可切换「上滑抬头 / 上滑低头」，下次进入列车及两座新站时沿用。

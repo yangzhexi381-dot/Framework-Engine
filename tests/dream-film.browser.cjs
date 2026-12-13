@@ -76,7 +76,17 @@ async function afterFrames(page){
       await page.keyboard.press('KeyE');
       const stood=await page.evaluate(()=>atlasDev.state());
       assert.ok(!stood.seated&&Math.abs(stood.x+.7)<.01&&Math.abs(stood.z+161.13)<.01);
-      for(const [name,pose] of [['starry-river',[-.7,-158.7,-.14,.18]],['shelter',[.6,-31,-.86,0]],['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-135,-.18,-.06]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
+      await page.evaluate(()=>atlasDev.move(-20.33,-115.87,-.43,.1));
+      await page.keyboard.press('KeyE');
+      const scope=page.locator('#roof-scope');
+      await scope.waitFor();
+      await scope.getByRole('button',{name:'放大'}).click();
+      assert.equal(await scope.locator('output').textContent(),'4×');
+      await page.screenshot({path:path.join(out,'night-eyepiece.png')});
+      await page.keyboard.press('Escape');
+      const restored=await page.evaluate(()=>atlasDev.state());
+      assert.ok(!restored.seated&&Math.abs(restored.yaw+.43)<.001&&!restored.paused);
+      for(const [name,pose] of [['telescope',[-21.75,-112.4,-.44,.18]],['starry-river',[-.7,-158.7,-.14,.18]],['shelter',[.6,-31,-.86,0]],['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-135,-.18,-.06]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
         await page.evaluate(p=>atlasDev.move(...p),pose);await afterFrames(page);
         const state=await page.evaluate(()=>atlasDev.state());
         assert.ok(Math.abs(state.x-pose[0])<.6&&Math.abs(state.z-pose[1])<.6,name+' is reachable in expanded layout');

@@ -27,6 +27,7 @@
   const rect=(minX,maxX,minZ,maxZ)=>({minX,maxX,minZ,maxZ});
   // All visible barriers and walking restrictions use the same coordinates.
   const obstacles=Object.freeze([
+    ...(window.atlasObservatory?.solids??[]),
     ...(window.starryRiver?.solids??[]),
     rect(-8,8,-119,-103), // central garden
     // Pavilion perimeter and stair rails: the only roof entrance is the west landing.
@@ -218,6 +219,7 @@
       }
     }
     const waterlight=new THREE.MeshBasicMaterial({color:'#cf9463',transparent:true,opacity:.25,depthWrite:false});
+    const scope=window.atlasObservatory?.observatory(THREE,group,detail);
     let bar;
     function expand(box,glow,pool){
       const fill=(material,x,z,w,d,y=.012)=>box(material,x,y-.035,z,w,.07,d);
@@ -369,7 +371,8 @@
       }
       mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
     }
-    function updateLight(darkness,player){
+    function updateLight(darkness,player,dt,stage){
+      scope?.update(player,dt,stage);
       if(bar)bar.visible=player.z< -87;
       const {district,store}=eveningLight(darkness);
       lampGlow.emissiveIntensity=1.40*district;
@@ -402,7 +405,7 @@
       }
       foliage.computeBoundingSphere();group.add(foliage);
     }
-    return {facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
+    return {scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
   window.atlasNightCity=Object.freeze({create,treePlan,eveningLight,bounds,obstacles,blocked,height});
 })();
