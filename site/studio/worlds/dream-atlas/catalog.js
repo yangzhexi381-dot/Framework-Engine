@@ -16,7 +16,7 @@ export const worlds = Object.freeze([
   ['fields', '四季原野', 'Beyond the Seasons', '沿湖散步，或从原野滑翔与飞行。', 'dream', '原野小径', ['fields']],
   ['city', '最后一天', 'One Last Day', '在下午的街道上步行或骑车。', 'dream', '城市道路', ['city']],
   ['stairs', '无限楼层', 'Recursive Worlds', '沿旋转楼梯进入似曾相识的楼层。', 'dream', '一层大厅', ['stairs']],
-  ['night', '透明之夜', 'The Night Beyond', '从毕业后的街道走向暮色与星空。', 'dream', '暮色街道', ['night']],
+  ['night', '透明之夜', 'The Night Beyond', '从毕业大道走向星空，或过桥到 Starry River 坐一会儿。', 'dream', '暮色街道', ['night']],
   ['school', '铃声之后', 'After the Bell', '下午的光落在无人教室的试卷上。', 'dream', '教室', ['school']],
 ].map(([id, title, name, description, category, entrance, stations]) => Object.freeze({
   id, title, name, description, category, entrance, stations: Object.freeze(stations),

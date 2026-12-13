@@ -27,5 +27,11 @@ export function hostedNightCity(html){
     'R.y=(nightOrigin?.y??0)+he*(nightCity?48:20),R.z=q-he*(nightCity?0:4)');
   patch('let Ae=1-Math.exp(-R*.83);L.position.x+=(he.x+.65-L.position.x)*Ae,L.position.z+=(he.z+2.9-L.position.z)*Ae,L.rotation.y=he.yaw,L.position.y=.028,F.opacity=.62-C*.26',
     'if(nightCity){if(y<3)nightCity.follow(he,L,R)}else{let Ae=1-Math.exp(-R*.83);L.position.x+=(he.x+.65-L.position.x)*Ae,L.position.z+=(he.z+2.9-L.position.z)*Ae,L.rotation.y=he.yaw,L.position.y=.028}F.opacity=.62-C*.26');
+  patch('interaction(R,H){return y===0&&Math.hypot(R.x+1.55',
+    'interaction(R,H){if(y<3&&nightCity&&window.starryRiver?.inside(R.x,R.z))return window.starryRiver.interaction(R);return y===0&&Math.hypot(R.x+1.55');
+  patch('<script src="./night-city.js?v=street4">',
+    '<script src="./starry-river.js?v=1"> </script><script src="./night-city.js?v=river1">');
+  patch('nightCity?.updateLight(C)','nightCity?.updateLight(C,he)');
+  patch('pitch:Ie.pitch,worldState:', 'pitch:Ie.pitch,...(xt==="night"&&Ie.seated),worldState:');
   return html;
 }

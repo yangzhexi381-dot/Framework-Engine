@@ -60,3 +60,7 @@ The rail pass projects the timetable sun against the window spacing on the
 carriage surfaces. Ground shading below trees is baked at generation time,
 so its orientation stays fixed. The distant branches and leaves use cutout
 meshes, with bent leaf geometry added along the walking route.
+
+### Starry River
+
+Keep the spectrum on the canopy lip, glass shelves, countertop and threshold. Warm pendant bulbs separate the stools from the cool ceiling. Use the same exterior camera and physical doorway on both sides of the façade. Keep the bridge lamps amber.

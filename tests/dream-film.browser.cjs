@@ -64,7 +64,19 @@ async function afterFrames(page){
       await page.evaluate(()=>atlasDev.move(-27,-134,Math.PI,0));
       await page.keyboard.down('KeyW');
       try{await page.waitForFunction(()=>atlasDev.state().y>1.5,null,{timeout:30000});}finally{await page.keyboard.up('KeyW');}
-      for(const [name,pose] of [['shelter',[.6,-31,-.86,0]],['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-135,-.18,-.06]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
+      await page.evaluate(()=>atlasDev.move(-.7,-156.5,0,.14));
+      await page.keyboard.down('KeyW');
+      try{await page.waitForFunction(()=>atlasDev.state().z< -159,null,{timeout:30000});}
+      finally{await page.keyboard.up('KeyW');}
+      await page.evaluate(()=>atlasDev.move(-.7,-161.13));
+      await page.keyboard.press('KeyE');
+      assert.ok(await page.evaluate(()=>atlasDev.state().seated));
+      await afterFrames(page);
+      await page.locator('#view canvas').screenshot({path:path.join(out,'night-starry-seat.png'),timeout:60000});
+      await page.keyboard.press('KeyE');
+      const stood=await page.evaluate(()=>atlasDev.state());
+      assert.ok(!stood.seated&&Math.abs(stood.x+.7)<.01&&Math.abs(stood.z+161.13)<.01);
+      for(const [name,pose] of [['starry-river',[-.7,-158.7,-.14,.18]],['shelter',[.6,-31,-.86,0]],['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-135,-.18,-.06]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
         await page.evaluate(p=>atlasDev.move(...p),pose);await afterFrames(page);
         const state=await page.evaluate(()=>atlasDev.state());
         assert.ok(Math.abs(state.x-pose[0])<.6&&Math.abs(state.z-pose[1])<.6,name+' is reachable in expanded layout');
