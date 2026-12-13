@@ -1,3 +1,4 @@
+import { hostedNightCity } from './hosted-atlas-night-city.mjs';
 import { hostedValley } from './hosted-atlas-valley.mjs';
 // Hosted-only art direction. Nothing in this layer owns movement, saves or the
 // timetable. Hooks match the vendored build exactly and fail closed on drift.
@@ -283,5 +284,5 @@ export function hostedAtlasFilm(source) {
       Ft.setRenderTarget(us);Ft.render(cs,St);feFilmDraws=Ft.info.render.calls;feFilmTriangles=Ft.info.render.triangles;Ft.setRenderTarget(null);Ft.render(ff,mf);
     }`);
   patch("draws:Ft.info.render.calls,triangles:Ft.info.render.triangles","draws:feFilmDraws,triangles:feFilmTriangles");
-  return hostedValley(html);
+  return hostedNightCity(hostedValley(html));
 }
