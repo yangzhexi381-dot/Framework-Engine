@@ -48,16 +48,6 @@ test('roof staircase is continuous and reachable only through the west landing',
  assert.ok(height(-27,-115)>height(-27,-134));
 });
 
-test('public lamps stay illuminated after the sky darkens',()=>{
-  const {eveningLight}=window.atlasNightCity;
-  const dusk=eveningLight(0,-70),night=eveningLight(1,-70);
-  assert.equal(dusk.avenue,1);
-  assert.ok(night.avenue>.5 && night.avenue<dusk.avenue);
-  assert.ok(eveningLight(1,4).avenue>night.avenue);
-  assert.ok(night.district>=dusk.district && night.store>=dusk.store);
-  assert.equal(eveningLight(2,-70).avenue,night.avenue);
-});
-
 test('Starry River opens onto the far bank with a clear aisle and five reversible seats',()=>{
   const window={};
   for(const file of ['starry-river','night-city']){
@@ -81,4 +71,14 @@ test('Starry River opens onto the far bank with a clear aisle and five reversibl
   const html=hostedAtlas(source);
   assert.ok(html.includes('window.starryRiver.interaction(R)'));
   assert.ok(html.includes('...(xt==="night"&&Ie.seated)'));
+});
+
+test('public lamps stay illuminated after the sky darkens',()=>{
+  const {eveningLight}=window.atlasNightCity;
+  const dusk=eveningLight(0,-70),night=eveningLight(1,-70);
+  assert.equal(dusk.avenue,1);
+  assert.ok(night.avenue>.5 && night.avenue<dusk.avenue);
+  assert.ok(eveningLight(1,4).avenue>night.avenue);
+  assert.ok(night.district>=dusk.district && night.store>=dusk.store);
+  assert.equal(eveningLight(2,-70).avenue,night.avenue);
 });
