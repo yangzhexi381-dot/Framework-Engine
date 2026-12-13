@@ -42,25 +42,39 @@ async function walkWest(page) {
   await canvas.focus();
   await page.keyboard.down('KeyS');
   await assertRoute(page, 'station');
+  await page.keyboard.up('KeyS');
+  // Observe the live camera. history.state is saved every 800 ms, so using
+  // it as input feedback can make a long stride overshoot the west gate.
+  await page.evaluate(async () => {
+    const { PerspectiveCamera } = await import('./between/vendor/three.module.min.js');
+    const update = PerspectiveCamera.prototype.updateMatrixWorld;
+    PerspectiveCamera.prototype.updateMatrixWorld = function (...args) {
+      const result = update.apply(this, args);
+      if (this.fov === 62 && this.far === 85) window.westWalkPose = [this.position.x, this.position.z];
+      return result;
+    };
+  });
   // Continue from the west entrance into the waiting hall, then turn toward
   // Platform 01. The new fixtures must not interrupt either walking route.
   const move = async (key, axis, sign, boundary) => {
     await page.keyboard.down(key);
     try {
       await page.waitForFunction(([axis, sign, boundary]) =>
-        sign * (history.state.between.pose[axis] - boundary) > 0, [axis, sign, boundary]);
+        window.westWalkPose && sign * (window.westWalkPose[axis] - boundary) > 0,
+      [axis, sign, boundary]);
     } finally {
       await page.keyboard.up(key);
     }
   };
-  await page.keyboard.up('KeyS');
   await move('KeyS', 0, 1, -1.45);
   await move('KeyD', 1, -1, -20.2);
   await openHud(page);
   assert.match(await action(page, '登上永光列车').getAttribute('href'), /dream-atlas\/index\.html\?world=train$/);
   await hud(page).locator('summary').click();
   await canvas.focus();
-  await move('KeyA', 1, 1, -15.86);
+  await move('KeyA', 1, 1, -16.13);
+  const returnZ = await page.evaluate(() => window.westWalkPose[1]);
+  assert.ok(returnZ > -17.3 && returnZ < -13.7, 'return walk stays inside the west gate opening');
   await page.keyboard.down('KeyW');
   await assertRoute(page, 'west');
   await page.waitForFunction(() => history.state.between.pose[0] < -32);
