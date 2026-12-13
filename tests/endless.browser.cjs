@@ -1,0 +1,86 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_EXECUTABLE,
+    args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
+  });
+  try {
+    const p = await browser.newPage({ viewport: { width: 640, height: 450 } });
+    const errors = [];
+    p.on('pageerror', (e) => errors.push(e.message));
+    p.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await p.goto(root + '#archive');
+    await p.click('[href="#archive=NA-005"]');
+    await p.click('#archive-work-launch');
+    await p.waitForSelector('#journey');
+    const click = (id) => p.click('#' + id);
+    const ready = () => p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+    await click('journey');
+    await click('enter');
+    await ready();
+    await p.waitForSelector('#hud');
+    await click('next');
+    await click('enter');
+    await ready();
+    assert.match(await p.textContent('#label'), /Ch. 2/);
+    await click('home');
+    for (const id of ['alley', 'bar', 'backstage', 'debate', 'roads']) {
+      await p.click('[data-id="' + id + '"]');
+      await ready();
+      await p.waitForSelector('#hud');
+      await click('photo');
+      const download = p.waitForEvent('download');
+      await click('shot');
+      assert.match((await download).suggestedFilename(), /\.jpg$/);
+      await click('exit');
+      if (id === 'alley') {
+        await click('settings');
+        await click('quality');
+        await ready();
+        await p.keyboard.down('w');
+        await p.evaluate(
+          () =>
+            new Promise((r) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))),
+            ),
+        );
+        await p.keyboard.up('w');
+        await click('settings');
+        const position = await p.evaluate(() => JSON.parse(localStorage['fe-endless-v1']).pose);
+        assert.ok(position[1] < 1);
+        await click('go');
+        await p.reload();
+        await click('resume');
+        await ready();
+        await click('read');
+        await p.waitForSelector('.endless-reader[open]');
+        await p.keyboard.press('Escape');
+      }
+      await click('home');
+      console.log('PASS', id);
+    }
+    await p.click('#cover a');
+    await p.waitForSelector('#archive-works');
+    assert.deepEqual(errors, []);
+    const q = await browser.newPage();
+    await q.addInitScript(() => {
+      HTMLCanvasElement.prototype.getContext = () => null;
+    });
+    await q.goto(root + 'between/endless/');
+    await q.click('[data-id="alley"]');
+    await q.waitForSelector('#preview[open]');
+    await q.click('#preview button');
+    await q.click('#book');
+    await q.waitForSelector('.endless-reader[open]');
+    console.log('PASS archive and WebGL fallback');
+  } finally {
+    await browser.close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
