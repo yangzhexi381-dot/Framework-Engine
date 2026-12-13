@@ -57,3 +57,20 @@ test('public lamps stay illuminated after the sky darkens',()=>{
   assert.ok(night.district>=dusk.district && night.store>=dusk.store);
   assert.equal(eveningLight(2,-70).avenue,night.avenue);
 });
+
+test('sky is stationary until ascent and rotates continuously without frame-rate coupling',()=>{
+ const window={};
+ runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-sky.js',import.meta.url),'utf8'),{window});
+ const {exposure,advance}=window.atlasNightSky;
+ assert.equal(exposure(2,1),0);
+ assert.equal(exposure(3,.1),0);
+ assert.ok(exposure(3,.5)>0&&exposure(3,.5)<1);
+ assert.equal(exposure(4,1),1);
+ const integrate=count=>Array.from({length:count}).reduce(a=>advance(a,2/count,1),0);
+ assert.ok(Math.abs(integrate(60)-integrate(144))<1e-10);
+ assert.ok(integrate(60)>.08);
+ assert.equal(advance(1,.1,1,true),0);
+ assert.equal(advance(0,.1,exposure(2,0)),0);
+ const html=hostedAtlas(source);
+ for(const s of ['night-sky.js?v=sidereal2','nightSky?.update(R,y,A)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+});

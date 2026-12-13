@@ -3,7 +3,7 @@ export function hostedNightCity(html){
     if(html.split(anchor).length!==2)throw Error('Atlas night city hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   };
-  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal2"> </script><script>/* Three.js');
   patch('const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim',
     'const nightCity=feFilm()&&feFilmMode!=="legacy-film"&&window.atlasNightCity?window.atlasNightCity.create(r,n,t):null;const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim');
   patch('let ze=he-R*(ce/2+.02);if(feDreamArt())',
@@ -17,6 +17,21 @@ export function hostedNightCity(html){
     'bounds:nightCity?.bounds??{minX:-6.25,maxX:6.25,minZ:-73,maxZ:17.85},solids:nightCity?.solids??[],blocked:nightCity?.blocked,height:nightCity?.height??(()=>0),portals:');
   patch('h.intensity=1.17-C*.65,Ue.uniforms.darkness.value=C',
     'h.intensity=1.17-C*.65,nightCity?.updateLight(C),Ue.uniforms.darkness.value=C');
+  patch('uniforms:{darkness:{value:0}},vertexShader:"varying vec3 sky;void main(){sky=normalize(position);',
+    'uniforms:{darkness:{value:0},starAngle:{value:0},starReveal:{value:0}},vertexShader:"varying vec3 sky;void main(){sky=normalize(position);');
+  patch('varying vec3 sky; uniform float darkness;', 'varying vec3 sky; uniform float darkness,starAngle,starReveal;');
+  patch('float galaxy=dot(d,normalize(vec3(.45,.86,.34)));\n        float dust=.56+.2*sin(d.x*29.+d.z*41.)+.13*sin(d.x*67.-d.z*93.);', `
+        vec3 pole=normalize(vec3(.11,.65,-.75));
+        vec3 sidereal=d*cos(starAngle)-cross(pole,d)*sin(starAngle)+pole*dot(pole,d)*(1.-cos(starAngle));
+        float galaxy=dot(sidereal,normalize(vec3(.45,.86,.34)));
+        float dust=.56+.2*sin(sidereal.x*29.+sidereal.z*41.)+.13*sin(sidereal.x*67.-sidereal.z*93.);`);
+  patch('darkness*dust*exp(-galaxy*galaxy*85.)',
+    'darkness*dust*(1.+.56*starReveal)*exp(-galaxy*galaxy*85.)');
+  patch('e.add(new r.Points(pe,Le));let Ue=', 'const nightPoints=new r.Points(pe,Le);e.add(nightPoints);let Ue=');
+  patch('E.position.z=-21,E.renderOrder=-10,e.add(E);let b=kn',
+    'E.position.z=-21,E.renderOrder=-10,e.add(E);const nightSky=nightCity&&window.atlasNightSky?.create(r,e,nightPoints,Ue,t);let b=kn');
+  patch('Le.opacity=.39+C*.6;for(let fe of D)',
+    'Le.opacity=.39+C*.6;nightSky?.update(R,y,A);for(let fe of D)');
   patch('let Re=1-Math.max(0,Math.min(1,C*2.45-(fe.z+70)*.013))*.99',
     'let Re=nightCity?window.atlasNightCity.eveningLight(C,fe.z).avenue:1-Math.max(0,Math.min(1,C*2.45-(fe.z+70)*.013))*.99');
   patch('y=3,q=R.z,R.vx=R.vz=0,R.pitch=Math.max(R.pitch,.2)',
