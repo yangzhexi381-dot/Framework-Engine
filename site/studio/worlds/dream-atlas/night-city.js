@@ -141,7 +141,7 @@
       box(lampHardware,x,y+h*.5,z,short?.15:.115,h,short?.19:.115);
       box(lampHardware,x,y+h+.06,z,short?.25:.65,.12,short?.26:.36);
       box(lampGlow,x,y+h-.045,z,short?.20:.49,.10,short?.22:.29);
-      streetPools.push({x,z,y:y+.032,h,short});
+      streetPools.push({x,z,y:y+.032,h,short,bridge:short});
     }
     function placeSpill(glow,pool){
       const plane=new THREE.PlaneGeometry(1,1);
@@ -151,9 +151,10 @@
       const reflections=new THREE.InstancedMesh(plane,poolMaterial,streetPools.length);
       const transform=new THREE.Object3D();
       transform.rotation.x=-Math.PI/2;
-      streetPools.forEach(({x,y,z,h,short},i)=>{
-        transform.scale.set(short?2.6:6.4,short?4.0:9.8,1);
-        transform.position.set(x,y,z);transform.updateMatrix();
+      streetPools.forEach(({x,y,z,h,short,bridge},i)=>{
+        // Bridge footlights spill along the deck, not across the rail into midair.
+        transform.scale.set(bridge?1.52:short?2.6:6.4,bridge?2.65:short?4.0:9.8,1);
+        transform.position.set(bridge?x*.61:x,y,z);transform.updateMatrix();
         reflections.setMatrixAt(i,transform.matrix);
         if(!short){
           const aura=new THREE.Sprite(glareMaterial);
