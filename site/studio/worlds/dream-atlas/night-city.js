@@ -22,6 +22,26 @@
     }
     return {branches,leaves};
   }
+
+  const bounds=Object.freeze({minX:-30,maxX:30,minZ:-157,maxZ:17.85});
+  const rect=(minX,maxX,minZ,maxZ)=>({minX,maxX,minZ,maxZ});
+  // All visible barriers and walking restrictions use the same coordinates.
+  const obstacles=Object.freeze([
+    rect(-8,8,-119,-103), // central garden
+    rect(-25,-14,-120,-106), // closed residential pavilion
+    rect(14,14.36,-118,-114),rect(14,14.36,-110,-106), // shop entrance gap
+    rect(24,24.36,-118,-106),rect(14,24.36,-118,-117.64),rect(14,24.36,-106.36,-106),
+    rect(20.8,23.4,-115.7,-114.7),rect(20.8,23.4,-112.7,-111.7),
+    rect(20.8,23.4,-109.7,-108.7),rect(16.2,19.2,-117.1,-116.1), // shelves & counter
+    rect(-30,-2.3,-148,-138),rect(2.3,30,-148,-138), // river, bridge gap
+    rect(-2.3,-2.05,-148,-138),rect(2.05,2.3,-148,-138)
+  ]);
+  function blocked(x,z){
+    return !(Math.abs(x)<=6.25&&z>=-90&&z<=17.85 ||
+      Math.abs(x)<=29.6&&z>=-137.8&&z<=-88 ||
+      Math.abs(x)<=1.99&&z>=-148.2&&z<=-137.7 ||
+      Math.abs(x)<=29.6&&z>=-156.6&&z<=-148.1);
+  }
   function create(THREE,group,quality) {
     const materials=new Map(),branches=[],leaves=[];
     const mat=(color,roughness=.86)=>{
@@ -85,6 +105,104 @@
         for(let k=0;k<5;k++)box(metal,side*4.15,.014,z-.21+k*.10,.38,.012,.027);
       }
     }
+
+    const lights=[];
+    const lampGlow=new THREE.MeshStandardMaterial({color:'#ffe1a2',emissive:'#ffc078',emissiveIntensity:.85,roughness:.46});
+    const shopGlow=new THREE.MeshStandardMaterial({color:'#fff0c8',emissive:'#efd7aa',emissiveIntensity:.6,roughness:.6});
+    function expand(box){
+      const fill=(material,x,z,w,d,y=.012)=>box(material,x,y-.035,z,w,.07,d);
+      fill(slate,0,-82,8.8,18);
+      fill(paver,0,-112.9,59.6,49.8);
+      fill(paver,0,-152.4,59.6,8.8);
+      fill(earth,0,-111,16,16,.09);
+      for(const side of [-1,1]){
+        box(concrete,side*8,.11,-111,.18,.22,16);
+        box(concrete,0,.11,-111+side*8,16,.22,.18);
+        for(let z=-134;z<-91;z+=11){
+          box(metal,side*10.2,1.65,z,.10,3.3,.10);
+          box(metal,side*10.2,3.31,z,.62,.10,.32);
+          box(lampGlow,side*10.2,3.23,z,.44,.07,.24);
+          const light=new THREE.PointLight('#ffc889',8,13,2);
+          light.position.set(side*10.2,3.1,z);
+          // Two local lights; other luminaires use emissive geometry.
+          if(z===-112||z===-123){if(side===-1){group.add(light);lights.push(light)}}
+        }
+        for(let z=-116;z<=-106;z+=5)tree(side*5.8,z);
+        for(let z=-133;z<=-93;z+=10){
+          box(trim,side*28,.28,z,1.1,.56,2.7);
+          box(earth,side*28,.59,z,.96,.10,2.5);
+        }
+        for(let x=side*13;Math.abs(x)<28;x+=side*6){
+          box(metal,x,.55,-137.5,.09,1.1,.09);
+          box(metal,x,.98,-137.5,6,.075,.075);
+        }
+      }
+      // Closed pavilion on the west, with actual side and roof volumes.
+      box(concrete,-19.5,3.2,-113,11,6.4,14);
+      box(trim,-19.5,6.49,-113,11.4,.24,14.4);
+      for(let z=-118;z<=-108;z+=3.3){
+        box(frame,-13.98,1.55,z,.12,1.85,1.48);
+        box(shopGlow,-13.89,1.55,z,.06,1.55,1.18);
+        box(frame,-13.98,4.55,z,.12,1.85,1.48);
+        box(glass,-13.89,4.55,z,.06,1.55,1.18);
+      }
+      // East convenience store: physical walls, a real open doorway, visible interior.
+      box(concrete,14.18,1.65,-116,.36,3.3,4);
+      box(concrete,14.18,1.65,-108,.36,3.3,4);
+      box(concrete,24.18,1.65,-112,.36,3.3,12);
+      box(concrete,19.18,1.65,-117.82,10.36,3.3,.36);
+      box(concrete,19.18,1.65,-106.18,10.36,3.3,.36);
+      box(trim,19.18,3.38,-112,10.7,.16,12.3);
+      box(trim,14.15,2.98,-112,.42,.54,4);
+      box(shopGlow,13.83,3.0,-112,.08,.38,3.5);
+      // Glazed frontage has a transparent, walkable opening, not a texture doorway.
+      const glazing=new THREE.MeshStandardMaterial({color:'#94b9c8',transparent:true,opacity:.19,roughness:.18,depthWrite:false});
+      for(const z of [-115.7,-108.3]){
+        // Frame the small decorative glazing on the solid facade.
+        box(frame,13.98,1.62,z,.12,1.8,2.4);
+        box(glass,13.90,1.62,z,.06,1.55,2.13);
+      }
+      box(glazing,14.05,2.73,-112,.04,.43,3.55);
+      fill(trim,19.18,-112,9.65,11.3,.065);
+      for(const z of [-115.2,-112.2,-109.2]){
+        box(frame,22.1,.7,z,2.6,1.4,1);
+        for(let row=0;row<3;row++){
+          box(trim,22.1,.38+row*.39,z,2.55,.06,.93);
+          for(let k=0;k<7;k++){
+            const color=[lampGlow,shopGlow,slate,trim][(row+k)%4];
+            box(color,21.06+k*.34,.52+row*.39,z,.19,.21,.28);
+          }
+        }
+      }
+      box(frame,17.7,.55,-116.6,3,1.1,1);
+      box(trim,17.7,1.13,-116.6,3.14,.12,1.12);
+      box(deep,17.1,1.29,-116.6,.6,.22,.42);
+      box(shopGlow,19.2,3.18,-112,3.4,.06,.14);
+      const storeLight=new THREE.PointLight('#ffe6c0',26,17,2);
+      storeLight.position.set(19,2.8,-112);group.add(storeLight);lights.push(storeLight);
+      // River and the bridge share the obstacle coordinates above.
+      const water=new THREE.MeshStandardMaterial({color:'#223b51',roughness:.25,metalness:.38});
+      fill(water,0,-143,60,10,.025);
+      const ripple=new THREE.MeshBasicMaterial({color:'#617e9b',transparent:true,opacity:.19,depthWrite:false});
+      for(let j=0;j<38;j++)box(ripple,-27+(j*17%54),.034,-138.3+(j*29%92)/10,1.6+(j%4)*.6,.004,.035);
+      fill(concrete,0,-143,4.1,10.7,.11);
+      for(const side of [-1,1]){
+        box(metal,side*2.15,.66,-143,.08,1.02,10.7);
+        for(let z=-148;z<=-138;z+=1.7)box(metal,side*2.15,.55,z,.1,1.1,.1);
+      }
+      // A few benches are placed away from the walkable bridge and shop approach.
+      for(const x of [-20,-13,13,20]){
+        box(trim,x,.48,-133,2,.12,.5);
+        box(metal,x-.75,.25,-133,.12,.5,.42);
+        box(metal,x+.75,.25,-133,.12,.5,.42);
+        box(trim,x,.87,-133.23,2,.23,.10);
+      }
+    }
+    function updateLight(darkness){
+      lampGlow.emissiveIntensity=.85*(1-.78*darkness);
+      shopGlow.emissiveIntensity=.6*(1-.65*darkness);
+      for(const light of lights)light.intensity=(light.distance===17?26:8)*(1-.77*darkness);
+    }
     function finish(){
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
       const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
@@ -109,7 +227,7 @@
       }
       foliage.computeBoundingSphere();group.add(foliage);
     }
-    return {facade,tree,street,finish};
+    return {facade,tree,street,expand,finish,updateLight,bounds,solids:obstacles,blocked};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan});
+  window.atlasNightCity=Object.freeze({create,treePlan,bounds,obstacles,blocked});
 })();
