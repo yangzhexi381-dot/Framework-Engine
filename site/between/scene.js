@@ -1,7 +1,7 @@
 import { stickVector } from './joystick.js';
 import { lookAngles } from './look.js';
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js?v=52';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=53';
 import { contains, passage } from './network.js?v=52';
 
 const movementKeys = new Set([

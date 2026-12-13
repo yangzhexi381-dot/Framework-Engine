@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=52';
 
+import { buildStation } from './station.js?v=53';
 import { buildStreet, batchSolids } from './street.js?v=52';
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
@@ -66,14 +67,14 @@ export function buildArchitecture(scene) {
     }
   }
 
-  function sign({ x, y, z, rotation = 0, width = 3.7, title, english, target, marker, arrow }) {
+  function sign({ x, y, z, rotation = 0, width = 3.7, title, english, target, marker, arrow, station }) {
     const art = document.createElement('canvas');
     art.width = 640;
     art.height = 192;
     const ctx = art.getContext('2d');
-    ctx.fillStyle = '#ecefe4';
+    ctx.fillStyle = station ? '#273c38' : '#ecefe4';
     ctx.fillRect(0, 0, art.width, art.height);
-    ctx.fillStyle = '#34443f';
+    ctx.fillStyle = station ? '#f2dbac' : '#34443f';
     ctx.fillRect(0, 0, 10, 192);
     ctx.textAlign = 'left';
     ctx.font = '24px monospace';
@@ -156,7 +157,7 @@ export function buildArchitecture(scene) {
     const x = (left + right) / 2;
     const z = (north + south) / 2;
     box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
-    for (let stripe = left + 2; stripe < right; stripe += 2) {
+    for (let stripe = left + 2; id !== 'station' && stripe < right; stripe += 2) {
       box(stripe, 0.002, z, 0.012, 0.005, depth, 0x929c8f);
     }
     // The open atrium roof is framed around a large skylight.
@@ -177,7 +178,7 @@ export function buildArchitecture(scene) {
           blocked.push([side * 10.18 - .3, side * 10.18 + .3, post - .3, post + .3]);
         }
       }
-    } else {
+    } else if (id !== 'station') {
       box(x, height, z, width, 0.26, depth, white);
     }
     const roomGates = outgoing(id).filter(edge => edge.gate);
@@ -307,7 +308,6 @@ export function buildArchitecture(scene) {
       sign({ x, y: 4.17, z, rotation, title: space.name, english: space.english, marker: space.marker, target: id });
     }
     // Signs inside each room locate the original applications.
-    sign({ x: 0, y: 2.4, z: -21.65, width: 5.2, title: '永光列车', english: 'Lightbound', marker: 'PLATFORM 01', arrow: true, target: 'train' });
     sign({ x: -4.72, y: 2.16, z: -19.97, width: 3.2, rotation: Math.PI / 2, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
     sign({ x: 24.72, y: 2.7, z: -3.5, rotation: -Math.PI / 2, width: 5.1, title: '化学知识大厅', english: 'Chemistry Framework', marker: 'L0 · 03', arrow: true, target: 'cf' });
     sign({ x: 24.72, y: 2.7, z: 0.85, rotation: -Math.PI / 2, width: 3.3, title: '文献阅读室', english: 'CF Literature', marker: 'READING ROOM', arrow: true, target: 'literature' });
@@ -350,7 +350,6 @@ export function buildArchitecture(scene) {
   tree(15.85, 2.03, 2.1, true);
   tree(-22.7, 1.8, 2.2, true);
   bench(5.8, 5.7, 2.8);
-  bench(4.1, -16, 3.1, Math.PI / 2);
   bench(-21, 0, 2.8);
   box(0, -0.45, 0, 180, 0.34, 180, 0x82957b);
   function worktable(x, z, w, d, color) {
@@ -361,14 +360,9 @@ export function buildArchitecture(scene) {
     blocked.push([x - w / 2 - .15, x + w / 2 + .15, z - d / 2 - .15, z + d / 2 + .15]);
   }
 
-  // Platform paving, safety line and rails outside the north glazing.
-  box(0, .008, -20.9, 9.72, .014, .38, 0xd1c6a4);
-  box(0, .02, -20.75, 9.68, .018, .057, 0xad8951);
-  box(0, -.245, -24.2, 20, .14, 3.4, 0x767d74);
-  for (const offset of [-.68, .68]) box(0, -.12, -24.2 + offset, 20, .08, .085, 0x536161);
-  for (let offset = -9; offset <= 9; offset += 1.1) box(offset, -.175, -24.2, .19, .07, 2.1, darkWood);
-  sign({ x: -4.68, y: 4.14, z: -15.5, rotation: Math.PI / 2, title: '站西街', english: 'Station West', target: 'west', width: 3 });
-  sign({ x: -5.49, y: 4.14, z: -15.5, rotation: -Math.PI / 2, title: '中央车站', english: 'Central Station', target: 'station', width: 3 });
+  buildStation({ box, shape, material, panel, sign, blocked, textures });
+  sign({ x: -4.58, y: 3.57, z: -15.5, rotation: Math.PI / 2, title: '站西街', english: 'Station West', target: 'west', width: 2.35, station: true });
+  sign({ x: -5.37, y: 3.57, z: -15.5, rotation: -Math.PI / 2, title: '中央车站', english: 'Central Station', target: 'station', width: 2.35, station: true });
 
   // Reading and study tables leave a straight passage between the east wing doors.
   worktable(18.7, -5.25, 4, 1.1, white);
@@ -445,9 +439,6 @@ export function buildArchitecture(scene) {
     const pool = new THREE.PointLight(x < 0 ? 0xffbd80 : 0xcbe7fa, 23, 9, 2);
     pool.position.set(x, 3.9, x < 0 ? -3.8 : -3.3);
     scene.add(pool);
-  }
-  for (const z of [-13.6, -16.3, -19]) {
-    shape(boxGeometry, diffuser, 0, 4.53, z).scale.set(7.3, .075, .13);
   }
   const light = new THREE.DirectionalLight(0xf6c696, 1.15);
   light.position.set(-16, 24, 9);
