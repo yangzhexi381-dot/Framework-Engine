@@ -78,6 +78,12 @@ async function run() {
     await page.locator('#station-close').click();
 
     if (local) {
+      // A/B is opt-in and never rewrites the world catalog or stored route.
+      await page.goto(atlas + 'index.html?world=stairs&materials=classic&dev=1');
+      await page.locator('#start:enabled').click({ timeout: 60000 });
+      await world(page, '无限楼层');
+      assert.equal(await page.evaluate(() => atlasDev.state().id), 'stairs');
+      assert.equal(await page.locator('#fault').isVisible(), false);
       await launch(page, 'train', true);
       const startingZ = await page.evaluate(() => atlasDev.state().z);
       await page.keyboard.down('KeyW');
