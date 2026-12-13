@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=52';
 
+import { archiveWorks } from './archive-catalog.js?v=2';
 import { buildStation } from './station.js?v=53';
 import { buildStreet, batchSolids } from './street.js?v=52';
 const white = 0xe1e3dc;
@@ -311,7 +312,14 @@ export function buildArchitecture(scene) {
     sign({ x: -4.72, y: 2.16, z: -19.97, width: 3.2, rotation: Math.PI / 2, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
     sign({ x: 24.72, y: 2.7, z: -3.5, rotation: -Math.PI / 2, width: 5.1, title: '化学知识大厅', english: 'Chemistry Framework', marker: 'L0 · 03', arrow: true, target: 'cf' });
     sign({ x: 24.72, y: 2.7, z: 0.85, rotation: -Math.PI / 2, width: 3.3, title: '文献阅读室', english: 'CF Literature', marker: 'READING ROOM', arrow: true, target: 'literature' });
-    sign({ x: -24.72, y: 2.7, z: -2.3, rotation: Math.PI / 2, width: 5.1, title: '无条件内鬼', english: 'Story Framework', marker: 'L0 · 04', arrow: true, target: 'traitor' });
+    // Public exhibits use the same catalog, order and scale as the reading room.
+    const gap = 3.55;
+    archiveWorks.forEach((work, i) => sign({
+      x: -24.72, y: 2.35, z: -2 + (i - (archiveWorks.length - 1) / 2) * gap,
+      rotation: Math.PI / 2, width: 3.36, title: work.title ?? spaces[work.adaptation].name,
+      english: work.kind === 'spatial-literature' ? '空间文学' : '互动视觉小说',
+      marker: work.id, target: work.id
+    }));
   }
 
   for (const [id, space] of rooms) if (id !== 'west') createRoom(id, space);

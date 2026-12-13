@@ -127,7 +127,8 @@ async function desktop(page) {
   assert.equal(await room(page, '研究所').getAttribute('aria-current'), 'location');
   await room(page, '叙事档案馆').click();
   await openHud(page);
-  assert.equal(await action(page, '《无条件内鬼》').getAttribute('href'), './playground/story.html');
+  assert.equal(await action(page, '《无条件内鬼》').getAttribute('href'), '#archive=NA-006');
+  assert.equal(await action(page, '《无尽》').getAttribute('href'), '#archive=NA-005');
   await page.goBack();
   await page.waitForURL('**/#index');
   assert.equal(await page.locator('#index-location').textContent(), '研究所');
@@ -146,6 +147,43 @@ async function desktop(page) {
   assert.equal(await viewer.locator('canvas').count(), 1);
 }
 
+async function archivePeers(page) {
+  await page.goto(new URL('#space=archive', target).href);
+  await page.locator('[data-state="ready"]').waitFor();
+  const exhibit = async z => {
+    const screen = await page.evaluate(async z => {
+      const { PerspectiveCamera, Vector3 } = await import('./between/vendor/three.module.min.js');
+      const [x, depth, heading] = history.state.between.pose;
+      const b = document.querySelector('#scene-host canvas').getBoundingClientRect();
+      const camera = new PerspectiveCamera(62, b.width / b.height, .08, 85);
+      camera.rotation.order = 'YXZ';
+      camera.position.set(x, 1.65, depth);
+      camera.rotation.set(-.045, -heading, 0);
+      camera.updateMatrixWorld();
+      const uv = new Vector3(-24.72, 2.35, z).project(camera);
+      return [b.x + (uv.x + 1) * b.width / 2, b.y + (1 - uv.y) * b.height / 2];
+    }, z);
+    await page.mouse.click(...screen);
+  };
+  const start = await page.evaluate(() => history.state.between.pose);
+  await exhibit(-3.775);
+  await page.waitForURL('**/#archive=NA-005');
+  assert.equal(await page.locator('#archive-work-title').textContent(), '《无尽》');
+  assert.match(await page.locator('#archive-work-launch').getAttribute('href'), /between\/endless\/index\.html\?from=archive$/);
+  await page.locator('#archive-work-back').click();
+  await page.waitForURL('**/#archive');
+  const titles = await page.locator('#archive-works li > a').allTextContents();
+  assert.deepEqual(titles, ['《无尽》', '《无条件内鬼》']);
+  await page.locator('#close-archive').click();
+  await assertRoute(page, 'archive');
+  assert.deepEqual(await page.evaluate(() => history.state.between.pose), start);
+  await exhibit(-.225);
+  await page.waitForURL('**/#archive=NA-006');
+  await page.locator('#archive-work-launch').click();
+  await page.waitForURL('**/playground/story.html?from=archive');
+  await page.goBack();
+  await page.waitForURL('**/#archive=NA-006');
+}
 async function journal(page) {
   await page.locator('[data-state="ready"]').waitFor();
   await page.locator('#open-index').click();
@@ -405,6 +443,7 @@ async function fallback(page) {
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
     await monitor(browser, { ...devices['Pixel 7'] }, touch);
     await monitor(browser, { viewport: { width: 900, height: 580 } }, walkWest);
+    await monitor(browser, { viewport: { width: 1100, height: 720 } }, archivePeers);
     await monitor(browser, {}, journal);
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, nativeArchive);
     await monitor(browser, { ...devices['Pixel 7'] }, archiveMobile);
