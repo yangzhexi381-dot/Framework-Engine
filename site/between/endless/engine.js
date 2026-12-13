@@ -58,6 +58,7 @@ export function engine(canvas, stick) {
   }
   async function load(id, quality, pose) {
     pause(true);
+    target = null;
     dispose();
     zone = id;
     high = quality;
@@ -131,6 +132,7 @@ export function engine(canvas, stick) {
     water?.update(clock);
     renderer.render(scene, camera);
   }
+  let target = null;
   function loop(now) {
     if (paused || document.hidden) return;
     frame = requestAnimationFrame(loop);
@@ -144,6 +146,14 @@ export function engine(canvas, stick) {
     const p = camera.position,
       dx = speed * (Math.cos(heading) * h + Math.sin(heading) * f),
       dz = speed * (Math.sin(heading) * h - Math.cos(heading) * f);
+    if (f || h) target = null;
+    if (target !== null) {
+      const z = p.z + clamp(target - p.z, -1.55 * dt, 1.55 * dt);
+      const center = water ? bend(z) * clamp((z + 28) / 2, 0, 1) : zone === 'bar' ? -0.58 : 0;
+      const x = p.x + clamp(center - p.x, -dt, dt);
+      if (allowed(x, p.z)) p.x = x;
+      if (allowed(p.x, z)) p.z = z;
+    }
     if (allowed(p.x + dx, p.z)) p.x += dx;
     if (allowed(p.x, p.z + dz)) p.z += dz;
     if (!frozen) clock += dt;
@@ -213,6 +223,9 @@ export function engine(canvas, stick) {
     load,
     pause,
     reset,
+    follow: (z) => {
+      target = z;
+    },
     pose: () => [camera.position.x, camera.position.z, heading, pitch],
     freeze: (v) => {
       frozen = v;

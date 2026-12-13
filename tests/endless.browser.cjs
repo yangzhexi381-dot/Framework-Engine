@@ -20,14 +20,24 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     const click = (id) => p.click('#' + id);
     const ready = () => p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
     await click('journey');
-    await click('enter');
     await ready();
     await p.waitForSelector('#hud');
+    await click('auto');
     await click('next');
-    await click('enter');
+    assert.match(await p.textContent('#label'), /Ch. 1/);
+    await click('prev');
+    for (let i = 0; i < 3; i++) await click('next');
     await ready();
     assert.match(await p.textContent('#label'), /Ch. 2/);
+    await p.reload();
+    await click('resume');
+    await ready();
+    assert.match(await p.textContent('#label'), /Ch. 2/);
+    assert.equal(await p.textContent('#auto'), '继续连播');
     await click('home');
+    // Run free exploration and its restore path independently of the journey bookmark.
+    await p.evaluate(() => localStorage.removeItem('fe-endless-v1'));
+    await p.reload();
     for (const id of ['alley', 'bar', 'backstage', 'debate', 'roads']) {
       await p.click('[data-id="' + id + '"]');
       await ready();

@@ -17,9 +17,9 @@
         <p>一场即将谢幕的话剧，一次意外的登场。</p>
         <div class="row">
           <button id="journey" class="primary">叙事漫游</button><button id="book">原作阅读</button
-          ><button id="resume" hidden>继续探索</button>
+          ><button id="resume" hidden>继续上次漫游</button>
         </div>
-        <p id="note" role="status">原文由你在本机导入。场景为改编，人物观点见原文。</p>
+        <p id="note" role="status">漫游默认播放改编导读。导入本机原稿后，沿途连续阅读原文。</p>
       </section>
       <div>
         <small>自由探索　 /　 视觉档案</small>
@@ -30,11 +30,18 @@
       <header>
         <button id="home">←　无尽</button><span id="label"></span><button id="settings">暂停与设置</button>
       </header>
+      <section id="story" hidden>
+        <small id="source"></small>
+        <div id="lines" aria-live="polite"></div>
+        <div id="progress"><i></i></div>
+        <div id="controls">
+          <button id="prev">上一段</button><button id="auto">暂停连播</button
+          ><button id="next">下一段</button>
+        </div>
+      </section>
       <button id="marker" hidden></button>
       <div id="stick"><i></i></div>
-      <footer>
-        <button id="photo">摄影</button><button id="read">原文</button><button id="next">下一章 →</button>
-      </footer>
+      <footer><button id="photo">摄影</button><button id="read">原文</button></footer>
     </div>
     <div id="camera" hidden>
       <label>视角 <input id="zoom" type="range" min="32" max="92" value="68" /></label>
@@ -45,6 +52,7 @@
     <dialog id="menu">
       <small>ENDLESS　 /　 暂停</small>
       <h2 id="place"></h2>
+      <p>连播时沿路线缓步前进。手动行走接管移动，文字仍可连播。空格暂停，上一段与下一段可随时回看或快进。</p>
       <p>WASD 或方向键行走，拖动画面观察。手机左手摇杆移动，右手滑动转向。摄影隐藏后轻点画面恢复。</p>
       <div class="row">
         <button id="quality"></button><button id="reset">视角复位</button
@@ -54,15 +62,6 @@
       <input type="file" accept="audio/*" id="music" aria-label="选择本地音乐" /><audio controls></audio>
       <div class="row">
         <button id="go" class="primary">继续</button><a href="../../#archive">返回档案馆</a>
-      </div>
-    </dialog>
-    <dialog id="page">
-      <small id="chapter"></small>
-      <h2 id="caption"></h2>
-      <p id="quote"></p>
-      <div class="row">
-        <button id="full">原作阅读</button><button id="enter" class="primary">进入空间</button
-        ><button id="back">返回</button>
       </div>
     </dialog>
     <dialog id="preview">
