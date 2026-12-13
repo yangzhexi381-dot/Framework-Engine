@@ -22,6 +22,7 @@ All geometry is original procedural 3D. No downloaded photos or new light
 sources or reflection passes. New instanced geometry is owned by the scene.
 Night facade pieces use shared materials and the existing box batching.
 
+Use `&art=depth` to revisit this art pass from the current hosted build.
 Use `&art=first` for the material-pass baseline and
 `&materials=classic` for the original baseline; neither changes saves.
 The browser comparison takes two fixed-camera views each of train, fields,

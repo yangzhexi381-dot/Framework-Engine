@@ -25,7 +25,7 @@ const views = {
   const metrics=[];
   for(const [world,poses] of Object.entries(views)){
    for(const mode of ['first','depth']){
-    const u=new URL(atlas);u.searchParams.set('world',world);u.searchParams.set('dev','1');if(mode==='first')u.searchParams.set('art','first');
+    const u=new URL(atlas);u.searchParams.set('world',world);u.searchParams.set('dev','1');u.searchParams.set('art',mode);
     await page.goto(u.href);
     await page.locator('#start:enabled').click({timeout:60000});
     await page.locator('#hud').waitFor();

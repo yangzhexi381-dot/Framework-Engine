@@ -1,0 +1,70 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const {chromium}=require('playwright');
+
+const base=process.env.FE_DREAM_URL||'http://127.0.0.1:8002/';
+const out=process.env.FE_FILM_OUTPUT||'dream-film-views';
+const atlas=new URL('studio/worlds/dream-atlas/index.html',base);
+const shots={
+  departure:null,train:[0,13.1,.014,0],fields:[0,31,-.17,0],
+  city:[.3,35,-.12,0],stairs:null,night:[.1,12.6,0,0],school:[.95,5.9,0,0],
+};
+const args=['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'];
+const captureErrors=(page,errors)=>{
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error'&&/THREE|WebGL|shader/i.test(m.text()))errors.push(m.text())});
+  page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400)errors.push(r.status()+' '+r.url())});
+};
+async function visit(page,id,mode,touch=false){
+  const url=new URL(atlas);url.searchParams.set('world',id);url.searchParams.set('dev','1');
+  if(mode==='depth')url.searchParams.set('art','depth');
+  await page.goto(url.href);
+  const start=page.locator('#start:enabled');
+  if(touch)await start.tap({timeout:60000});else await start.click({timeout:60000});
+  await page.locator('#hud').waitFor();
+  await page.waitForFunction(id=>window.atlasDev?.ready()&&atlasDev.state().id===id,id);
+  assert.equal(await page.locator('#fault').isVisible(),false);
+}
+async function afterFrames(page){
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+}
+(async()=>{
+ await fs.mkdir(out,{recursive:true});
+ const browser=await chromium.launch({executablePath:process.env.WBS_CHROMIUM,args});
+ try{
+  const metrics=[],errors=[];
+  const page=await browser.newPage({viewport:{width:832,height:520}});captureErrors(page,errors);
+  await page.addInitScript(()=>{try{localStorage.clear()}catch{}});
+  await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
+  for(const [id,pose] of Object.entries(shots)){
+    const files=[];const samples=[];
+    for(const mode of ['depth','film']){
+      await visit(page,id,mode);
+      if(pose)await page.evaluate(p=>atlasDev.move(...p),pose);
+      if(id==='train')await page.evaluate(()=>atlasDev.scenery(26,6.29));
+      await afterFrames(page);
+      const s=await page.evaluate(()=>atlasDev.state());
+      assert.ok(s.draws>0&&s.triangles>2,id+' has a real WebGL frame');
+      samples.push(s);metrics.push({id,mode,calls:s.draws,triangles:s.triangles,quality:s.quality});
+      const file=path.join(out,id+'-'+mode+'.png');
+      const png=await page.locator('#view canvas').screenshot({path:file,timeout:60000});files.push(png);
+    }
+    assert.ok(!files[0].equals(files[1]),id+' screenshot changes');
+    assert.ok(samples[1].draws<=samples[0].draws+35,id+' uses bounded added draw calls');
+    assert.ok(samples[1].triangles<=samples[0].triangles*2.9+8000,id+' uses bounded added geometry');
+  }
+  await page.close();
+  const phone=await browser.newPage({viewport:{width:393,height:736},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+  captureErrors(phone,errors);
+  for(const [width,height] of [[393,736],[736,393]]){
+    await phone.setViewportSize({width,height});await visit(phone,'train','film',true);
+    await phone.evaluate(()=>atlasDev.quality('low'));await afterFrames(phone);
+    assert.ok(await phone.evaluate(()=>atlasDev.state().quality==='low'&&atlasDev.state().draws>1));
+    await phone.locator('#station-toggle').tap();await phone.locator('#stations[open]').waitFor();
+    await phone.locator('#station-close').tap();await phone.locator('#stations[open]').waitFor({state:'hidden'});
+  }
+  assert.deepEqual(errors,[]);
+  await fs.writeFile(path.join(out,'metrics.json'),JSON.stringify(metrics,null,2));
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
