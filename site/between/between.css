@@ -107,7 +107,16 @@
 }
 #narrative-archive a { color: #efceaa; }
 #narrative-archive #journal { margin-block-start: 1rem; }
-#archive-public ul { padding-inline-start: 1.25rem; }
+#archive-works {
+  list-style: none; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .7rem;
+}
+#archive-works li {
+  padding: .7rem .85rem;
+  border: 1px solid #a8906a80;
+  border-radius: .45rem;
+}
+#archive-works li > a { display: block; min-height: 2rem; font-weight: 650; }
 #archive-public a, #archive-work-detail a, .archive-backup-tools button,
 #archive-shelf button, #archive-remove {
   display: inline-flex;

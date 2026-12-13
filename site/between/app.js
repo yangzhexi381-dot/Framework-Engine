@@ -48,8 +48,7 @@ function destinationLink(link, world) {
 }
 for (const link of index.querySelectorAll('a[data-world]')) destinationLink(link, link.dataset.world);
 validateArchiveWorks(archiveWorks, spaces, appLinks);
-const works = byId('archive-works');
-for (const work of archiveWorks) {
+function workLink(work) {
   const link = document.createElement('a');
   link.href = workRoute(work.id);
   link.textContent = work.title ?? spaces[work.adaptation].name;
@@ -58,11 +57,15 @@ for (const work of archiveWorks) {
     event.preventDefault();
     openArchive(null, workRoute(work.id));
   });
+  return link;
+}
+const works = byId('archive-works');
+for (const work of archiveWorks) {
   const item = document.createElement('li');
   const description = work.kind === 'spatial-literature'
     ? ` · ${work.author} · ${work.date} · 空间文学`
     : ' · 互动视觉小说';
-  item.append(link, description);
+  item.append(workLink(work), description);
   works.append(item);
 }
 
@@ -158,6 +161,7 @@ function updatePanel(room, floor = 0) {
     else button.removeAttribute('aria-current');
   }
   const actions = outgoing(room).map(edge => {
+    if (room === 'archive' && archiveWorks.some(work => work.adaptation === edge.to)) return null;
     const target = spaces[edge.to];
     if (edge.mode === 'walk') {
       const button = document.createElement('button');
@@ -174,6 +178,7 @@ function updatePanel(room, floor = 0) {
     destinationLink(link, target.app ?? edge.to);
     return link;
   });
+  if (room === 'archive') actions.push(...archiveWorks.map(workLink));
   if (room === 'archive' || room === 'station') {
     const button = document.createElement('button');
     button.textContent = room === 'archive' ? '查看探索档案' : '梦境站点与世界导览';
@@ -229,7 +234,13 @@ byId('close-archive').addEventListener('click', closeArchive);
 byId('archive-work-back').addEventListener('click', event => {
   if (modifiedClick(event)) return;
   event.preventDefault();
-  closeArchive();
+  if (history.state?.archiveFrom === archiveRoute) closeArchive();
+  else {
+    reader.saveProgress();
+    setHistory('replaceState', archiveRoute);
+    setMode(document.body.dataset.mode);
+    byId('archive-heading').focus({ preventScroll: true });
+  }
 });
 archive.addEventListener('cancel', event => {
   event.preventDefault();
@@ -477,7 +488,7 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=53');
+    const { createScene } = await import('./scene.js?v=54');
     scene = createScene({
       sky: climate.value,
       host, stick, low, invertTouch: () => inverted,
@@ -500,6 +511,9 @@ async function startScene() {
       },
       onTarget(room, target) {
         if (target === 'index') return showDirectory(room);
+        if (room === 'archive' && archiveWorks.some(work => work.id === target)) {
+          return openArchive(null, workRoute(target));
+        }
         const route = outgoing(room).find(edge => edge.to === target);
         if (!route) return;
         if (route.mode === 'walk') moveTo(target);
