@@ -41,8 +41,17 @@
     rect(20.8,23.4,-109.7,-108.7),rect(16.2,19.2,-117.1,-116.1), // shelves & counter
     rect(-30,-2.3,-148,-138),rect(2.3,30,-148,-138), // river, bridge gap
     rect(-2.3,-2.05,-148,-138),rect(2.05,2.3,-148,-138),
+    rect(5.14,6.36,-36.8,-33.2), // bus shelter seat and rear posts
+    rect(13.12,14,-106.1,-104.4), // crates away from the shop entrance
     ...[-20,-13,13,20].map(x=>rect(x-1,x+1,-133.3,-132.75))
   ]);
+  // The sky and domestic windows darken. Public lamps keep a legible path.
+  function eveningLight(darkness, z=0) {
+    const d=Math.max(0,Math.min(1,darkness));
+    const far=Math.max(0,Math.min(1,(-z-5)/73));
+    const avenue=1-d*(.19+.31*far);
+    return {avenue,district:.77+.14*d,store:.94+.12*d};
+  }
   function blocked(x,z){
     return !(Math.abs(x)<=6.25&&z>=-90&&z<=17.85 ||
       Math.abs(x)<=29.6&&z>=-137.8&&z<=-88 ||
@@ -124,7 +133,90 @@
     const lights=[];
     const lampGlow=new THREE.MeshStandardMaterial({color:'#ffe1a2',emissive:'#ffc078',emissiveIntensity:.85,roughness:.46});
     const shopGlow=new THREE.MeshStandardMaterial({color:'#fff0c8',emissive:'#efd7aa',emissiveIntensity:.6,roughness:.6});
-    function expand(box){
+    const streetPools=[];
+    const lampHardware=mat('#414951',.58), painted=mat('#687e78',.55);
+    const woodSeat=mat('#89694d'), rainSteel=mat('#545d67',.48);
+    function districtLamp(box,x,z,y=0,short=false){
+      const h=short?.83:3.42;
+      box(lampHardware,x,y+h*.5,z,short?.15:.115,h,short?.19:.115);
+      box(lampHardware,x,y+h+.06,z,short?.25:.65,.12,short?.26:.36);
+      box(lampGlow,x,y+h-.045,z,short?.20:.49,.10,short?.22:.29);
+      streetPools.push({x,z,y:y+.032,h,short});
+    }
+    function placeSpill(glow,pool){
+      const plane=new THREE.PlaneGeometry(1,1);
+      const poolMaterial=new THREE.MeshBasicMaterial({map:pool,color:'#ffcc8d',transparent:true,opacity:.79,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+      const glareMaterial=new THREE.SpriteMaterial({map:glow,transparent:true,opacity:.52,depthWrite:false});
+      spill.push(poolMaterial,glareMaterial);
+      const reflections=new THREE.InstancedMesh(plane,poolMaterial,streetPools.length);
+      const transform=new THREE.Object3D();
+      transform.rotation.x=-Math.PI/2;
+      streetPools.forEach(({x,y,z,h,short},i)=>{
+        transform.scale.set(short?2.6:6.4,short?4.0:9.8,1);
+        transform.position.set(x,y,z);transform.updateMatrix();
+        reflections.setMatrixAt(i,transform.matrix);
+        if(!short){
+          const aura=new THREE.Sprite(glareMaterial);
+          aura.scale.set(2.12,2.12,1);aura.position.set(x,y+h-.08,z);group.add(aura);
+        }
+      });
+      reflections.computeBoundingSphere();group.add(reflections);
+    }
+    const spill=[];
+    function neighborhood(box){
+      // A covered bus stop on the original avenue. Furniture stays on the sidewalk.
+      const x=5.73,z=-35;
+      box(rainSteel,x,2.47,z,1.31,.11,3.77);
+      box(painted,x-.64,2.38,z,.06,.15,3.86);
+      for(const edge of [-1,1]){
+        box(rainSteel,x+.47,1.24,z+edge*1.70,.09,2.48,.09);
+        box(rainSteel,x-.46,2.33,z+edge*1.71,1.05,.09,.09);
+        box(painted,x+.33,.24,z+edge*1.11,.095,.48,.09);
+      }
+      box(woodSeat,x+.27,.49,z,.53,.11,2.72);
+      box(woodSeat,x+.50,.83,z,.09,.30,2.68);
+      box(glass,x+.51,1.59,z,.055,.93,3.30);
+      box(painted,x+.44,1.72,z+1.06,.09,.74,.88);
+      for(let k=0;k<4;k++)box(shopGlow,x+.384,1.51+k*.12,z+1.06,.018,.026,.55-k*.055);
+      box(shopGlow,x,2.38,z,.12,.046,1.79);
+      streetPools.push({x,z,y:.068,h:2.39,short:true});
+      for(let k=0;k<4;k++)box(trim,-1.84+k*1.2,.011,-37,.52,.007,3.03);
+      // A doorstep: delivery crates, a striped awning and warm threshold.
+      for(let k=0;k<7;k++)box(k%2?painted:trim,13.48,2.72,-112+(k-3)*.59,1.15,.10,.59);
+      box(shopGlow,13.30,2.655,-112,.13,.027,3.56);
+      for(let k=0;k<4;k++){
+        const zz=-105.86+k*.40,h=k%3===1?.61:.33;
+        box(k%2?painted:woodSeat,13.56,h*.5,zz,.78,h,.34);
+        box(deep,13.15,h-.085,zz,.03,.045,.21);
+      }
+      // Opposite-bank apartments in silhouette; no inaccessible stacked props
+      // or walls laid across the promenade. Their windows frame the bridge.
+      for(const side of [-1,1])for(let i=0;i<4;i++){
+        const xx=side*(6+i*6.7), zz=-161.5-(i%2)*.86, h=4.4+(i%3)*1.88;
+        box(i%2?slate:deep,xx,h*.5,zz,5.86,h,5.3);
+        box(trim,xx,h,zz,6.13,.17,5.57);
+        for(let row=0;row<Math.floor(h/1.71);row++)for(let j=-1;j<=1;j++){
+          const yy=1.18+row*1.66, dx=xx+j*1.5;
+          box(frame,dx,yy,zz+2.68,.88,1.06,.075);
+          box((i+3*j+row+side)%5===0?shopGlow:glass,dx,yy,zz+2.73,.70,.84,.025);
+          box(trim,dx,yy-.49,zz+2.78,1.01,.09,.22);
+        }
+      }
+      for(const side of [-1,1]){
+        districtLamp(box,side*1.99,-139.6,.10,true);
+        districtLamp(box,side*1.99,-146.3,.10,true);
+        districtLamp(box,side*6.2,-152.4);
+        districtLamp(box,side*16,-151.2);
+        for(let i=0;i<13;i++){
+          // Broken horizontal glints, not mirror reflections.
+          const length=.17+(i%4)*.23;
+          box(waterlight,side*(2.7+i*.31),.038,-139.6-(i*25%77)/10,length,.006,.065);
+        }
+        for(let i=0;i<5;i++)tree(side*(4.8+i*4.9),-156.1);
+      }
+    }
+    const waterlight=new THREE.MeshBasicMaterial({color:'#cf9463',transparent:true,opacity:.25,depthWrite:false});
+    function expand(box,glow,pool){
       const fill=(material,x,z,w,d,y=.012)=>box(material,x,y-.035,z,w,.07,d);
       fill(slate,0,-82,8.8,18);
       fill(paver,0,-112.9,59.6,49.8);
@@ -134,13 +226,11 @@
         box(concrete,side*8,.11,-111,.18,.22,16);
         box(concrete,0,.11,-111+side*8,16,.22,.18);
         for(let z=-134;z<-91;z+=11){
-          box(metal,side*10.2,1.65,z,.10,3.3,.10);
-          box(metal,side*10.2,3.31,z,.62,.10,.32);
-          box(lampGlow,side*10.2,3.23,z,.44,.07,.24);
-          const light=new THREE.PointLight('#ffc889',8,13,2);
-          light.position.set(side*10.2,3.1,z);
-          // Two local lights; other luminaires use emissive geometry.
-          if(z===-112||z===-123){if(side===-1){group.add(light);lights.push(light)}}
+          districtLamp(box,side*10.2,z);
+          if(side===-1 && (z===-112||z===-123)){
+            const light=new THREE.PointLight('#ffc889',11,13,2);
+            light.position.set(side*10.2,3.18,z);group.add(light);lights.push({light,strength:11});
+          }
         }
         for(let z=-116;z<=-106;z+=5)tree(side*5.8,z);
         for(let z=-133;z<=-93;z+=10){
@@ -231,9 +321,9 @@
       box(deep,17.1,1.29,-116.6,.6,.22,.42);
       box(shopGlow,19.2,3.18,-112,3.4,.06,.14);
       const streetLight=new THREE.PointLight('#ffcf90',9,13,2);
-      streetLight.position.set(-2.36,4.04,4.4);group.add(streetLight);lights.push(streetLight);
+      streetLight.position.set(-2.36,4.04,4.4);group.add(streetLight);lights.push({light:streetLight,strength:9});
       const storeLight=new THREE.PointLight('#ffe6c0',26,17,2);
-      storeLight.position.set(19,2.8,-112);group.add(storeLight);lights.push(storeLight);
+      storeLight.position.set(19,2.8,-112);group.add(storeLight);lights.push({light:storeLight,strength:26,store:true});
       // River and the bridge share the obstacle coordinates above.
       const water=new THREE.MeshStandardMaterial({color:'#223b51',roughness:.25,metalness:.38});
       fill(water,0,-143,60,10,.025);
@@ -251,6 +341,8 @@
         box(metal,x+.75,.25,-133,.12,.5,.42);
         box(trim,x,.87,-133.23,2,.23,.10);
       }
+      neighborhood(box);
+      placeSpill(glow,pool);
     }
     const trail=[];
     function follow(player,mesh,dt){
@@ -274,9 +366,12 @@
       mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
     }
     function updateLight(darkness){
-      lampGlow.emissiveIntensity=.85*(1-.78*darkness);
-      shopGlow.emissiveIntensity=.6*(1-.65*darkness);
-      for(const light of lights)light.intensity=(light.distance===17?26:8)*(1-.77*darkness);
+      const {district,store}=eveningLight(darkness);
+      lampGlow.emissiveIntensity=1.40*district;
+      shopGlow.emissiveIntensity=.82*store;
+      if(spill.length){spill[0].opacity=.82*district;spill[1].opacity=.56*district;}
+      for(const {light,strength,store:isStore} of lights)light.intensity=strength*(isStore?store:district);
+      waterlight.opacity=.16+.13*darkness;
     }
     function finish(){
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
@@ -304,5 +399,5 @@
     }
     return {facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan,bounds,obstacles,blocked,height});
+  window.atlasNightCity=Object.freeze({create,treePlan,eveningLight,bounds,obstacles,blocked,height});
 })();

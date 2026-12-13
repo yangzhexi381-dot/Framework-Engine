@@ -3,7 +3,7 @@ export function hostedNightCity(html){
     if(html.split(anchor).length!==2)throw Error('Atlas night city hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   };
-  patch('<script>/* Three.js','<script src="./night-city.js?v=street3"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script>/* Three.js');
   patch('const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim',
     'const nightCity=feFilm()&&feFilmMode!=="legacy-film"&&window.atlasNightCity?window.atlasNightCity.create(r,n,t):null;const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim');
   patch('let ze=he-R*(ce/2+.02);if(feDreamArt())',
@@ -12,11 +12,13 @@ export function hostedNightCity(html){
   // Preserve the original RNG sequence, so window states and stars remain stable.
   patch(tree,'if(nightCity){nightCity.tree(Me,be);for(let Oe=0;Oe<49;Oe++)l()}else{'+tree+'}');
   patch('L.rotation.x=-Math.PI/2,c();let y=0,A=0,k=0,C=0,q=df;',
-    'L.rotation.x=-Math.PI/2;nightCity?.street(i);nightCity?.expand(i);c();nightCity?.finish();let y=0,A=0,k=0,C=0,q=df,nightOrigin=null;');
+    'L.rotation.x=-Math.PI/2;nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish();let y=0,A=0,k=0,C=0,q=df,nightOrigin=null;');
   patch('bounds:{minX:-6.25,maxX:6.25,minZ:-73,maxZ:17.85},height:()=>0,portals:',
     'bounds:nightCity?.bounds??{minX:-6.25,maxX:6.25,minZ:-73,maxZ:17.85},solids:nightCity?.solids??[],blocked:nightCity?.blocked,height:nightCity?.height??(()=>0),portals:');
   patch('h.intensity=1.17-C*.65,Ue.uniforms.darkness.value=C',
     'h.intensity=1.17-C*.65,nightCity?.updateLight(C),Ue.uniforms.darkness.value=C');
+  patch('let Re=1-Math.max(0,Math.min(1,C*2.45-(fe.z+70)*.013))*.99',
+    'let Re=nightCity?window.atlasNightCity.eveningLight(C,fe.z).avenue:1-Math.max(0,Math.min(1,C*2.45-(fe.z+70)*.013))*.99');
   patch('y=3,q=R.z,R.vx=R.vz=0,R.pitch=Math.max(R.pitch,.2)',
     'y=3,q=R.z,nightOrigin=nightCity?{x:R.x,z:R.z,y:nightCity.height(R.x,R.z),pitch:R.pitch,yaw:R.yaw}:null,R.vx=R.vz=0,R.pitch=Math.max(R.pitch,.2)');
   patch('y=2,A=0,R.y=0,R.x=.1,R.z=df-1,R.pitch=.05',

@@ -16,9 +16,9 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=street3"'));
+  assert.ok(html.includes('src="./night-city.js?v=street4"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
-  assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i);c();nightCity?.finish()'));
+  assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
   assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
   assert.ok(html.includes('bounds:nightCity?.bounds??'));
@@ -46,4 +46,14 @@ test('roof staircase is continuous and reachable only through the west landing',
  assert.equal(walk(-14.1,-113),false);
  assert.equal(walk(-19.5,-120),false);
  assert.ok(height(-27,-115)>height(-27,-134));
+});
+
+test('public lamps stay illuminated after the sky darkens',()=>{
+  const {eveningLight}=window.atlasNightCity;
+  const dusk=eveningLight(0,-70),night=eveningLight(1,-70);
+  assert.equal(dusk.avenue,1);
+  assert.ok(night.avenue>.5 && night.avenue<dusk.avenue);
+  assert.ok(eveningLight(1,4).avenue>night.avenue);
+  assert.ok(night.district>=dusk.district && night.store>=dusk.store);
+  assert.equal(eveningLight(2,-70).avenue,night.avenue);
 });
