@@ -20,6 +20,7 @@ if (home) {
 }
 const viewport = document.getElementById('viewport');
 const stage = document.getElementById('stage');
+let hasMountedWorld = false;
 function syncWorld() {
   const frame = viewport.querySelector('iframe[src]');
   const url = new URL(location.href);
@@ -27,12 +28,15 @@ function syncWorld() {
   const stop = studioStops.find(entry => entry.id === world);
   board.hidden = !stop || stage.hidden;
   if (stop) {
+    board.textContent = world === 'two-seventeen' ? '↶ 登车' : '登车';
     board.title = stop.title + '站 · 登上永光列车';
     board.setAttribute('aria-label', board.title);
     board.onclick = () => location.assign('./worlds/dream-atlas/index.html?world=train&from=' + stop.id);
   }
-  if (world && !stage.hidden) url.searchParams.set('world', world);
+  if (!hasMountedWorld && url.searchParams.has('world') && (!world || stage.hidden)) return;
+  if (world && !stage.hidden) { url.searchParams.set('world', world); hasMountedWorld = true; }
   else url.searchParams.delete('world');
+  if (world !== 'two-seventeen' || stage.hidden) url.searchParams.delete('arrival');
   if (url.href !== location.href) history.replaceState(history.state, '', url);
 }
 if (viewport && stage) {

@@ -35,6 +35,12 @@ test('static build preserves the demo route and local module graph without publi
       assert.ok((await stat(path.join(output, 'studio/worlds', world, 'index.html'))).isFile());
       assert.ok((await stat(path.join(output, 'media', world + '.webp'))).isFile());
     }
+    const citySource = path.join('studio/worlds/two-seventeen', 'index.html');
+    const cityHosted = await readFile(path.join(output, citySource), 'utf8');
+    assert.match(cityHosted, /lightbound-east-quay/);
+    assert.match(cityHosted, /RETURN PLATFORM/);
+    const legacy = path.join('studio/worlds/two-seventeen', 'legacy.html');
+    assert.deepEqual(await readFile(path.join(output, legacy)), await readFile(path.join(projectRoot, 'site', legacy)));
     for (const name of ['story.html']) {
       assert.ok(rootPage.includes(`href="./playground/${name}"`));
       const relativePath = path.join('playground', name);
