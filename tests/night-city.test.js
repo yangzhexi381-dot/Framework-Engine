@@ -16,7 +16,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=roof1"'));
+  assert.ok(html.includes('src="./night-city.js?v=quay1"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -119,4 +119,28 @@ test('roof telescope supports optical zoom, respects height and leaves the landi
  const html=hostedAtlas(source);
  assert.ok(html.includes('nightCity.scope.offer(R,St)'));
  assert.ok(!source.includes('night-observatory.js'));
+});
+
+test('both quay rooms admit the player from the square and preserve all six standing poses',()=>{
+  const window={};
+  for(const name of ['starry-river','night-quay','night-observatory','night-city']){
+    runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/'+name+'.js',import.meta.url),'utf8'),{window});
+  }
+  const {obstacles,blocked}=window.atlasNightCity;
+  const walk=(x,z)=>!blocked(x,z)&&!obstacles.some(b=>x>b.minX-.21&&x<b.maxX+.21&&z>b.minZ-.21&&z<b.maxZ+.21);
+  for(const side of [-1,1]){
+    for(let x=0;x<22;x+=.1)assert.ok(walk(side*x,-126));
+    for(let x=0;x<28;x+=.1)assert.ok(walk(side*x,-136));
+    assert.ok(!walk(side*13,-129)&&!walk(side*18,-130.5)&&!walk(side*18,-123.6));
+    for(const x of [15.35,18.1,20.85]){
+      const p={x:side*x,z:-127.1,yaw:.5,pitch:.15,vx:2,vz:1};
+      assert.ok(walk(p.x,p.z)&&window.nightQuay.inside(p.x,p.z));
+      const seat=window.nightQuay.interaction(p);
+      assert.match(seat.label,side<0?/咖啡馆/:/书房/);
+      seat.action();
+      assert.ok(!walk(p.x,p.z)&&p.seated.z===-127.1&&p.seated.yaw===.5&&!p.vx&&!p.vz);
+    }
+  }
+  assert.ok(hostedAtlas(source).includes('window.nightQuay.interaction(R)'));
+  assert.ok(!source.includes('night-quay.js'));
 });

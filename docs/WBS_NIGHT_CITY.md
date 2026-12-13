@@ -2,7 +2,7 @@
 
 This incremental pass introduces a deterministic local night-city module for the hosted film mode. Residential entrances, facade service details and side-wall windows, pedestrian paving and curb drains, and instanced branched trees are the first art sample. The original walking bounds, shadow state machine, star ascent, checkpoint schema and rail links remain unchanged. Existing classic, depth and legacy-film comparison modes remain available.
 
-Street pass 2 adds a connected garden circuit, a walk-in convenience store with physical doorway and shelves, a river and a bridge to the far bank. The accessible footprint is approximately 60 × 175 scene units, not the proposed 400m city. The layout shares collision and visual coordinates. Street pass 3 adds a 34-step exterior staircase and roof deck, actual transparent shop windows, trail-following shadow, an expanded 48-unit ascent and return to the original launch position. The additional residential streets, full 400 m scale and true mirror-water reflections remain future work. The café remains out of scope. Visual and browser acceptance must be checked against actual renders before merging.
+Street pass 2 adds a connected garden circuit, a walk-in convenience store with physical doorway and shelves, a river and a bridge to the far bank. The accessible footprint is approximately 60 × 175 scene units, not the proposed 400m city. The layout shares collision and visual coordinates. Street pass 3 adds a 34-step exterior staircase and roof deck, actual transparent shop windows, trail-following shadow, an expanded 48-unit ascent and return to the original launch position. The additional residential streets, full 400 m scale and true mirror-water reflections remain future work. Visual and browser acceptance must be checked against actual renders before merging.
 
 ## 街灯与街景
 
@@ -23,3 +23,11 @@ Street pass 2 adds a connected garden circuit, a walk-in convenience store with 
 night-observatory.js 在当前 Three.js 场景内创建仪器、木平台、暖灯、远景楼群与天台星场。入口同时检查高度和距离。目镜切换同一台相机的可见层，按视场半角正切调整 2 至 12 倍的等效放大率。星点与银河绕共同天轴转动，目镜中减速，系统减少动态效果时保持静止。天台的程序星群是艺术化天空，不是实测星表。升空保留原星空系统。几何、材质、木纹、光晕与星场均由项目代码生成，无新增外部资产。
 
 入镜时沿用已有停留与存档协议。退出恢复原站位、朝向、透视、相机层和 HUD。固定视角、望远镜及酒吧测试见 tests/dream-film.browser.cjs。
+
+## 河岸街角
+
+默认托管版的 night-quay.js 与 night-city.js 共用场景和碰撞表。两店以 x = ±13、z = −126 为门心，纵深 10 米，面宽 9 米。西侧花房与东侧书店各有三个窗边座位，过桥前的横向步道可通往西侧天台楼梯。沿街住宅位于游览边界外，外梯只作建筑细节。世界 ID、原文事件、存档格式、离线版均沿用原设置。旧空地存档落在新障碍中时由已有的无效位置检查退回出生点。
+
+临水玻璃朝向同一条河，水面用视角和时间计算近似灯影，未采样建筑镜像。柜体与桌面根据灯距着色，灯具未增加实时光源。离开北端后隐藏整组，几何按岸侧、形状、材质实例化，仍占用内存。所有新增纹理、字牌、几何及着色器由项目代码产生，参考图未打包。
+
+本地 Chromium 143 SwiftShader，960 × 576，初始黄昏固定机位。花房入口内侧记录 44 次绘制和 208256 个三角形，书店内侧 41 次和 187094 个，桥头 65 次和 360630 个。取自 atlasDev.state()，含既有场景。软件渲染截图不代表真机帧率。执行 node --test tests/night-city.test.js 检查通行与交互，tests/dream-film.browser.cjs 生成三处固定视角并检查两侧入座和起身。

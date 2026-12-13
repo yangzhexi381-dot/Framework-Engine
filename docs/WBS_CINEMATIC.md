@@ -64,3 +64,7 @@ meshes, with bent leaf geometry added along the walking route.
 ### Starry River
 
 Keep the spectrum on the canopy lip, glass shelves, countertop and threshold. Warm pendant bulbs separate the stools from the cool ceiling. Use the same exterior camera and physical doorway on both sides of the façade. Keep the bridge lamps amber.
+
+### 透明之夜 · 河岸街角
+
+以绿檐透明拱顶和红檐木书架区分桥头的两家店。保持中央桥轴、对岸 Starry River 的招牌和西侧观星台通道可见。验收时检查花房、书店、沿岸侧视、桥头以及入座后的真实窗景。近岸灯影采用程序化波纹，柜体暖光只作用于局部材质。
