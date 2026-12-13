@@ -97,11 +97,28 @@ const connected = (a, b) =>
 function setTravel() {
   if (!game) return;
   game.follow(
-    inStory() && chapter !== 11 && automatic && follow && !photo
+    inStory() && !collapsed && chapter !== 11 && automatic && follow && !photo
       ? track(chapter, (index + 1) / parts.length)
       : null,
   );
 }
+let collapsed = false;
+function syncCaptions() {
+  const visible = inStory() && !$('story').hidden;
+  $('captions').hidden = !visible || chapter === 11;
+  $('captions').textContent = collapsed ? '显示字幕' : '收起字幕';
+  $('captions').setAttribute('aria-expanded', String(!collapsed));
+  $('story').classList.toggle('collapsed', collapsed);
+  $('story').classList.toggle('playing', automatic);
+  $('auto').textContent = automatic ? '暂停连播' : '继续连播';
+  $('auto').title = $('auto').textContent;
+  $('hud').classList.toggle('subtitled', visible && !collapsed && chapter !== 11);
+}
+$('captions').onclick = () => {
+  collapsed = !collapsed;
+  syncCaptions();
+  setTravel();
+};
 function present(i) {
   const text = chapterText(chapter);
   parts = sequence(chapter, text);
@@ -115,7 +132,7 @@ function present(i) {
   $('progress').firstElementChild.style.transform = 'scaleX(0)';
   $('prev').disabled = chapter === 1 && index === 0;
   $('next').textContent = chapter === 12 && index === parts.length - 1 ? '留在路上' : '下一段 ›';
-  $('auto').textContent = automatic ? '暂停连播' : '继续连播';
+  syncCaptions();
   if (!reduced) $('lines').animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420 });
   setTravel();
 }
@@ -150,6 +167,8 @@ async function visit(n, kind, pose, i = 0, force = false) {
     $('hud').hidden = false;
     $('hud').classList.toggle('interlude', interlude);
     $('story').hidden = !journey;
+    if (!journey || interlude || !force) collapsed = false;
+    syncCaptions();
     const place = interlude ? '幕间' : info(n)[0];
     $('label').textContent = (journey ? 'Ch. ' + n + '　' : '') + place;
     $('place').textContent = interlude ? '幕间' : place + ' · ' + info(n)[3];
@@ -176,6 +195,7 @@ function advance(direction) {
     if (direction > 0) {
       automatic = false;
       $('story').hidden = true;
+      syncCaptions();
       setTravel();
       save();
     }
@@ -195,7 +215,7 @@ $('prev').onclick = () => advance(-1);
 $('next').onclick = () => advance(1);
 $('auto').onclick = () => {
   automatic = !automatic;
-  $('auto').textContent = automatic ? '暂停连播' : '继续连播';
+  syncCaptions();
   setTravel();
   save();
 };
@@ -210,7 +230,15 @@ setInterval(() => {
   const now = performance.now(),
     dt = Math.min(400, now - lastTick);
   lastTick = now;
-  if (!inStory() || busy || photo || !automatic || document.hidden || document.querySelector('dialog[open]'))
+  if (
+    !inStory() ||
+    collapsed ||
+    busy ||
+    photo ||
+    !automatic ||
+    document.hidden ||
+    document.querySelector('dialog[open]')
+  )
     return;
   elapsed += dt;
   const fraction = Math.min(1, elapsed / duration);
@@ -239,7 +267,8 @@ function takeControl() {
 }
 $('stick').addEventListener('pointerdown', takeControl);
 addEventListener('keydown', (e) => {
-  if (!inStory() || photo || busy || $('story').hidden || document.querySelector('dialog[open]')) return;
+  if (!inStory() || collapsed || photo || busy || $('story').hidden || document.querySelector('dialog[open]'))
+    return;
   if (/^(w|a|s|d|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/i.test(e.key)) takeControl();
   if (e.code === 'Space' && !e.repeat) {
     e.preventDefault();

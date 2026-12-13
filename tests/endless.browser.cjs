@@ -22,6 +22,23 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     await click('journey');
     await ready();
     await p.waitForSelector('#hud');
+    await p.waitForSelector('#loading', { state: 'hidden' });
+    assert.equal(await p.isVisible('#next'), false);
+    const passage = await p.textContent('#lines');
+    await click('captions');
+    assert.equal(await p.isVisible('#story'), false);
+    await click('captions');
+    assert.equal(await p.textContent('#lines'), passage);
+    for (const [width, height] of [
+      [390, 844],
+      [844, 390],
+      [1150, 655],
+    ]) {
+      await p.setViewportSize({ width, height });
+      const box = await p.locator('#story').boundingBox();
+      assert.ok(box.y > height * 0.75 && box.y + box.height <= height);
+    }
+    await p.setViewportSize({ width: 640, height: 450 });
     await click('auto');
     await click('next');
     assert.match(await p.textContent('#label'), /Ch. 1/);
