@@ -21,6 +21,7 @@ test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
   assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
+  assert.ok(html.includes('minZ:nightCity?-133:-73'));
   assert.ok(html.includes('allowPortal:()=>y<3'));
   assert.ok(html.includes('canSave:()=>y<3'));
 });
