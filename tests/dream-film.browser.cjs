@@ -64,7 +64,7 @@ async function afterFrames(page){
       await page.evaluate(()=>atlasDev.move(-27,-134,Math.PI,0));
       await page.keyboard.down('KeyW');
       try{await page.waitForFunction(()=>atlasDev.state().y>1.5,null,{timeout:30000});}finally{await page.keyboard.up('KeyW');}
-      for(const [name,pose] of [['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-132,0,-.05]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
+      for(const [name,pose] of [['shelter',[.6,-31,-.86,0]],['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-135,-.18,-.06]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
         await page.evaluate(p=>atlasDev.move(...p),pose);await afterFrames(page);
         const state=await page.evaluate(()=>atlasDev.state());
         assert.ok(Math.abs(state.x-pose[0])<.6&&Math.abs(state.z-pose[1])<.6,name+' is reachable in expanded layout');
