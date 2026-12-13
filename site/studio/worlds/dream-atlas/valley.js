@@ -16,7 +16,17 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const rand=sg(41363),tau=Math.PI*2;
     const card=new r.PlaneGeometry(1,1).translate(0,.5,0);
     const wood=new r.CylinderGeometry(.22,1,1,5).translate(0,.5,0);
-    const bark=new r.MeshStandardMaterial({color:'#625044',roughness:1});
+    const barkMap=kn(r,256,512,ctx=>{
+      const noise=sg(581);
+      ctx.fillStyle='#927963';ctx.fillRect(0,0,256,512);
+      for(let i=0;i<3200;i++){
+        const x=noise()*256,y=noise()*560-48;
+        ctx.lineWidth=.4+noise()*3.6;
+        ctx.strokeStyle=i%3?'rgba(51,39,29,.32)':'rgba(255,230,191,.4)';
+        ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+5*noise(),y+9,x+noise()*5-2,y+10+noise()*56);ctx.stroke();
+      }
+    });
+    const bark=new r.MeshStandardMaterial({map:barkMap,roughness:1});
     function spray(type){
       const grass=type==='grass', needles=type==='fir';
       const size=grass?256:512;
@@ -37,21 +47,21 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           }else if(type!=='bare'){
             for(let j=0;j<38;j++){
               const a=rand()*tau,d=rand()*37;
-              const l=38+rand()*41+(1-v/512)*19;
+              const l=34+rand()*46+(1-v/512)*19;
               ctx.fillStyle='hsl(60,9%,'+l+'%)';
               ctx.beginPath();ctx.ellipse(u+d*Math.cos(a),v+d*.7*Math.sin(a),3+rand()*5,1+rand()*2,a,0,tau);ctx.fill();
             }
           }
         }
         if(grass){
-          for(let j=0;j<93;j++){
-            const x=rand()*512,h=(.16+.82*rand())*(1-.46*Math.abs(x-256)/256);
+          for(let j=0;j<116;j++){
+            const x=rand()*480+16,h=(.17+.78*rand())*(1-.72*Math.abs(x-256)/256);
             const d=(x-245)*.37+rand()*108-59;
             const g=ctx.createLinearGradient(0,512,0,512-h*512);
             g.addColorStop(0,'#414237');g.addColorStop(.53,rand()<.5?'#adad94':'#cdcfab');g.addColorStop(1,'#fff9d8');
-            ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x-4,512);
+            ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(x-2.5,512);
             ctx.quadraticCurveTo(x+d*.24,512-h*370,x+d,512-h*512);
-            ctx.quadraticCurveTo(x+d*.28+9,512-h*340,x+5,512);ctx.fill();
+            ctx.quadraticCurveTo(x+d*.28+5,512-h*340,x+3,512);ctx.fill();
             if(j%8===0)stroke(x+d,512-h*512,x+d*1.08,491-h*512,4,'#f6daa2');
           }
         }else if(needles){
@@ -65,7 +75,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
               }
             }
           }
-        }else twig(256,512,0,128,5);
+        }else {
+          ctx.translate(256,512);ctx.scale(.63,.78);ctx.translate(-256,-512);
+          twig(256,512,0,128,5);
+        }
       });
       const m=new r.MeshStandardMaterial({map,alphaTest:grass?.31:.43,side:r.DoubleSide,roughness:1});
       // Diffuse skylight on both sides of fine foliage.
@@ -79,14 +92,17 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             transformed.x+=.052*wind*uv.y*uv.y;
           `);
         }
+        // Prevent the upward leaf normals producing a solid specular band at sunset.
+        s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',
+          'outgoingLight=totalDiffuse+totalSpecular*.13+totalEmissiveRadiance;\n#include <opaque_fragment>');
         s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal *= faceDirection;');
       };
       m.customProgramCacheKey=()=>clock&&grass?"valleyWind":"valleyFoliage";
       return m;
     }
     const wildflowers=new r.MeshStandardMaterial({side:r.DoubleSide,alphaTest:.38,map:kn(r,256,256,ctx=>{
-      for(let i=0;i<17;i++){
-        const x=30+rand()*196,y=18+rand()*105;
+      for(let i=0;i<12;i++){
+        const x=18+rand()*220,y=16+rand()*128;
         ctx.strokeStyle='#556744';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(128+(x-128)*.68,256);ctx.stroke();
         ctx.fillStyle=i%4?'#fffdfa':'#ffd551';
         for(let j=0;j<8;j++){
@@ -112,33 +128,57 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         }
         const pine=kind==='fir',angle=random()*tau;
         put(bark,x,y-.09,z,h*.024,h*.88,angle,0xffffff);
+        if(clock&&Math.abs(x)<25&&z> -36){
+          for(let j=0;j<7;j++){
+            const a=angle+j*2.4;
+            put(bark,x,y+h*.034,z,h*.016,h*.105,a,0xc9b99f,-2.17);
+          }
+        }
         if(pine){
-          for(let j=0;j<3;j++)put(fir,x,y+h*.08,z,h*.48,h,angle+j*1.047,tint);
+          const skirt=.39+random()*.32;
+          const tiers=clock?6:5;
+          for(let tier=0;tier<tiers;tier++){
+            const k=tier/tiers,w=skirt*h*(1-.8*k),bottom=y+h*(.06+.85*k);
+            const rotation=angle+2.4*tier;
+            const col=new r.Color(tint).multiplyScalar(.56+.58*k+random()*.24);
+            for(let j=0;j<3;j++){
+              put(fir,x,bottom,z,w*(.84+random()*.3),h*(.36-.16*k),rotation+j*1.047,col,(random()-.5)*.26);
+            }
+          }
           return;
         }
-        const spread=.52+random()*.52;
+        const spread=.69+random()*.91;
+        const crownBase=.12+random()*.26;
+        const drift=(random()-.5)*.25;
         for(let j=0;j<9;j++){
-          const a=angle+j*2.4,s=j/9,b=h*(.21+s*.51+random()*.07),tilt=(1-s)*(.68+random()*.55);
+          const a=angle+j*2.4,s=j/9,b=h*(crownBase+s*(.76-crownBase)+random()*.07),tilt=(1-s)*(.68+random()*.55);
           const len=h*(.19+.14*(1-s)),dx=Math.sin(tilt)*len;
           put(bark,x,y+b,z,h*.007,len,a,0xffffff,-tilt);
-          const col=new r.Color(tint).multiplyScalar(.54+.52*s+random()*.38);
-          const px=x+Math.cos(a)*dx*.78,pz=z-Math.sin(a)*dx*.78;
-          put(kind==='bare'?bare:leaf,px,y+b+len*Math.cos(tilt)*.78,pz,
-            h*spread*(.84-.37*s),h*(.44-.18*s),a+.25+random()*1.35,col,-.21+random()*.42);
+          const light=.5+.64*s+.38*Math.cos(a+1.7)+random()*.26;
+          const col=new r.Color(tint).multiplyScalar(light);
+          col.lerp(new r.Color('#ffe499'),Math.max(0,light-1)*.19);
+          const px=x+Math.cos(a)*dx,pz=z-Math.sin(a)*dx;
+          put(kind==='bare'?bare:leaf,px,y+b+len*Math.cos(tilt),pz,
+            h*spread*(.82-.37*s),h*(.57-.19*s),a+.25+random()*1.35,col,drift-.47+random()*.94);
+          if(kind!=='bare'&&(j%2===0||clock)){
+            put(leaf,px,y+b+len*Math.cos(tilt),pz,h*spread*.52,h*(.29+random()*.34),
+              a+2.14,col.clone().multiplyScalar(.82+random()*.28),drift-.6+random()*1.2);
+          }
         }
       }
       function tuft(x,y,z,h,tint,bloom=false){
         if(bloom){
           const color=Math.sin(x*.94+z*.32)+random()<.42?'#bf98ef':'#fffced';
-          for(let j=0;j<2;j++)put(wildflowers,x,y,z,h*1.03,h*1.42,j*1.57+random()*.52,color);
+          for(let j=0;j<2;j++)put(wildflowers,x,y,z,h*(.84+random()*.5),h*(1.03+random()*.69),j*1.57+random()*.52,color);
         }
-        const a=random()*tau,w=h*(1.3+random());
-        for(let j=0;j<2;j++)put(grass,x,y-.081,z,w,h,a+j*1.57,tint);
+        const a=random()*tau,w=h*(1.45+random());
+        for(let j=0;j<2;j++)put(grass,x,y-.081,z,w,h*(.83+.3*random()),a+j*1.57,tint,random()*.33-.165);
       }
       function finish(){
         for(const [material,items] of rows){
           const mesh=new r.InstancedMesh(material===bark?wood:card,material,items.length);
           items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
+          if(clock&&(material===grass||material===wildflowers))mesh.layers.set(1);
           mesh.castShadow=material!==grass;mesh.receiveShadow=true;
           mesh.computeBoundingSphere();parent.add(mesh);
         }
@@ -150,14 +190,14 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   function valleyRidges(r,parent,rail){
     // Closed mountain chains with eroded spurs and slope-dependent snow.
     for(let layer=0;layer<3;layer++){
-      const n=384,levels=9,vertices=[],colors=[],indices=[];
+      const n=520,levels=12,vertices=[],colors=[],indices=[];
       for(let i=0;i<=n;i++){
         const a=i*2*Math.PI/n,t=a+layer*1.61;
         const crest= .57+.18*Math.sin(t*5)+.12*Math.sin(t*13)+.075*Math.sin(t*31)+.04*Math.sin(t*87)+.03*Math.sin(t*141);
         for(let j=0;j<=levels;j++){
           const k=j/levels,wave=Math.sin(43*t+3*k)+.51*Math.cos(117*t-5*k);
           const radius=(rail?75:159)+layer*(rail?36:33)+k*22+wave*(1-k)*5;
-          const h=-5+k*(8+crest*(rail?5:19)*(1+layer*.92))+wave*k*(1-k)*3;
+          const h=-5+k*(8+crest*(rail?5:19)*(1+layer*.92))+wave*k*(1-k)*5;
           vertices.push(radius*Math.cos(a),h,radius*Math.sin(a));
           const col=new r.Color(['#586e64','#647889','#8290a3'][layer]);
           if(layer===2)col.lerp(new r.Color('#fff4eb'),xn(.66,.86,k+wave*.095+crest*.09));
@@ -170,7 +210,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       g.setAttribute('position',new r.Float32BufferAttribute(vertices,3));
       g.setAttribute('color',new r.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
       const m=new r.MeshStandardMaterial({vertexColors:true,side:r.DoubleSide,roughness:1});
-      m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.36+.19*'+layer+'.0);')};
+      m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.29+.155*'+layer+'.0);')};
       m.customProgramCacheKey=()=> 'ridge'+layer;
       const mesh=new r.Mesh(g,m);mesh.position.z=rail?0:-34;parent.add(mesh);
     }
@@ -180,20 +220,68 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     material.onBeforeCompile=s=>{
       s.vertexShader='varying vec3 fieldPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfieldPos=position;');
       s.fragmentShader='varying vec3 fieldPos;\n'+window.atlasValley.clouds+'\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        if(cameraPosition.y< -0.44 && fieldPos.y< -0.44)discard;
         vec2 u=fieldPos.xz;
         float rough=valleyNoise(u*8.)+.6*valleyNoise(u*29.);
         float shade=valleyNoise(u*.23+rough*.15);
-        diffuseColor.rgb*=.32+.39*rough+.64*shade;
+        float bank=valleyNoise(u*.08+shade*.24);
+        diffuseColor.rgb*=.24+.38*rough+.64*shade;
+        diffuseColor.rgb*=mix(vec3(.54,.66,.8),vec3(1.38,1.15,.89),smoothstep(.26,.72,bank));
       `);
     };
     return material;
   }
+  // Separate bent leaves for the first few metres along the footpath and lake.
+  // Local y controls bend, wind and the dark-to-light gradient from root to tip.
+  function foreground(r,parent,density,clock,clear){
+    const random=sg(6281),points=[],indices=[],colors=[],poses=[];
+    for(let j=0;j<4;j++){
+      const yaw=j*2.4,side=Math.cos(yaw),depth=Math.sin(yaw);
+      const h=.42+.58*random(),base=points.length/3;
+      for(const [t,w] of [[0,.034],[.6,.018],[1,0]]){
+        const bend=.13+.57*t*t;
+        for(const sign of [-1,1]){
+          points.push(side*bend-depth*w*sign,h*t,depth*bend+side*w*sign);
+          const c=.22+.75*t;colors.push(c,c*.99,c*.9);
+        }
+      }
+      indices.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4);
+    }
+    const g=new r.BufferGeometry();
+    g.setAttribute('position',new r.Float32BufferAttribute(points,3));
+    g.setAttribute('color',new r.Float32BufferAttribute(colors,3));
+    g.setIndex(indices);g.computeVertexNormals();
+    const m=new r.MeshBasicMaterial({side:r.DoubleSide,vertexColors:true});
+    m.onBeforeCompile=s=>{
+      s.uniforms.fieldTime=clock;
+      s.vertexShader='uniform float fieldTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        vec2 root=instanceMatrix[3].xz;
+        transformed.x+=position.y*position.y*(.14+.18*sin(root.x*.72+root.y*.36-fieldTime*1.7));`);
+    };
+    for(let j=0;j<9400*density;j++){
+      const z=34-random()*61,side=random()<.5?-1:1;
+      const x=Ul(z)+side*(dg(z)*.77+random()**1.5*7);
+      if(Mr(x,z).radius<1.012||(!clear(x,z)&&Math.abs(x-Ul(z))>dg(z)+.31))continue;
+      const edge=xn(.7,1.55,Math.abs(x-Ul(z))/dg(z));
+      const h=(.12+.42*random())*(.46+.54*edge);
+      const c=new r.Color('#496336').lerp(new r.Color('#e7cc78'),random()**2*.75);
+      poses.push([x,_n(x,z)-.035,z,h,random()*6.28,c]);
+    }
+    const mesh=new r.InstancedMesh(g,m,poses.length),pose=new r.Object3D();
+    poses.forEach(([x,y,z,h,angle,c],i)=>{
+      pose.position.set(x,y,z);pose.rotation.y=angle;pose.scale.setScalar(h);pose.updateMatrix();
+      mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,c);
+    });
+    mesh.layers.set(1);mesh.computeBoundingSphere();parent.add(mesh);
+  }
   function valleyField(r,parent,density,trees,clear,clock){
     const rand=sg(371),grove=valleyPlants(r,clock)(parent,732);
     valleyRidges(r,parent,false);
-    trees.push([-4.6,27.9,7.6,'green'],[-5.9,23.1,6.5,'green']);
+    foreground(r,parent,density,clock,clear);
+    trees.push([-4.6,27.9,7.6,'green'],[-5.9,23.1,6.5,'green'],
+      [-3.95,6.2,6.75,'green'],[-5.8,4.4,5.4,'green']);
     for(const [x,z,h,kind] of trees){
-      const tint=kind==='gold'?'#da923d':kind==='fir'?'#819590':kind==='bare'?'#cbbaa1':rand()<.48?'#92aa49':'#688a43';
+      const tint=kind==='gold'?'#b99942':kind==='fir'?'#819590':kind==='bare'?'#cbbaa1':rand()<.48?'#92aa49':'#688a43';
       grove.tree(x,_n(x,z),z,h,kind,tint);
     }
     for(let i=0;i<280;i++){
@@ -205,8 +293,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const z=39-rand()*(i%3?62:165),x=Ul(z)+(rand()-.5)*(i%3?39:165);
       if(Mr(x,z).radius<1.01||Math.abs(x-Ul(z))<dg(z)*.73||(!clear(x,z)&&Math.abs(x-Ul(z))>dg(z)+.32))continue;
       const patch=.5+.21*Math.sin(.88*x+z*.47)+.19*Math.cos(x*.54-z*.81)+rand()*.18;
-      const c=new r.Color('#42693f').lerp(new r.Color('#baba66'),patch*.89);
-      const shade=.88+.22*Math.sin(.37*x-.25*z)+.27*Math.sin(.61*z+.09*x);
+      const c=new r.Color('#3b613b').lerp(new r.Color('#baba66'),patch*.89);
+      const shade=.94+.22*Math.sin(.37*x-.25*z)+.27*Math.sin(.61*z+.09*x);
       c.multiplyScalar(shade);
       c.lerp(new r.Color('#d4dfdc'),xn(45,95,-z));
       grove.tuft(x,_n(x,z),z,.2+patch*.42,c,z> -50&&patch>.48&&rand()<.19);
@@ -259,8 +347,19 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       group.add(ties,rails,bed);
     }
     const earth=soil(r,420);
-    earth.repeat.set(31,22);
+    earth.repeat.set(59,36);
     const palette=color=>new r.Color(color).lerp(new r.Color(color===Iu[0].ground?'#d3edff':'#80aa53'),.43);
+    const shadedEarth=new r.MeshStandardMaterial({vertexColors:true,map:earth});
+    shadedEarth.onBeforeCompile=s=>{
+      s.vertexShader='varying vec2 fieldUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfieldUV=uv;');
+      s.fragmentShader='varying vec2 fieldUV;\n'+window.atlasValley.clouds+'\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        vec2 p=fieldUV*vec2(244.,132.);
+        float edge=smoothstep(0.,8.,min(p.y,132.-p.y));
+        float grain=valleyNoise(p*vec2(1.8,3.6));
+        float dapple=valleyNoise(p*.23+grain*.14);
+        diffuseColor.rgb*=mix(1.,.52+.67*dapple+.33*grain,edge);
+      `);
+    };
     const segments=Iu.map(({kind,ground},i)=>{
       const group=new r.Group(),rand=sg(121+i*763),grove=plants(group,i+517);
       scene.add(group);branch(group,i);
@@ -282,13 +381,28 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         colors.push(tint.r,tint.g,tint.b);
       }
       g.setAttribute('color',new r.Float32BufferAttribute(colors,3));g.computeVertexNormals();
-      group.add(new r.Mesh(g,new r.MeshStandardMaterial({vertexColors:true,map:earth})));
+      group.add(new r.Mesh(g,shadedEarth));
+      const cover=new Float32Array(p.count);
+      function shade(x,z,h){
+        // Blend trunk contact and elongated crowns, fading out at shared edges.
+        const cx=Math.round((x+122)/244*80),cz=Math.round((z+66)/132*48);
+        for(let row=Math.max(1,cz-3);row<=Math.min(47,cz+3);row++){
+          for(let col=Math.max(0,cx-4);col<=Math.min(80,cx+4);col++){
+            const k=row*81+col;
+            const u=(p.getX(k)-x)/h,v=(p.getZ(k)-z)/h;
+            const shadow=Math.exp(-2.7*(u-.27)**2-10*(v-.07)**2);
+            cover[k]=Math.max(cover[k],shadow*.65);
+          }
+        }
+      }
       for(let j=0;j<145*density;j++){
         const side=j%2?1:-1,z=rand()*130-65,x=side*((side>0?9:16.7)+rand()**1.55*67);
         if(Math.abs(x)<28&&Math.cos(z*.076+i*2)>.06)continue;
         const snow=kind==='snow',bloom=['cherry','peach'].includes(kind);
         const tint=snow?'#afc2c5':kind==='maple'?'#d17731':bloom&&j%3?'#ffd1c5':'#90a84a';
-        grove.tree(x,height(x,z)-.11,z,(3+rand()*6)*(kind==='orchard'?.65:1),
+        const heightTree=(3+rand()*6)*(kind==='orchard'?.65:1);
+        shade(x,z,heightTree);
+        grove.tree(x,height(x,z)-.11,z,heightTree,
           snow?(j%3?'fir':'bare'):kind,new r.Color(tint).multiplyScalar(.56+rand()*.66));
       }
       for(let j=0;j<105*density;j++){
@@ -296,10 +410,22 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         if(Math.sin(z*.105+x*.02)<-.34)continue;
         grove.tree(x,height(x,z)-.23,z,3+rand()*5,kind==='snow'?'fir':'green','#647d57');
       }
-      for(let j=0;j<5200*density;j++){
-        const x=(j%2?1:-1)*(2.9+rand()**1.6*23),z=rand()*Xi-Xi/2;
+      const painted=g.attributes.color;
+      cover.forEach((s,k)=>painted.setXYZ(k,painted.getX(k)*(1-s),painted.getY(k)*(1-s*.88),painted.getZ(k)*(1-s*.6)));
+      // Occasional thickets break the otherwise continuous strip of short turf.
+      for(let j=0;j<23*density;j++){
+        const z=rand()*120-60,x=(j%2?1:-1)*(6.8+rand()*1.4);
+        if(Math.abs(route(z,i)-x)<2.8||Math.sin(z*.19+i)<-.2)continue;
+        for(let k=0;k<4;k++){
+          const xx=x+rand()-.5,zz=z+rand()*3;
+          grove.tree(xx,height(xx,zz)-.24,zz,.84+rand()*.86,kind==='snow'?'bare':'green',
+            ['peach','cherry'].includes(kind)?'#ffcabb':'#748343');
+        }
+      }
+      for(let j=0;j<6600*density;j++){
+        const x=(j%2?1:-1)*(4.8+rand()**1.22*22),z=rand()*Xi-Xi/2;
         if(x<0&&Math.abs(x-route(z,i))<1.8)continue;
-        grove.tuft(x,height(x,z),z,.18+.63*rand(),kind==='snow'?'#c3d5e5':j%3?'#94a54e':'#caba67',kind==='meadow'&&j%3===0);
+        grove.tuft(x,height(x,z),z,.18+.63*rand(),kind==='snow'?'#c3d5e5':j%3?'#94a54e':'#caba67',(kind==='meadow'&&j%3===0)||(['cherry','peach'].includes(kind)&&j%11===0));
       }
       grove.finish();
       return group;
@@ -331,9 +457,107 @@ vec3 valleySky(vec3 ray,vec3 sun,vec3 base,float daylight){
   vec2 p=ray.xz/(.09+y)*vec2(1.7,2.7);
   float n=0.,w=.52;
   for(int i=0;i<6;i++){n+=w*valleyNoise(p);p=mat2(1.62,1.23,-1.23,1.62)*p;w*=.51;}
-  float cover=smoothstep(.49,.68,n)*smoothstep(.01,.16,y);
+  float cover=smoothstep(.5,.72,n)*smoothstep(.01,.16,y);
   vec3 cloud=mix(vec3(1.46,1.25,1.06),vec3(.46,.54,.69),smoothstep(.55,.76,n));
+  float low=1.-smoothstep(.08,.49,sun.y);
+  float gold=low*daylight*pow(a,4.);
+  cloud=mix(cloud,vec3(1.7,.95,.54),gold*.62);
   vec3 sky=mix(base,cloud,cover*daylight);
+  sky+=gold*vec3(1.,.43,.12)*(.44+.85*pow(a,28.))*(1.-.65*cover);
   sky+=vec3(1.,.53,.23)*daylight*(.38*pow(a,8.)+1.22*pow(a,158.)+11.*smoothstep(.99956,.99982,a));
   return sky;
 }`;
+// The Atlas camera uses YXZ Euler angles. Reflection in the horizontal water
+// plane reverses pitch and the vertical image coordinate. Cache still views.
+window.atlasValley.lake=function(scene,water,level,Target,density){
+  const material=water.material,uniforms=material.uniforms;
+  const width=density>.9?768:448;
+  const target=new Target(width,width);
+  const inverseSize={x:1,y:1};
+  uniforms.bankImage={value:target.texture};
+  uniforms.inverseSize={value:inverseSize};
+  uniforms.bankVisible={value:0};
+  material.fragmentShader=`
+    uniform sampler2D bankImage;
+    uniform vec2 inverseSize;
+    uniform float bankVisible;
+  `+material.fragmentShader.replace('if (reflectionStrength > 0.5) {',`
+    if(bankVisible>.5){
+      vec2 screen=gl_FragCoord.xy*inverseSize;
+      vec2 uvBank=vec2(screen.x,1.-screen.y);
+      vec2 warp=normal.xz*vec2(.12,.28)*(.52+.48*sin(dot(p,vec2(3.7,10.9))+time));
+      vec2 samplePoint=clamp(uvBank+warp,.001,.999);
+      vec3 bank=texture2D(bankImage,samplePoint).rgb;
+      bank+=.5*(texture2D(bankImage,samplePoint+vec2(.001,.002)).rgb+
+                texture2D(bankImage,samplePoint-vec2(.001,.002)).rgb);
+      sky=mix(bank*.5,vec3(.24,.37,.44),.11);
+    }else if(reflectionStrength>.5){`)
+    .replace('0.23 + fresnel * 0.71','0.34 + fresnel * 0.58')
+    .replace('0.023 * a + 0.012 * c','0.009 * a + 0.006 * c')
+    .replace('0.013 * a + 0.017 * b','0.006 * a + 0.008 * b');
+  let mirror,key;
+  scene.userData.drawLake=(renderer,camera)=>{
+    const {x,y,z}=camera.position;
+    const dx=23-x,dz=-17-z;
+    const facing=-dx*Math.sin(camera.rotation.y)-dz*Math.cos(camera.rotation.y);
+    uniforms.bankVisible.value=0;
+    if(y<=level||Math.hypot(dx,dz)>116||facing< -42)return;
+    inverseSize.x=1/renderer.domElement.width;
+    inverseSize.y=1/renderer.domElement.height;
+    const pose=[x,y,z,camera.rotation.x,camera.rotation.y,camera.fov,camera.aspect].join(',');
+    if(key!==pose){
+      if(!mirror)mirror=camera.clone();
+      mirror.position.set(x,2*level-y,z);
+      mirror.rotation.set(-camera.rotation.x,camera.rotation.y,0,'YXZ');
+      mirror.projectionMatrix.copy(camera.projectionMatrix);
+      mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+      // Layer 1 contains close grass and flowers, below the useful reflection resolution.
+      mirror.layers.disable(1);
+      const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
+      water.visible=false;renderer.shadowMap.autoUpdate=false;
+      try{
+        renderer.setRenderTarget(target);renderer.render(scene,mirror);
+        key=pose;
+      }finally{
+        renderer.setRenderTarget(previous);renderer.shadowMap.autoUpdate=shadows;water.visible=true;
+      }
+    }
+    uniforms.bankVisible.value=1;
+  };
+  material.addEventListener('dispose',()=>target.dispose());
+};
+
+// Trace the sun direction from carriage surfaces back to the window openings.
+// The carriage stays stationary while the timetable rotates the sun.
+window.atlasValley.carriage=function(r,scene,light){
+  const direction={value:light.position};
+  const surfaces=new Set();
+  scene.traverse(object=>{
+    const mat=object.material;
+    if(!mat?.isMeshStandardMaterial||surfaces.has(mat)||mat.transparent)return;
+    surfaces.add(mat);
+    mat.onBeforeCompile=s=>{
+      s.uniforms.trainSun=direction;
+      s.vertexShader='varying vec3 carriagePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
+        vec4 railPoint=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          railPoint=instanceMatrix*railPoint;
+        #endif
+        carriagePos=(modelMatrix*railPoint).xyz;
+        #include <project_vertex>`);
+      s.fragmentShader='varying vec3 carriagePos; uniform vec3 trainSun;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 sun=normalize(trainSun);
+        float wall=sign(sun.x)*1.59;
+        vec3 hit=carriagePos+sun*((wall-carriagePos.x)*sign(sun.x)/max(.05,abs(sun.x)));
+        float frame=abs(mod(hit.z,2.9)-1.45);
+        float pane=(1.-smoothstep(1.15,1.36,frame))*smoothstep(.93,1.07,hit.y)*(1.-smoothstep(1.92,2.05,hit.y));
+        float side=smoothstep(.2,.85,abs(sun.x))*(1.-smoothstep(16.9,17.5,abs(hit.z)));
+        float light=max(dot(normal,mat3(viewMatrix)*sun),0.);
+        float rim=pow(1.-max(dot(normal,normalize(vViewPosition)),0.),3.);
+        outgoingLight+=side*pane*directionalLights[0].color*vec3(1.,.73,.43)*
+          (.012+diffuseColor.rgb*(.19+1.1*light)+.115*rim);
+        #include <opaque_fragment>`);
+    };
+    mat.customProgramCacheKey=()=> 'valleyCarriage';
+  });
+};

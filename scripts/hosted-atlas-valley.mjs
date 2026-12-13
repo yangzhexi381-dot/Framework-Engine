@@ -3,7 +3,7 @@ export function hostedValley(html){
     if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   }
-  patch('<script>/* Three.js','<script src="./valley.js"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./valley.js?v=shore2"> </script><script>/* Three.js');
   const runtime=`
     function valleyActive(){return !!window.atlasValley&&feFilm()&&feFilmMode!=='legacy-film'}
     function valley(){return window.atlasValley({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi})}
@@ -21,9 +21,9 @@ export function hostedValley(html){
   patch('uniform float stars,sunup;','${valleyActive()?window.atlasValley.clouds:""}uniform float stars,sunup;');
   patch('gl_FragColor=vec4(sky,1.);','${valleyActive()?"sky=valleySky(d,face,mix(horizon,zenith,smoothstep(-.04,.45,d.y)),sunup)+vec3(dots*stars*smoothstep(.06,.35,high)*step(.978,hash(cell)));":""}gl_FragColor=vec4(sky,1.);');
   patch('color=mix(color,vec3(.91,.85,.75)+vec3(.20,.14,.07)*pow(glow,7.),layer*.65);',
-    'color=mix(color,vec3(.91,.85,.75)+vec3(.20,.14,.07)*pow(glow,7.),layer*.65);\n${valleyActive()?"color=valleySky(dir,sunDirection,mix(vec3(1.14,.92,.71),vec3(.14,.34,.68),smoothstep(-.06,.61,y)),1.);":""}');
+    'color=mix(color,vec3(.91,.85,.75)+vec3(.20,.14,.07)*pow(glow,7.),layer*.65);\n${valleyActive()?"color=valleySky(dir,sunDirection,mix(vec3(1.08,.85,.62),vec3(.085,.25,.54),smoothstep(-.09,.5,y)),1.);":""}');
   patch('s.face.value.set(Math.cos(m)*.96,v*.72,-.25)', 's.face.value.set(Math.cos(m)*.96,v*.72+(valleyActive()?.041:0),-.25)');
-  patch('c.position.set(-54,22,-35)','c.position.set(-54,22,-35),valleyActive()&&c.position.set(-24,11,-63)');
+  patch('c.position.set(-54,22,-35)','c.position.set(-54,22,-35),valleyActive()&&c.position.set(22,11,-63)');
   patch('W.push([Q,Ne+Ce*.49','if(valleyActive()){Ce*=1.37;je*=.71}W.push([Q,Ne+Ce*.49');
   patch('h(X,l("#ffffff",{vertexColors:!0,map:ee,bumpMap:ee,bumpScale:.085}),0,0,0)', 'h(X,(valleyActive()?valley().terrain:m=>m)(l("#ffffff",{vertexColors:!0,map:ee,bumpMap:ee,bumpScale:.085})),0,0,0)');
   patch('me.name=X}let V=new r.Color;', 'if(valleyActive())valley().terrain(me.material);me.name=X}let V=new r.Color;');
@@ -31,5 +31,9 @@ export function hostedValley(html){
   patch('D(e,.105,.48,35,F,2.52,0,p)','D(e,.105,valleyActive()?.68:.48,35,F,valleyActive()?2.42:2.52,0,p)');
   patch('t.intensity=g(d[6],p[6]),c.intensity','t.intensity=g(d[6],p[6]),valleyActive()&&t.color.lerp(new r.Color("#d3e5ff"),.52*s.sunup.value),c.intensity');
   patch('D(e,.13,.08,35,F,2.07,0,d)', 'D(e,.13,valleyActive()?.125:.08,35,F,2.07,0,d)');
+  patch('Te=h($,ye,0,0,0);return Te.name=', 'Te=h($,ye,0,0,0);if(valleyActive()&&s&&window.atlasValley.lake)window.atlasValley.lake(e,Te,hg,gn,i);return Te.name=');
+  patch('function Fg(){', 'function Fg(){cs.userData.drawLake?.(Ft,St);');
+  patch('St.far=valleyActive()', 'St.layers.enable(1),St.far=valleyActive()');
+  patch('let ve=og(r,e,t),de=lg(r,e,s,a)', 'if(valleyActive())window.atlasValley.carriage?.(r,e,a);let ve=og(r,e,t),de=lg(r,e,s,a)');
   return html;
 }
