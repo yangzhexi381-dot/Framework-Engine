@@ -230,6 +230,7 @@ async function exploreWorld(n=1,pose) {
     $('hud').classList.remove('interlude');
     $('hud').classList.add('spatial-world');
     $('story').hidden=$('marker').hidden=true;
+    syncCaptions();
     for(const id of ['quality','reset','photo','stick']) $(id).hidden=false;
     $('quality').textContent='画质 · '+(high?'高':'低');
     await game.loadConnected(high,pose,(section)=>{
