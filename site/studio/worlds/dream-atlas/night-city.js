@@ -23,10 +23,11 @@
     return {branches,leaves};
   }
 
-  const bounds=Object.freeze({minX:-30,maxX:30,minZ:-157,maxZ:17.85});
+  const bounds=Object.freeze({minX:-30,maxX:30,minZ:window.starryRiver?.rear??-157,maxZ:17.85});
   const rect=(minX,maxX,minZ,maxZ)=>({minX,maxX,minZ,maxZ});
   // All visible barriers and walking restrictions use the same coordinates.
   const obstacles=Object.freeze([
+    ...(window.starryRiver?.solids??[]),
     rect(-8,8,-119,-103), // central garden
     // Pavilion perimeter and stair rails: the only roof entrance is the west landing.
     rect(-25,-14,-120,-119.8),rect(-25,-14,-106.2,-106),
@@ -56,7 +57,7 @@
     return !(Math.abs(x)<=6.25&&z>=-90&&z<=17.85 ||
       Math.abs(x)<=29.6&&z>=-137.8&&z<=-88 ||
       Math.abs(x)<=1.99&&z>=-148.2&&z<=-137.7 ||
-      Math.abs(x)<=29.6&&z>=-156.6&&z<=-148.1);
+      Math.abs(x)<=29.6&&z>=-157.5&&z<=-148.1 || window.starryRiver?.inside(x,z));
   }
 
   // Stairs and rooftop are a height field over an enclosed, connected walkway.
@@ -217,11 +218,13 @@
       }
     }
     const waterlight=new THREE.MeshBasicMaterial({color:'#cf9463',transparent:true,opacity:.25,depthWrite:false});
+    let bar;
     function expand(box,glow,pool){
       const fill=(material,x,z,w,d,y=.012)=>box(material,x,y-.035,z,w,.07,d);
       fill(slate,0,-82,8.8,18);
       fill(paver,0,-112.9,59.6,49.8);
-      fill(paver,0,-152.4,59.6,8.8);
+      fill(paver,0,-152.8,59.6,9.6);
+      bar=window.starryRiver?.build(THREE,group,detail);
       fill(earth,0,-111,16,16,.09);
       for(const side of [-1,1]){
         box(concrete,side*8,.11,-111,.18,.22,16);
@@ -366,7 +369,8 @@
       }
       mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
     }
-    function updateLight(darkness){
+    function updateLight(darkness,player){
+      if(bar)bar.visible=player.z< -87;
       const {district,store}=eveningLight(darkness);
       lampGlow.emissiveIntensity=1.40*district;
       shopGlow.emissiveIntensity=.82*store;

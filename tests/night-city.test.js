@@ -16,7 +16,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=street4"'));
+  assert.ok(html.includes('src="./night-city.js?v=river1"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -46,6 +46,31 @@ test('roof staircase is continuous and reachable only through the west landing',
  assert.equal(walk(-14.1,-113),false);
  assert.equal(walk(-19.5,-120),false);
  assert.ok(height(-27,-115)>height(-27,-134));
+});
+
+test('Starry River opens onto the far bank with a clear aisle and five reversible seats',()=>{
+  const window={};
+  for(const file of ['starry-river','night-city']){
+    runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/'+file+'.js',import.meta.url),'utf8'),{window});
+  }
+  const {blocked,obstacles}=window.atlasNightCity;
+  const walk=(x,z)=>!blocked(x,z)&&!obstacles.some(b=>x>b.minX-.21&&x<b.maxX+.21&&z>b.minZ-.21&&z<b.maxZ+.21);
+  const bar=window.starryRiver;
+  for(let z=-139;z>-166.5;z-=.1)assert.ok(walk(-.7,z),'bridge to aisle '+z);
+  assert.ok(!walk(1,-157.5)&&!walk(1,-163)&&!walk(4,-163));
+  assert.equal(bar.interaction({x:-.7,z:-157.6}),null);
+  assert.equal(bar.stools.length,5);
+  for(const stool of bar.stools){
+    const p={x:-.7,z:stool.z,yaw:.3,pitch:-.25,vx:1,vz:2};
+    assert.ok(walk(p.x,p.z)&&!walk(stool.x,stool.z));
+    const action=bar.interaction(p);assert.match(action.label,/Starry River/);
+    action.action();assert.equal(p.x,stool.x);assert.equal(p.z,stool.z);
+    assert.equal(p.seated.x,-.7);assert.equal(p.seated.yaw,.3);
+    assert.equal(p.vx,0);assert.equal(p.vz,0);
+  }
+  const html=hostedAtlas(source);
+  assert.ok(html.includes('window.starryRiver.interaction(R)'));
+  assert.ok(html.includes('...(xt==="night"&&Ie.seated)'));
 });
 
 test('public lamps stay illuminated after the sky darkens',()=>{
