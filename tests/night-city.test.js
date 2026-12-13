@@ -16,7 +16,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=street2"'));
+  assert.ok(html.includes('src="./night-city.js?v=street3"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -32,6 +32,17 @@ test('city walkable layout connects original street, garden loop, store doorway 
  const route=[[0,12],[0,-95],[11,-95],[11,-112],[16,-112],[11,-112],[11,-128],[0,-128],[0,-152]];
  for(let i=1;i<route.length;i++)segment(route[i-1],route[i]);
  assert.equal(walk(0,-111),false);assert.equal(walk(12,-143),false);assert.equal(walk(14.18,-116),false);
- assert.equal(walk(-20,-112),false);assert.equal(walk(20,-85),false);
+ assert.equal(walk(-20,-112),true);assert.equal(walk(20,-85),false);
  assert.ok(bounds.minZ<-150);
+});
+
+test('roof staircase is continuous and reachable only through the west landing',()=>{
+ const {height,obstacles,blocked}=window.atlasNightCity;
+ const walk=(x,z)=>!blocked(x,z)&&!obstacles.some(b=>x>b.minX-.21&&x<b.maxX+.21&&z>b.minZ-.21&&z<b.maxZ+.21);
+ for(let z=-135;z<=-115;z+=.1){assert.ok(walk(-27,z));assert.ok(height(-27,z)>=0&&height(-27,z)<=6.61);}
+ for(let x=-27;x<=-20;x+=.1)assert.ok(walk(x,-113.5));
+ assert.equal(height(-20,-113.5),6.61);
+ assert.equal(walk(-14.1,-113),false);
+ assert.equal(walk(-19.5,-120),false);
+ assert.ok(height(-27,-115)>height(-27,-134));
 });
