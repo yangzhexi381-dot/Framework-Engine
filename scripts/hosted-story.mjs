@@ -19,12 +19,12 @@ export function prepareHostedStory(source) {
   const original = modules[0][1];
   if (!importPattern.test(original)) throw new Error('Story bootstrap import missing');
   const runtime = original.replace(importPattern, "import { createStorySaveStore } from '../src/adapters/story/save-store.js';") +
-    "\nconst startupStatus = document.getElementById('story-startup');\nif (startupStatus) startupStatus.hidden = true;\ndocument.querySelector('.menu-actions')?.removeAttribute('inert');\n";
+    "\nconst startupStatus = document.getElementById('story-startup');\nif (startupStatus) startupStatus.hidden = true;\ndocument.querySelector('.menu-actions')?.removeAttribute('inert');\nconst archiveReturn = document.getElementById('story-archive-return');\nif (new URL(location.href).searchParams.get('from') === 'archive' && archiveReturn) {\n  archiveReturn.href = '../#archive=NA-006';\n  const root = new URL('../', location.href);\n  const previous = document.referrer ? new URL(document.referrer) : null;\n  if (previous?.origin === root.origin && previous.pathname === root.pathname) {\n    archiveReturn.addEventListener('click', e => {\n      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || history.length < 2) return;\n      e.preventDefault(); history.back();\n    });\n  }\n}\n";
   let html = unpacked.replace(pattern, '<script type="module" data-framework-engine="story" src="./story-runtime.js"></script>');
   if (!html.includes('<nav class="menu-actions" aria-label="主菜单操作">')) throw new Error('Story menu missing');
   html = html.replace('<nav class="menu-actions" aria-label="主菜单操作">', '<p id="story-startup" role="status">正在加载游戏… 若长时间没有响应，请刷新页面或使用系统浏览器打开。</p><nav class="menu-actions" aria-label="主菜单操作" inert>');
   html = html.replace('</head>', '<style>#story-startup{font:12px/1.5 system-ui,sans-serif;color:#e8d5c3;margin:0 0 8px}#story-startup[hidden]{display:none}</style></head>');
-  html = html.replace('<div class="menu-topline">', '<div class="menu-topline"><a style="color:inherit;display:inline-block;padding:8px 0" href="../#space=archive">← 返回叙事档案馆</a>　');
+  html = html.replace('<div class="menu-topline">', '<div class="menu-topline"><a style="color:inherit;display:inline-block;padding:8px 0" href="../#space=archive" id="story-archive-return">← 返回叙事档案馆</a>　');
   return { html, runtime, assets };
 }
 
