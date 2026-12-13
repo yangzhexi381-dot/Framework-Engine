@@ -42,6 +42,11 @@ test('static build preserves the demo route and local module graph without publi
     assert.match(atlas, /feAtlasMaterial\(r,"terrazzo",/);
     assert.match(atlas, /feAtlasMaterial\(r,"frost",/);
     assert.match(atlas, /feRailWood/);
+    for (const hook of ['feDreamArt', 'feDreamInstances', 'feDreamMeadow', 'feDreamRail', 'feDreamSchool', 'feNightTrim']) {
+      assert.ok(atlas.includes(hook), hook + ' is hosted');
+      assert.ok(!atlasOriginal.includes(hook), hook + ' leaves offline source intact');
+    }
+    assert.ok(atlas.includes('get("art")!=="first"'));
     assert.doesNotMatch(atlasOriginal, /feAtlasLegacyMode/);
     assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 15000,
       'hosted mode stays compact without image downloads');
