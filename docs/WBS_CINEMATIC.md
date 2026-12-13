@@ -1,0 +1,33 @@
+# Dream Atlas / Lightbound animated-film art direction
+
+The hosted Dream Atlas keeps a stylized 3D animation silhouette with modeled
+volume, a believable key/fill relationship, and a restrained film finish.
+The previous full art-depth pass is available via `&art=depth`. The earlier
+material pass remains `&art=first`, and the original is `&materials=classic`.
+These switches affect presentation only; the offline source is unchanged.
+
+- **Lightbound and departure platform:** a curved carriage roof, rounded teal
+  upholstery with modeled headrests, warmer timber, low-level seat contact
+  shadows, recessed light strips, and a layered procedural dawn sky. Shape and
+  vertex-painted snow take the place of stacked conical tree bands outside.
+- **Four Seasons Fields:** softened tree crowns and warmer directional light,
+  with painted cloud layers in the sky shader over the existing terrain.
+- **The Night Beyond:** illuminated windows reveal curtain and pane detail;
+  the violet-blue night and amber window contrast are kept separately from day.
+- **One Last Day:** less faceted vegetation, warmer sidelight and cooler shade.
+- **Recursive Worlds:** bevels carry light along the original spiral route and
+  the palette remains cool gray-green.
+- **After the Bell:** rounded desk and stool edges, warm light directed through
+  the window side, retaining the original classroom and exam interaction.
+
+The renderer reuses the built-in depth pass for light spill and a small amount
+of depth-aware contact shading on desktop medium/high. Play is not blurred.
+Low quality and touch devices use direct drawing with the modeled assets and
+lighting intact. New stationary geometry is batched and uses deterministic,
+locally generated data; there are no photo backdrops, runtime CDN assets,
+additional live lights, or new collisions. The existing alternate WBS runtime
+scenes Last Summer and 2:17 AM aren't reauthored by this Atlas pass.
+
+CI publishes a depth/film screenshot pair per destination and checks render
+budgets, both touch orientations, and the station dialog in low quality. The
+transition, movement, save and deployment regressions are still required.

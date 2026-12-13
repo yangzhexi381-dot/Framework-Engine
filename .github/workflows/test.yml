@@ -82,9 +82,44 @@ jobs:
           git clone --no-checkout https://github.com/yangzhexi381-dot/Chemistry-Framework.git "$RUNNER_TEMP/chemistry-framework"
           npm run test:cf -- "$RUNNER_TEMP/chemistry-framework"
 
+  dream-film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Chromium for cinematic acceptance
+        run: |
+          npm install --prefix "$RUNNER_TEMP/film-browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/film-browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/film-browser/node_modules" >> "$GITHUB_ENV"
+      - name: Compare fixed-camera scenes and exercise touch controls
+        run: |
+          npm run build:static
+          python3 -m http.server 8002 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/film-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 10); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8002/; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8002/
+          FE_FILM_OUTPUT="$RUNNER_TEMP/dream-film-views" node tests/dream-film.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dream-atlas-film-comparison
+          path: ${{ runner.temp }}/dream-film-views/
+          if-no-files-found: warn
+          retention-days: 14
+
   static-artifact:
     if: github.event_name == 'push'
-    needs: [test, browser]
+    needs: [test, browser, dream-film]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

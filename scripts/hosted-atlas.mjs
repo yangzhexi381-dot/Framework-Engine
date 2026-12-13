@@ -1,3 +1,4 @@
+import { hostedAtlasFilm } from './hosted-atlas-film.mjs';
 import { hostedAtlasArt } from './hosted-atlas-art.mjs';
 import { hostedAtlasMaterials } from './hosted-atlas-materials.mjs';
 import { hostedNightArrival } from './hosted-night-arrival.mjs';
@@ -39,7 +40,7 @@ export function hostedAtlas(source) {
     }
     pf(!1,Bl);
   }`);
-  return hostedAtlasArt(hostedAtlasMaterials(source.slice(0, intro) + html));
+  return hostedAtlasFilm(hostedAtlasArt(hostedAtlasMaterials(source.slice(0, intro) + html)));
 }
 
 // Apply the portal preference only to vertical one-finger look. No pointer

@@ -48,7 +48,15 @@ test('static build preserves the demo route and local module graph without publi
     }
     assert.ok(atlas.includes('get("art")!=="first"'));
     assert.doesNotMatch(atlasOriginal, /feAtlasLegacyMode/);
-    assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 15000,
+    assert.match(atlas, /function feFilmRound\(/);
+    assert.match(atlas, /function feFilmRail\(/);
+    assert.doesNotMatch(atlasOriginal, /function feFilmRound\(/);
+    const module = [...atlas.matchAll(/<script[^>]*>([\s\S]+?)<\/script>/g)]
+      .map(match => match[1]).find(script => script.includes("function feFilmRound("));
+    assert.ok(module, 'hosted Atlas has an inline ES module to check');
+    const syntax = spawnSync(process.execPath, ['--check'], { input: module, encoding: 'utf8' });
+    assert.equal(syntax.status, 0, syntax.stderr);
+    assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 25000,
       'hosted mode stays compact without image downloads');
     const citySource = path.join('studio/worlds/two-seventeen', 'index.html');
     const cityHosted = await readFile(path.join(output, citySource), 'utf8');
