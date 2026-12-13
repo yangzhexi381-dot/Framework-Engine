@@ -25,7 +25,7 @@
     // Sparse trails share the pole and follow their actual stars rather than
     // painting an unrelated spiral over the sky.
     for(let i=4;i<source.count;i+=quality?.particles?13:21){
-      const brightness=tint.getR(i)+tint.getG(i)+tint.getB(i);
+      const brightness=tint.getX(i)+tint.getY(i)+tint.getZ(i);
       if(brightness<1.44)continue;
       v.fromBufferAttribute(source,i).sub(center);
       for(let j=0;j<steps;j++){
@@ -33,7 +33,7 @@
           trail.setFromAxisAngle(pole,-.019*slice/steps);
           end.copy(v).applyQuaternion(trail);
           coords.push(end.x,end.y,end.z);
-          colors.push(tint.getR(i)*gain,tint.getG(i)*gain,tint.getB(i)*gain);
+          colors.push(tint.getX(i)*gain,tint.getY(i)*gain,tint.getZ(i)*gain);
         }
       }
     }

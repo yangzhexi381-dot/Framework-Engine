@@ -3,7 +3,7 @@ export function hostedNightCity(html){
     if(html.split(anchor).length!==2)throw Error('Atlas night city hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   };
-  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal1"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal2"> </script><script>/* Three.js');
   patch('const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim',
     'const nightCity=feFilm()&&feFilmMode!=="legacy-film"&&window.atlasNightCity?window.atlasNightCity.create(r,n,t):null;const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim');
   patch('let ze=he-R*(ce/2+.02);if(feDreamArt())',

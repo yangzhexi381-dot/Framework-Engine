@@ -72,5 +72,5 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-sky.js?v=sidereal1','nightSky?.update(R,y,A)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-sky.js?v=sidereal2','nightSky?.update(R,y,A)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
