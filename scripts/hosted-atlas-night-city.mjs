@@ -25,6 +25,5 @@ export function hostedNightCity(html){
     'R.y=(nightOrigin?.y??0)+he*(nightCity?48:20),R.z=q-he*(nightCity?0:4)');
   patch('let Ae=1-Math.exp(-R*.83);L.position.x+=(he.x+.65-L.position.x)*Ae,L.position.z+=(he.z+2.9-L.position.z)*Ae,L.rotation.y=he.yaw,L.position.y=.028,F.opacity=.62-C*.26',
     'if(nightCity){if(y<3)nightCity.follow(he,L,R)}else{let Ae=1-Math.exp(-R*.83);L.position.x+=(he.x+.65-L.position.x)*Ae,L.position.z+=(he.z+2.9-L.position.z)*Ae,L.rotation.y=he.yaw,L.position.y=.028}F.opacity=.62-C*.26');
-  patch('bounds:{minX:-6.25,maxX:6.25,minZ:-73,maxZ:17.85}', 'bounds:{minX:nightCity?-9.5:-6.25,maxX:nightCity?9.5:6.25,minZ:nightCity?-133:-73,maxZ:17.85},blocked:(x,z)=>!!nightCity&&z>-122&&Math.abs(x)>6.25');
   return html;
 }
