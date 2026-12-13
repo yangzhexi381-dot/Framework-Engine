@@ -20,6 +20,24 @@ async function world(page, label) {
   await page.waitForFunction(label => document.querySelector('#place').textContent === label, label);
 }
 
+function snapshot(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const frame = document.querySelector('#viewport iframe');
+    const id = 81720;
+    const timer = setTimeout(() => { window.removeEventListener('message', receive); reject(new Error('Missing WBS snapshot')); }, 15000);
+    function receive(event) {
+      if (event.source !== frame.contentWindow || event.origin !== location.origin ||
+          event.data?.channel !== 'wbs-v1' || event.data?.id !== id) return;
+      clearTimeout(timer);
+      window.removeEventListener('message', receive);
+      if (event.data.error) reject(new Error(event.data.error));
+      else resolve(event.data.result);
+    }
+    window.addEventListener('message', receive);
+    frame.contentWindow.postMessage({ channel: 'wbs-v1', type: 'request', id, action: 'snapshot' }, location.origin);
+  }));
+}
+
 async function run() {
   const browser = await chromium.launch({
     executablePath: process.env.WBS_CHROMIUM,
@@ -99,10 +117,36 @@ async function run() {
           atlasDev.station(id);
         }, id);
         await page.getByRole('button', { name: new RegExp('下车 · ' + label) }).click();
-        await page.waitForURL('**/studio/?world=' + id);
+        await page.waitForURL(url => url.pathname.endsWith('/studio/') &&
+          url.searchParams.get('world') === id &&
+          url.searchParams.get('arrival') === (id === 'two-seventeen' ? 'lightbound' : null));
         await page.waitForFunction(() => !document.querySelector('#stage-ui')?.inert &&
           document.querySelector('#stage-status')?.hidden, null, { timeout: 90000 });
-        await page.frameLocator('#viewport iframe').locator('canvas').first().waitFor();
+        const city = page.frameLocator('#viewport iframe');
+        await city.locator('canvas').first().waitFor();
+        if (id === 'two-seventeen') {
+          await city.locator('body[data-fe-arrival="lightbound-east-quay"]').waitFor();
+          const arrived = await snapshot(page);
+          assert.ok(Math.abs(arrived.camera.position[2] + 27.55) < 0.4, 'train arrives at the leading edge of the quay stop');
+          assert.ok(Math.cos(arrived.camera.rotation[0]) < -0.8, 'arrival faces into the city');
+          await page.reload();
+          await city.locator('body[data-fe-arrival="lightbound-east-quay"]').waitFor();
+          await page.waitForFunction(() => !document.querySelector('#stage-ui')?.inert &&
+            document.querySelector('#stage-status')?.hidden, null, { timeout: 90000 });
+          await city.locator('canvas').first().click();
+          const startZ = (await snapshot(page)).camera.position[2];
+          await page.keyboard.down('KeyW');
+          try {
+            let walked = false;
+            for (let step = 0; step < 20 && !walked; step++) {
+              await page.waitForTimeout(90);
+              walked = (await snapshot(page)).camera.position[2] > startZ + .7;
+            }
+            assert.ok(walked, 'from the stop the player can walk straight onto the quay');
+          } finally {
+            await page.keyboard.up('KeyW');
+          }
+        }
         await page.locator('#board-train').click();
         await page.waitForURL('**/index.html?world=train&from=' + id);
         await page.locator('#start:enabled').click();
@@ -154,6 +198,14 @@ async function run() {
       await touch.goto(new URL('studio/?world=' + id, base).href);
       await touch.waitForFunction(() => document.querySelector('#stage-status')?.hidden &&
         document.querySelector('#stage-ui')?.inert === false, null, { timeout: 90000 });
+      if (id === 'two-seventeen') {
+        const cityBody = touch.frameLocator('#viewport iframe').locator('body');
+        assert.equal(await cityBody.getAttribute('data-fe-arrival'), null, 'direct visit keeps the original arrival');
+        await touch.goto(new URL('studio/?world=two-seventeen&arrival=lightbound', base).href);
+        await touch.frameLocator('#viewport iframe').locator('body[data-fe-arrival="lightbound-east-quay"]').waitFor();
+        await touch.waitForFunction(() => !document.querySelector('#stage-ui')?.inert &&
+          document.querySelector('#stage-status')?.hidden, null, { timeout: 90000 });
+      }
       const board = touch.locator('#board-train');
       const rect = await board.boundingBox();
       assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= width);

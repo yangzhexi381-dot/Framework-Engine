@@ -25,3 +25,18 @@
 ## 浏览器验收
 
 FE 的 `tests/dream-worlds.browser.cjs` 验证真实 WebGL 画面、站务交互、双向道路、刷新续玩、世界大厅以及窄屏和横屏。局域回归允许测试定位接口，正式站关闭它。旧世界通过 `tests/playground-browser.cjs` 的独立握手测试。触控为 Chromium 移动浏览器模拟，仍需 Android 和 iOS 真机评估 WebGL 性能。
+
+### Lightbound → 02:17 AM: East Quay arrival
+
+Only departure from Lightbound adds the `arrival=lightbound` entry context.
+That arrival starts beside the existing shelter, facing into the rainy street.
+A warm strip and an amber return plate identify the train connection; the
+two-sided blade sign distinguishes the lit city walk from the return platform.
+The original street start, setting controls, town layout and station sequence
+remain unchanged. Boarding again uses the existing train button and service.
+
+The art is generated from the hosted world’s existing meshes, materials and
+procedural sign textures. The offline world is unchanged, and there are no new
+downloaded art assets or lights that cast shadows. Compare the station at the
+same camera in desktop and mobile; verify the train arrival and reboarding,
+as well as the normal direct street entrance.

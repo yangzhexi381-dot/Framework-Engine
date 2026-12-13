@@ -1,3 +1,4 @@
+import { hostedNightArrival } from './hosted-night-arrival.mjs';
 import { studioStops } from '../site/studio/worlds/dream-atlas/catalog.js';
 
 // Atlas 0.5 ships as one offline bundle. Extend its timetable, never its
@@ -24,7 +25,7 @@ export function hostedAtlas(source) {
     const transfer=studioById.get(r);
     if(transfer && xt==="train" && !ft.moving && ft.stop===r){
       ci();
-      location.assign(transfer.launch);
+      location.assign(transfer.launch + (r === 'two-seventeen' ? '&arrival=lightbound' : ''));
       return;
     }`);
   // Starting from a WBS platform advances to its actual successor in the loop.
@@ -48,7 +49,7 @@ const dragHooks = {
 };
 export const hostedWorlds = Object.keys(dragHooks);
 export function hostedWorld(id, source) {
-  const html = id === 'dream-atlas' ? hostedAtlas(source) : source;
+  const html = id === 'dream-atlas' ? hostedAtlas(source) : id === 'two-seventeen' ? hostedNightArrival(source) : source;
   const [pointer, anchor, delta] = dragHooks[id];
   if (html.split(anchor).length !== 2) throw new Error('Camera hook changed: ' + id);
   const sign = `(${pointer}.pointerType==="touch" && window.feReverseTouch ? -1 : 1)`;
