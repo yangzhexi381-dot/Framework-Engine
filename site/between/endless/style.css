@@ -1,0 +1,241 @@
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  color: #f6ebd8;
+  background: #100f12;
+  font:
+    16px/1.7 Georgia,
+    'Songti SC',
+    serif;
+}
+body,
+canvas,
+#cover,
+#hud,
+#loading {
+  position: fixed;
+  inset: 0;
+}
+canvas,
+#stick {
+  touch-action: none;
+}
+a,
+button {
+  color: inherit;
+  text-decoration: none;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  padding: 0.55em 1.1em;
+  border: 1px solid #dcc59855;
+  background: #171619cc;
+  border-radius: 3px;
+}
+button:hover,
+button:focus-visible {
+  border-color: #ffdeab;
+}
+.primary {
+  background: #ebd0a1;
+  color: #231b13;
+}
+small,
+.en {
+  letter-spacing: 0.21em;
+  color: #eccfa4;
+}
+#cover {
+  overflow: auto;
+  padding: 4vh 6vw;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: space-between;
+  gap: 3vh;
+  background:
+    linear-gradient(90deg, #100f13fa, #101015af 33%, #10111714 78%),
+    linear-gradient(0deg, #110e13ed, transparent 43%),
+    url(views/alley.jpg) center/cover;
+}
+#cover > div {
+  width: 100%;
+}
+h1 {
+  letter-spacing: 0.21em;
+  font-size: clamp(64px, 8vw, 122px);
+  font-weight: 400;
+  margin: 0.18em 0 0;
+  line-height: 1.2;
+}
+.en {
+  font-size: 1.35rem;
+  letter-spacing: 0.54em;
+}
+.row,
+header,
+footer,
+#camera {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  flex-wrap: wrap;
+}
+#gallery {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 1vw;
+  margin-top: 0.7em;
+}
+#gallery button {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  padding: 0.4em;
+  background: #0b0a0b99;
+}
+#gallery img {
+  width: 100%;
+  aspect-ratio: 2.12;
+  object-fit: cover;
+}
+#gallery span {
+  font-size: 0.85em;
+  padding: 0.15em;
+}
+#note,
+dialog p {
+  color: #d4c6b4;
+  font-size: 0.9rem;
+  max-width: 34em;
+}
+#hud {
+  pointer-events: none;
+  font-size: 14px;
+  text-shadow: 0 1px 4px black;
+}
+#hud button,
+#stick {
+  pointer-events: auto;
+}
+header,
+footer,
+#camera {
+  position: fixed;
+  left: 3vw;
+  right: 3vw;
+}
+header {
+  top: 3vh;
+  justify-content: space-between;
+}
+footer,
+#camera {
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  justify-content: end;
+}
+#camera {
+  font-size: 14px;
+  background: #100f12bf;
+  padding: 0.7em;
+}
+#stick {
+  display: none;
+  position: fixed;
+  bottom: 7%;
+  left: 6%;
+  width: 100px;
+  height: 100px;
+  border: 1px solid #ffffff7a;
+  background: #19161950;
+  border-radius: 50%;
+  place-items: center;
+}
+#stick i {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #f5e1bc99;
+}
+dialog:not(.endless-reader) {
+  background: #1a1717;
+  color: inherit;
+  border: 1px solid #a28560;
+  padding: clamp(16px, 4vw, 44px);
+  width: min(92vw, 540px);
+  max-height: 92dvh;
+}
+dialog::backdrop {
+  background: #080609b5;
+}
+#page,
+#preview {
+  max-width: 96vw;
+}
+#preview {
+  width: min(96vw, 960px);
+}
+#preview img,
+audio {
+  display: block;
+  width: 100%;
+  margin: 1em 0;
+}
+#music {
+  max-width: 100%;
+}
+#loading {
+  background: #111015;
+  display: grid;
+  place-items: center;
+  color: #e2bf91;
+  letter-spacing: 0.24em;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  #stick {
+    display: grid;
+  }
+  #hud button {
+    padding: 0.57em 0.74em;
+  }
+  footer {
+    max-width: 56vw;
+    left: auto;
+  }
+}
+@media (max-width: 700px) {
+  #gallery {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #cover {
+    font-size: 14px;
+    background-position: 55% center;
+  }
+  #label {
+    font-size: 12px;
+  }
+  .row {
+    gap: 0.35em;
+  }
+  #cover button {
+    padding: 0.52em 0.7em;
+  }
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#marker {
+  position: fixed;
+  right: 3vw;
+  bottom: calc(6vh + 46px);
+  font-size: 12px;
+}

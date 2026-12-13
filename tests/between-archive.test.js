@@ -48,7 +48,13 @@ test('validates all backup entries before restore and rejects duplicated content
 test('connects only public adaptations to existing portal destinations with unique IDs', () => {
   const apps = new Map([['traitor', './playground/story.html']]);
   assert.doesNotThrow(() => validateArchiveWorks(archiveWorks, spaces, apps));
+  const endless = archiveWorks.find(work => work.id === 'NA-005');
+  assert.deepEqual(
+    [endless.title, endless.author, endless.date, endless.href, endless.kind],
+    ['《无尽》', 'HCHO.x', '2024.06.28', './between/endless/index.html', 'spatial-literature']
+  );
   assert.throws(() => validateArchiveWorks([...archiveWorks, ...archiveWorks], spaces, apps));
   assert.throws(() => validateArchiveWorks(archiveWorks, spaces, new Map()));
   assert.throws(() => validateArchiveWorks([{ ...archiveWorks[0], access: 'private' }], spaces, apps));
+  assert.throws(() => validateArchiveWorks([{ ...endless, href: './private/index.html' }], spaces, apps));
 });

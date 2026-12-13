@@ -66,6 +66,7 @@ jobs:
           done
           node tests/story-hosted.browser.cjs
           node tests/between.browser.cjs
+          node tests/endless.browser.cjs
       - name: Browser acceptance of the CF integration and existing flows
         env:
           CF_BROWSER: '1'

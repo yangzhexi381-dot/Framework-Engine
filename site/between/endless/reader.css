@@ -1,0 +1,344 @@
+.endless-reader {
+  --endless-panel: #211916;
+  --endless-page: #1b1412;
+  --endless-paper: #f2e5d1;
+  --endless-muted: #bba48a;
+  --endless-gold: #e3b883;
+  --endless-rule: #48362a;
+  margin: auto;
+  padding: 0;
+  width: min(72rem, calc(100% - 3rem));
+  max-width: none;
+  height: min(48rem, calc(100dvh - 3rem));
+  max-height: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--endless-panel);
+  color: var(--endless-paper);
+  border: 1px solid #765638;
+  border-radius: 16px;
+  box-shadow: 0 24px 100px #090604c9;
+  font:
+    400 14px/1.5 system-ui,
+    sans-serif;
+  color-scheme: dark;
+}
+
+.endless-reader[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.endless-reader::backdrop {
+  background: #120d0cc7;
+  backdrop-filter: blur(5px);
+}
+
+.endless-reader [hidden] {
+  display: none;
+}
+
+.endless-reader button,
+.endless-reader select,
+.endless-reader summary {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.endless-reader button,
+.endless-reader select {
+  background: transparent;
+  border: 1px solid var(--endless-rule);
+  border-radius: 7px;
+  padding: 0.43rem 0.69rem;
+  line-height: 1.25;
+}
+
+.endless-reader button:hover:not(:disabled),
+.endless-reader summary:hover,
+.endless-reader select:hover {
+  border-color: var(--endless-gold);
+  color: var(--endless-gold);
+}
+
+.endless-reader :focus-visible {
+  outline: 2px solid var(--endless-gold);
+  outline-offset: 3px;
+}
+
+.endless-reader button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.endless-reader .endless-reader__header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem 0.75rem 1.4rem;
+}
+
+.endless-reader__header h2 {
+  margin: 0;
+  font:
+    600 clamp(1.2rem, 3vw, 1.6rem)/1.2 'Songti SC',
+    'Noto Serif CJK SC',
+    serif;
+  letter-spacing: 0.16em;
+}
+
+.endless-reader__location {
+  min-width: 0;
+  overflow: hidden;
+  margin-inline-start: auto;
+  color: var(--endless-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.endless-reader .endless-reader__close {
+  display: grid;
+  flex: 0 0 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  padding: 0;
+  font-size: 1.65rem;
+  font-weight: 300;
+}
+
+.endless-reader__meter {
+  flex: 0 0 2px;
+  background: var(--endless-rule);
+}
+
+.endless-reader__meter div {
+  width: 100%;
+  height: 100%;
+  background: var(--endless-gold);
+  transform-origin: left;
+  scale: 0 1;
+}
+
+.endless-reader--empty {
+  width: min(34rem, calc(100% - 3rem));
+  height: auto;
+  min-height: min(22rem, calc(100dvh - 3rem));
+}
+
+.endless-reader__empty {
+  display: grid;
+  flex: 1 0 auto;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 0.85rem;
+  padding: 2rem;
+  background: radial-gradient(ellipse at 50% 0, #392820, var(--endless-page) 70%);
+}
+
+.endless-reader__empty h3 {
+  margin: 0;
+  color: var(--endless-paper);
+  font:
+    500 clamp(1.6rem, 4vw, 2.25rem)/1.35 'Songti SC',
+    'Noto Serif CJK SC',
+    serif;
+  letter-spacing: 0.1em;
+}
+
+.endless-reader__empty p {
+  max-width: 23rem;
+  margin: 0;
+  color: var(--endless-muted);
+  line-height: 1.8;
+}
+
+.endless-reader [data-visit],
+.endless-reader__empty button {
+  color: #281b14;
+  background: var(--endless-gold);
+  border-color: var(--endless-gold);
+}
+
+.endless-reader [data-visit]:hover:not(:disabled),
+.endless-reader__empty button:hover:not(:disabled) {
+  color: #281b14;
+  background: #f2cea0;
+}
+
+.endless-reader__content {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+}
+
+.endless-reader__contents {
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 0.8rem;
+  border-inline-end: 1px solid var(--endless-rule);
+}
+
+.endless-reader__contents summary {
+  padding: 0.35rem 0.55rem;
+  color: var(--endless-muted);
+}
+
+.endless-reader__contents nav {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.45rem 0;
+}
+
+.endless-reader__contents button {
+  text-align: start;
+  border-color: transparent;
+}
+
+.endless-reader__contents button[aria-current] {
+  border-color: var(--endless-rule);
+  background: #3a2a21;
+  color: var(--endless-gold);
+}
+
+.endless-reader__scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--endless-page);
+  scrollbar-color: #70563e var(--endless-page);
+  overflow-anchor: none;
+  container-type: size;
+}
+
+.endless-reader__scroll:focus-visible {
+  outline-offset: -3px;
+}
+
+.endless-reader__scroll article {
+  width: min(100%, 48rem);
+  box-sizing: border-box;
+  padding-inline: clamp(1.35rem, 5vw, 4.75rem);
+  margin-inline: auto;
+  font-family: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', SimSun, Georgia, serif;
+  font-size: var(--endless-font-size, 18px);
+  line-height: var(--endless-line-height, 1.95);
+  overflow-wrap: anywhere;
+}
+
+.endless-reader__scroll article section {
+  padding: 2rem 0 2.65rem;
+  border-bottom: 1px solid var(--endless-rule);
+}
+
+.endless-reader__scroll article section:last-of-type {
+  box-sizing: border-box;
+  min-height: 100cqh;
+  border-bottom: 0;
+}
+
+.endless-reader__scroll h3 {
+  color: var(--endless-gold);
+  font:
+    500 clamp(1.5rem, 4vw, 2.25rem)/1.35 'Songti SC',
+    'Noto Serif CJK SC',
+    Georgia,
+    serif;
+  margin: 0 0 1.65rem;
+}
+
+.endless-reader__scroll p {
+  margin: 0 0 0.65em;
+  white-space: pre-wrap;
+}
+
+.endless-reader__scroll .endless-reader__blank {
+  min-height: 0.65em;
+  margin: 0;
+}
+
+.endless-reader__footer,
+.endless-reader__settings,
+.endless-reader__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.endless-reader .endless-reader__footer {
+  padding: 0.6rem 1rem;
+  justify-content: space-between;
+  border-top: 1px solid var(--endless-rule);
+}
+
+.endless-reader__settings label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--endless-muted);
+}
+
+.endless-reader__note {
+  margin: 0;
+  padding: 0.7rem 1rem;
+  color: var(--endless-gold);
+  border-top: 1px solid var(--endless-rule);
+}
+
+@media (max-width: 650px) {
+  .endless-reader {
+    width: calc(100% - 1rem);
+    height: calc(100dvh - 1rem);
+    border-radius: 11px;
+  }
+
+  .endless-reader--empty {
+    width: calc(100% - 1rem);
+    height: auto;
+  }
+
+  .endless-reader__content {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 2.25rem minmax(0, 1fr);
+  }
+
+  .endless-reader__contents {
+    z-index: 1;
+    overflow: visible;
+    padding: 0.15rem 0.65rem;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--endless-rule);
+  }
+
+  .endless-reader__contents nav {
+    position: absolute;
+    top: 2.25rem;
+    left: 0.4rem;
+    right: 0.4rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.3rem;
+    padding: 0.45rem;
+    background: var(--endless-panel);
+    border: 1px solid var(--endless-rule);
+    border-radius: 0 0 8px 8px;
+    box-shadow: 0 12px 24px #0d0a08a8;
+  }
+
+  .endless-reader__contents button {
+    text-align: center;
+  }
+
+  .endless-reader .endless-reader__footer {
+    padding: 0.5rem 0.65rem;
+    gap: 0.45rem 0.7rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .endless-reader .endless-reader__footer {
+    justify-content: center;
+  }
+}

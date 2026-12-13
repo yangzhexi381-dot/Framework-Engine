@@ -1,7 +1,7 @@
 import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=52';
 
 import { bindArchive } from './archive.js?v=2';
-import { archiveWorks, validateArchiveWorks } from './archive-catalog.js?v=1';
+import { archiveWorks, validateArchiveWorks } from './archive-catalog.js?v=2';
 import { bindVisits } from './visits.js?v=52';
 
 const byId = id => document.getElementById(id);
@@ -52,14 +52,17 @@ const works = byId('archive-works');
 for (const work of archiveWorks) {
   const link = document.createElement('a');
   link.href = workRoute(work.id);
-  link.textContent = spaces[work.adaptation].name;
+  link.textContent = work.title ?? spaces[work.adaptation].name;
   link.addEventListener('click', event => {
     if (modifiedClick(event)) return;
     event.preventDefault();
     openArchive(null, workRoute(work.id));
   });
   const item = document.createElement('li');
-  item.append(link, ' · 互动视觉小说');
+  const description = work.kind === 'spatial-literature'
+    ? ` · ${work.author} · ${work.date} · 空间文学`
+    : ' · 互动视觉小说';
+  item.append(link, description);
   works.append(item);
 }
 
@@ -69,13 +72,18 @@ function showArchiveWork() {
   for (const id of ['archive-public', 'archive-local', 'journal']) byId(id).hidden = showingWork;
   byId('archive-work-detail').hidden = !showingWork;
   if (!work) { reader.restoreProgress(); return; }
-  const entry = spaces[work.adaptation];
-  byId('archive-work-title').textContent = entry.name;
+  const entry = work.adaptation ? spaces[work.adaptation] : null;
+  byId('archive-work-title').textContent = work.title ?? entry.name;
   const launch = byId('archive-work-launch');
-  const href = new URL(appHref(entry), location.href);
+  launch.removeAttribute('data-world');
+  byId('archive-work-title').nextElementSibling.textContent = work.kind === 'spatial-literature'
+    ? 'HCHO.x · 2024.06.28 · 空间文学。原文仅从本机导入。'
+    : '现有公开版本：互动视觉小说。私人原稿不会在这里公开。';
+  const href = new URL(work.href ?? appHref(entry), location.href);
   href.searchParams.set('from', 'archive');
   launch.href = href;
-  destinationLink(launch, entry.app);
+  launch.textContent = work.kind === 'spatial-literature' ? '进入空间文学' : '打开互动小说';
+  if (entry) destinationLink(launch, entry.app);
 }
 document.addEventListener('click', event => {
   const link = event.target.closest('a[data-world]');
