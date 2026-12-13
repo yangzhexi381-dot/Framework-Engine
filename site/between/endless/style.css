@@ -420,3 +420,6 @@ canvas {
     bottom: 148px;
   }
 }
+
+/* The default walk-through has no captions or manuscript overlay. */
+.spatial-world #read { display: none; }

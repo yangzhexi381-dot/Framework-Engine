@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
+const verifyWorld = require('./endless-world.browser-helper.cjs');
 const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
 (async () => {
   const browser = await chromium.launch({
@@ -7,6 +8,7 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   });
   try {
+    await verifyWorld(browser, root);
     const p = await browser.newPage({ viewport: { width: 640, height: 450 } });
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));

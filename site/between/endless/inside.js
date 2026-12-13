@@ -3,6 +3,13 @@ import * as T from '../vendor/three.module.min.js';
 const walnut = 0x995234,
   brass = 0xe4ad61,
   oak = 0xc88854;
+function wallOpening(s,width,z,height,color,x) {
+  const left=x-1.13,right=x+1.13;
+  if(left>-width)s.box('plaster',color,(left-width)/2,height/2,z,left+width,height,.22);
+  if(right<width)s.box('plaster',color,(right+width)/2,height/2,z,width-right,height,.22);
+  s.box('wood',walnut,x,(height+2.7)/2,z,2.26,height-2.7,.25);
+  for(const a of [left,right])s.box('wood',oak,a,1.35,z,.12,2.7,.25);
+}
 function room(s, width, near, far, height, wall, ground = 'wood') {
   const { box } = s;
   for (const side of [-1, 1]) {
@@ -14,8 +21,15 @@ function room(s, width, near, far, height, wall, ground = 'wood') {
   for (let z = near - 1; z > far - 1; z -= 2)
     for (let x = -width + 1; x < width; x += 2)
       box(ground, ground === 'wood' ? oak : 0xcbab85, x, -0.061, z, 2, 0.12, 2);
-  if (far !== -12) box('plaster', wall, 0, height / 2, far, 2 * width, height, 0.22);
-  if (near !== -12) box('plaster', wall, 0, height / 2, near, 2 * width, height, 0.22);
+  const bar = s.connected && width === 2.6;
+  const debate = s.connected && width === 6 && near === 3;
+  if (bar || debate) {
+    wallOpening(s,width,near,height,wall,bar?-.62:0);
+    wallOpening(s,width,far,height,wall,bar?-.62:5.42);
+  } else {
+    if (far !== -12 && !(s.connected && near === -12)) box('plaster', wall, 0, height / 2, far, 2 * width, height, 0.22);
+    if (near !== -12) box('plaster', wall, 0, height / 2, near, 2 * width, height, 0.22);
+  }
   box('plain', wall, 0, height + 0.08, (near + far) / 2, 2 * width, 0.15, near - far);
 }
 function door(s, x, z) {
@@ -67,7 +81,7 @@ function bar(s, blocks) {
   scene.userData.release = () => env.dispose();
   room(s, 2.6, 3, -15, 3.8, 0x633525);
   box('sky', 0xffffff, 0, 3.77, -6, 5.1, 0.04, 18);
-  door(s, 0, -14.77);
+  if (!s.connected) door(s, 0, -14.77);
   for (const a of [-1, 1]) {
     const x = a * 2.17;
     for (let i = 0; i < 7; i++) {
@@ -117,9 +131,10 @@ function bar(s, blocks) {
 function backstage(s, blocks) {
   const { box, cyl, put, light, scene, r } = s;
   room(s, 6, -12, -20, 4.2, 0xe1c496, 'tile');
-  box('plaster', 0xe1c496, 0, 2.1, -19, 12, 4.2, 0.22);
+  if(s.connected) wallOpening(s,6,-19,4.2,0xe1c496,-3.5);
+  else box('plaster', 0xe1c496, 0, 2.1, -19, 12, 4.2, 0.22);
   box('velvet', 0x861523, 0, 5.48, -12, 14, 3.28, 0.25);
-  door(s, -3.5, -18.76);
+  if(!s.connected) door(s, -3.5, -18.76);
   for (let i = 0; i < 13; i++) {
     const x = -5.14 + i * 0.84;
     box('wood', i % 2 ? oak : walnut, x, 3.23, -18.81, 0.68 + (i % 2) * 0.15, 0.92 + (i % 3) * 0.15, 0.05);
