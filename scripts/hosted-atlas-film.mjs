@@ -198,7 +198,7 @@ function filmRuntime() {
     return g;
   }
 }
-const runtime = filmRuntime.toString().slice(filmRuntime.toString().indexOf('{') + 1, -1);
+const runtime = filmRuntime.toString().slice(filmRuntime.toString().indexOf('{') + 1, -1).replace(/^ +/gm,'');
 
 export function hostedAtlasFilm(source) {
   let html=source;

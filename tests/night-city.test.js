@@ -16,7 +16,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=river1"'));
+  assert.ok(html.includes('src="./night-city.js?v=roof1"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -98,4 +98,25 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
  for(const s of ['night-sky.js?v=sidereal2','nightSky?.update(R,y,A)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+});
+
+test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
+ const window={};
+ for(const name of ['night-observatory','night-city']){
+   runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/'+name+'.js',import.meta.url),'utf8'),{window});
+ }
+ const {field,near,solids}=window.atlasObservatory;
+ const {height,obstacles}=window.atlasNightCity;
+ assert.equal(near({x:-20.3,y:0,z:-116}),false);
+ assert.equal(near({x:-20.3,y:height(-20.3,-116),z:-116}),true);
+ assert.equal(near({x:-27,y:6.61,z:-113}),false);
+ assert.ok(solids.every(s=>obstacles.includes(s)));
+ for(let x=-27;x<=-20.3;x+=.1)assert.ok(!obstacles.some(b=>x>b.minX-.21&&x<b.maxX+.21&&-113.5>b.minZ-.21&&-113.5<b.maxZ+.21));
+ for(const zoom of [2,3,6,12]){
+   const rad=Math.PI/360;
+   assert.ok(Math.abs(Math.tan(field(65,zoom)*rad)*zoom-Math.tan(65*rad))<1e-8);
+ }
+ const html=hostedAtlas(source);
+ assert.ok(html.includes('nightCity.scope.offer(R,St)'));
+ assert.ok(!source.includes('night-observatory.js'));
 });
