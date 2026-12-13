@@ -50,6 +50,27 @@ async function afterFrames(page){
       const file=path.join(out,id+'-'+mode+'.png');
       const png=await page.locator('#view canvas').screenshot({path:file,timeout:60000});files.push(png);
     }
+    if(id==='night'){
+      await page.evaluate(()=>atlasDev.move(11,-112,-Math.PI/2,0));
+      await page.keyboard.down('KeyW');
+      try{await page.waitForFunction(()=>atlasDev.state().x>15,null,{timeout:30000});}finally{await page.keyboard.up('KeyW');}
+      await page.evaluate(()=>atlasDev.move(11,-116,-Math.PI/2,0));
+      await page.keyboard.down('KeyW');
+      try{
+        await page.waitForFunction(()=>atlasDev.state().x>13.4,null,{timeout:30000});
+        await page.waitForTimeout(700);
+        assert.ok((await page.evaluate(()=>atlasDev.state().x))<14,'store wall blocks walking');
+      }finally{await page.keyboard.up('KeyW');}
+      await page.evaluate(()=>atlasDev.move(-27,-134,Math.PI,0));
+      await page.keyboard.down('KeyW');
+      try{await page.waitForFunction(()=>atlasDev.state().y>1.5,null,{timeout:30000});}finally{await page.keyboard.up('KeyW');}
+      for(const [name,pose] of [['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-132,0,-.05]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
+        await page.evaluate(p=>atlasDev.move(...p),pose);await afterFrames(page);
+        const state=await page.evaluate(()=>atlasDev.state());
+        assert.ok(Math.abs(state.x-pose[0])<.6&&Math.abs(state.z-pose[1])<.6,name+' is reachable in expanded layout');
+        await page.locator('#view canvas').screenshot({path:path.join(out,'night-'+name+'.png'),timeout:60000});
+      }
+    }
     if(id==='fields'||id==='train'){
       assert.equal(await page.evaluate(()=>typeof window.atlasValley),'function');
       await page.evaluate(world=>{

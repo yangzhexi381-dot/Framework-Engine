@@ -1,0 +1,308 @@
+/* Transparent Night street art: deterministic, shared 3D geometry. */
+(function () {
+  'use strict';
+  function rng(seed) {
+    let s=seed>>>0;
+    return ()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296);
+  }
+  function treePlan(x,z,detail=1) {
+    const random=rng(Math.round(x*1009+z*7907+4313));
+    const branches=[{a:[x,0,z],b:[x+.14,3.35,z-.08],radius:.22}];
+    const leaves=[];
+    const count=Math.round(7+3*detail);
+    for(let i=0;i<count;i++){
+      const angle=i*2.39996+(random()-.5)*.55, reach=1.0+random()*1.45;
+      const base=[x+.08,2.05+random()*1.15,z];
+      const tip=[x+Math.cos(angle)*reach,3.5+random()*1.45,z+Math.sin(angle)*reach];
+      branches.push({a:base,b:tip,radius:.075+random()*.035});
+      for(let j=0;j<Math.round(22+22*detail);j++){
+        const theta=random()*Math.PI*2, rad=Math.sqrt(random())*.92;
+        leaves.push({p:[tip[0]+Math.cos(theta)*rad,tip[1]+(random()-.4)*1.1,tip[2]+Math.sin(theta)*rad],scale:.18+random()*.28,rotation:[random()*3,random()*6.28,random()*3],tone:random()});
+      }
+    }
+    return {branches,leaves};
+  }
+
+  const bounds=Object.freeze({minX:-30,maxX:30,minZ:-157,maxZ:17.85});
+  const rect=(minX,maxX,minZ,maxZ)=>({minX,maxX,minZ,maxZ});
+  // All visible barriers and walking restrictions use the same coordinates.
+  const obstacles=Object.freeze([
+    rect(-8,8,-119,-103), // central garden
+    // Pavilion perimeter and stair rails: the only roof entrance is the west landing.
+    rect(-25,-14,-120,-119.8),rect(-25,-14,-106.2,-106),
+    rect(-14.2,-14,-120,-106),rect(-25,-24.8,-120,-115),
+    rect(-25,-24.8,-112,-106),
+    rect(-28.9,-28.6,-135,-112),rect(-25.5,-25.2,-135,-115),
+    rect(-28.9,-25,-112.2,-112),
+
+    rect(14,14.36,-118,-114),rect(14,14.36,-110,-106), // shop entrance gap
+    rect(24,24.36,-118,-106),rect(14,24.36,-118,-117.64),rect(14,24.36,-106.36,-106),
+    rect(20.8,23.4,-115.7,-114.7),rect(20.8,23.4,-112.7,-111.7),
+    rect(20.8,23.4,-109.7,-108.7),rect(16.2,19.2,-117.1,-116.1), // shelves & counter
+    rect(-30,-2.3,-148,-138),rect(2.3,30,-148,-138), // river, bridge gap
+    rect(-2.3,-2.05,-148,-138),rect(2.05,2.3,-148,-138),
+    ...[-20,-13,13,20].map(x=>rect(x-1,x+1,-133.3,-132.75))
+  ]);
+  function blocked(x,z){
+    return !(Math.abs(x)<=6.25&&z>=-90&&z<=17.85 ||
+      Math.abs(x)<=29.6&&z>=-137.8&&z<=-88 ||
+      Math.abs(x)<=1.99&&z>=-148.2&&z<=-137.7 ||
+      Math.abs(x)<=29.6&&z>=-156.6&&z<=-148.1);
+  }
+
+  // Stairs and rooftop are a height field over an enclosed, connected walkway.
+  function height(x,z){
+    if(x>=-25&&x<=-14&&z>=-120&&z<=-106)return 6.61;
+    if(x>=-28.6&&x<=-25&&z>=-115&&z<=-112)return 6.61;
+    if(x>=-28.6&&x<=-25.5&&z>=-135&&z<=-115)return Math.min(6.61,Math.max(0,Math.ceil((z+135)/20*34)*6.61/34));
+    return 0;
+  }
+  function create(THREE,group,quality) {
+    const materials=new Map(),branches=[],leaves=[],treeSolids=[];
+    const mat=(color,roughness=.86)=>{
+      const key=color+':'+roughness;
+      if(!materials.has(key))materials.set(key,new THREE.MeshStandardMaterial({color,roughness}));
+      return materials.get(key);
+    };
+    const trim=mat('#797975'),deep=mat('#343b40'),concrete=mat('#606363'),metal=mat('#79818a',.64);
+    const slate=mat('#454b54'),paver=mat('#65676a'),joint=mat('#3a4147'),earth=mat('#383b31');
+    const frame=mat('#4d565d'),glass=mat('#414b58',.34);
+    const detail=Number.isFinite(quality?.vegetation)?quality.vegetation:.72;
+    function facade(box,{side,front,z,width,depth,height,floors,index}){
+      const outward=-side, edge=z+depth*.5-.62;
+      // Recessed-looking entry with layered frame, canopy and riser.
+      box(deep,front+outward*.09,1.04,edge,.16,2.04,1.04);
+      box(frame,front+outward*.19,1.04,edge,.09,1.98,.86);
+      box(glass,front+outward*.245,1.26,edge,.035,.91,.62);
+      box(metal,front+outward*.27,.88,edge+.22,.035,.21,.035);
+      box(concrete,front+outward*.35,2.17,edge,.83,.11,1.34);
+      box(trim,front+outward*.24,.065,edge,.62,.13,1.25);
+      // Drainage pipe, parapet cap, varying service installations.
+      box(metal,front+outward*.19,height*.5,z-depth*.5+.25,.09,height,.09);
+      box(trim,front+outward*.14,height-.08,z,.32,.14,depth+.18);
+      for(let f=1;f<floors;f++){
+        if((index+f)%3===1)continue;
+        const y=f*2.35+.83, zz=z+1.03;
+        box(metal,front+outward*.19,y,zz,.29,.40,.63);
+        box(deep,front+outward*.35,y,zz,.025,.31,.50);
+        for(let k=0;k<4;k++)box(metal,front+outward*.37,y-.12+k*.08,zz,.025,.024,.48);
+        box(frame,front+outward*.10,y-.32,zz,.12,.25,.035);
+      }
+      // Side-wall window recesses give the building volume at oblique views.
+      const center=front+side*(width*.5+.02);
+      for(let f=0;f<floors;f++){
+        const y=1.25+f*2.31;
+        for(const sign of [-1,1]){
+          const zz=z+sign*(depth*.5+.015);
+          box(deep,center,y,zz,.96,1.12,.075);
+          box(glass,center,y,zz+sign*.045,.78,.94,.025);
+          box(trim,center,y-.59,zz+sign*.10,1.13,.10,.26);
+        }
+      }
+    }
+    function tree(x,z){const plan=treePlan(x,z,detail);branches.push(...plan.branches);leaves.push(...plan.leaves);treeSolids.push(rect(x-.25,x+.25,z-.25,z+.25));}
+    function street(box){
+      // Thin paving joints and curbs follow the original pedestrian strip.
+      for(const side of [-1,1]){
+        const x=side*5.5;
+        box(concrete,side*4.43,.055,-32,.15,.11,107);
+        box(joint,x,.028,-32,.024,.006,106);
+        for(let z=-83;z<20;z+=1.2)box(joint,x,.027,z,2.05,.007,.022);
+        for(let z=-74;z<15;z+=17){
+          box(earth,x,.038,z,1.15,.025,1.65);
+          box(slate,x,.047,z-.88,1.27,.05,.07);
+          box(slate,x,.047,z+.88,1.27,.05,.07);
+        }
+      }
+      // Subtle transverse drain grates at the curb; no change to walk bounds.
+      for(let z=-70;z<15;z+=19)for(const side of [-1,1]){
+        box(deep,side*4.15,.007,z,.42,.012,.58);
+        for(let k=0;k<5;k++)box(metal,side*4.15,.014,z-.21+k*.10,.38,.012,.027);
+      }
+    }
+
+    const lights=[];
+    const lampGlow=new THREE.MeshStandardMaterial({color:'#ffe1a2',emissive:'#ffc078',emissiveIntensity:.85,roughness:.46});
+    const shopGlow=new THREE.MeshStandardMaterial({color:'#fff0c8',emissive:'#efd7aa',emissiveIntensity:.6,roughness:.6});
+    function expand(box){
+      const fill=(material,x,z,w,d,y=.012)=>box(material,x,y-.035,z,w,.07,d);
+      fill(slate,0,-82,8.8,18);
+      fill(paver,0,-112.9,59.6,49.8);
+      fill(paver,0,-152.4,59.6,8.8);
+      fill(earth,0,-111,16,16,.09);
+      for(const side of [-1,1]){
+        box(concrete,side*8,.11,-111,.18,.22,16);
+        box(concrete,0,.11,-111+side*8,16,.22,.18);
+        for(let z=-134;z<-91;z+=11){
+          box(metal,side*10.2,1.65,z,.10,3.3,.10);
+          box(metal,side*10.2,3.31,z,.62,.10,.32);
+          box(lampGlow,side*10.2,3.23,z,.44,.07,.24);
+          const light=new THREE.PointLight('#ffc889',8,13,2);
+          light.position.set(side*10.2,3.1,z);
+          // Two local lights; other luminaires use emissive geometry.
+          if(z===-112||z===-123){if(side===-1){group.add(light);lights.push(light)}}
+        }
+        for(let z=-116;z<=-106;z+=5)tree(side*5.8,z);
+        for(let z=-133;z<=-93;z+=10){
+          if(side===-1&&z<=-113)continue;
+          box(trim,side*28,.28,z,1.1,.56,2.7);
+          box(earth,side*28,.59,z,.96,.10,2.5);
+        }
+        for(let x=side*13;Math.abs(x)<28;x+=side*6){
+          box(metal,x,.55,-137.5,.09,1.1,.09);
+          box(metal,x,.98,-137.5,6,.075,.075);
+        }
+      }
+      // West pavilion has a real exterior stair and a continuous roof deck.
+      box(concrete,-19.5,3.2,-113,11,6.4,14);
+      box(trim,-19.5,6.49,-113,11.4,.24,14.4);
+      for(let z=-118;z<=-108;z+=3.3){
+        box(frame,-13.98,1.55,z,.12,1.85,1.48);
+        box(shopGlow,-13.89,1.55,z,.06,1.55,1.18);
+        box(frame,-13.98,4.55,z,.12,1.85,1.48);
+        box(glass,-13.89,4.55,z,.06,1.55,1.18);
+      }
+      // Stair geometry follows height(x,z), including each riser and landing.
+      const stepDepth=20/34, stepHeight=6.61/34;
+      for(let j=0;j<34;j++){
+        const z=-135+(j+.5)*stepDepth,h=(j+1)*stepHeight;
+        box(concrete,-27.05,h*.5,z,3.1,h,stepDepth+.015);
+        box(trim,-27.05,h-.027,z,3.13,.054,.09);
+        if(j%4===0)for(const side of [-1,1]){
+          const x=-27.05+side*1.54;
+          box(metal,x,h+.48,z,.075,.96,.075);
+        }
+      }
+      box(concrete,-26.8,6.48,-113.5,3.6,.26,3);
+      for(const x of [-28.6,-25.5]){
+        for(let j=0;j<34;j++){
+          const z=-135+(j+.5)*stepDepth,h=(j+1)*stepHeight;
+          box(metal,x,h+.91,z,.065,.075,stepDepth+.015);
+        }
+      }
+      box(metal,-28.6,7.06,-113.5,.08,.9,3);
+      for(const z of [-120,-106]){
+        box(trim,-19.5,6.83,z,11,.44,.14);
+        box(metal,-19.5,7.51,z,11,.06,.065);
+        for(let x=-24.5;x<=-14.5;x+=2)box(metal,x,7.16,z,.065,.72,.065);
+      }
+      box(trim,-14,6.83,-113,.14,.44,14);
+      box(metal,-14,7.51,-113,.065,.06,14);
+      for(const [z,len] of [[-117.5,5],[-109,6]]){
+        box(trim,-25,6.83,z,.14,.44,len);
+        box(metal,-25,7.51,z,.065,.06,len);
+      }
+      // East convenience store: physical walls, a real open doorway, visible interior.
+      for(const z of [-116,-108]){
+        box(concrete,14.18,.42,z,.36,.84,4);
+        box(concrete,14.18,2.94,z,.36,.72,4);
+        for(const edge of [-1,1])box(concrete,14.18,1.7,z+edge*1.84,.36,1.72,.32);
+      }
+      box(concrete,24.18,1.65,-112,.36,3.3,12);
+      box(concrete,19.18,1.65,-117.82,10.36,3.3,.36);
+      box(concrete,19.18,1.65,-106.18,10.36,3.3,.36);
+      box(trim,19.18,3.38,-112,10.7,.16,12.3);
+      box(trim,14.15,2.98,-112,.42,.54,4);
+      box(shopGlow,13.83,3.0,-112,.08,.38,3.5);
+      // Glazed frontage has a transparent, walkable opening, not a texture doorway.
+      const glazing=new THREE.MeshStandardMaterial({color:'#94b9c8',transparent:true,opacity:.19,roughness:.18,depthWrite:false});
+      for(const z of [-116,-108]){
+        // Frame the small decorative glazing on the solid facade.
+        for(const edge of [-1,1]){
+          box(frame,14.05,1.7,z+edge*1.48,.11,1.7,.075);
+          box(frame,14.05,1.7+edge*.81,z,.11,.075,2.96);
+        }
+        box(glazing,14.08,1.7,z,.035,1.58,2.9);
+      }
+      box(glazing,14.05,2.73,-112,.04,.43,3.55);
+      fill(trim,19.18,-112,9.65,11.3,.065);
+      for(const z of [-115.2,-112.2,-109.2]){
+        box(frame,22.1,.7,z,2.6,1.4,1);
+        for(let row=0;row<3;row++){
+          box(trim,22.1,.38+row*.39,z,2.55,.06,.93);
+          for(let k=0;k<7;k++){
+            const color=[lampGlow,shopGlow,slate,trim][(row+k)%4];
+            box(color,21.06+k*.34,.52+row*.39,z,.19,.21,.28);
+          }
+        }
+      }
+      box(frame,17.7,.55,-116.6,3,1.1,1);
+      box(trim,17.7,1.13,-116.6,3.14,.12,1.12);
+      box(deep,17.1,1.29,-116.6,.6,.22,.42);
+      box(shopGlow,19.2,3.18,-112,3.4,.06,.14);
+      const streetLight=new THREE.PointLight('#ffcf90',9,13,2);
+      streetLight.position.set(-2.36,4.04,4.4);group.add(streetLight);lights.push(streetLight);
+      const storeLight=new THREE.PointLight('#ffe6c0',26,17,2);
+      storeLight.position.set(19,2.8,-112);group.add(storeLight);lights.push(storeLight);
+      // River and the bridge share the obstacle coordinates above.
+      const water=new THREE.MeshStandardMaterial({color:'#223b51',roughness:.25,metalness:.38});
+      fill(water,0,-143,60,10,.025);
+      const ripple=new THREE.MeshBasicMaterial({color:'#617e9b',transparent:true,opacity:.19,depthWrite:false});
+      for(let j=0;j<38;j++)box(ripple,-27+(j*17%54),.034,-138.3+(j*29%92)/10,1.6+(j%4)*.6,.004,.035);
+      fill(concrete,0,-143,4.1,10.7,.11);
+      for(const side of [-1,1]){
+        box(metal,side*2.15,.66,-143,.08,1.02,10.7);
+        for(let z=-148;z<=-138;z+=1.7)box(metal,side*2.15,.55,z,.1,1.1,.1);
+      }
+      // A few benches are placed away from the walkable bridge and shop approach.
+      for(const x of [-20,-13,13,20]){
+        box(trim,x,.48,-133,2,.12,.5);
+        box(metal,x-.75,.25,-133,.12,.5,.42);
+        box(metal,x+.75,.25,-133,.12,.5,.42);
+        box(trim,x,.87,-133.23,2,.23,.10);
+      }
+    }
+    const trail=[];
+    function follow(player,mesh,dt){
+      const last=trail[trail.length-1];
+      const sample={x:player.x,z:player.z};
+      if(!last||Math.hypot(last.x-sample.x,last.z-sample.z)>12){
+        trail.length=0;trail.push(sample);
+        if(Math.hypot(mesh.position.x-sample.x,mesh.position.z-sample.z)>12){
+          mesh.position.x=sample.x;mesh.position.z=sample.z;
+        }
+      }else if(Math.hypot(last.x-sample.x,last.z-sample.z)>.35)trail.push(sample);
+      if(trail.length>9){
+        const next=trail[0],dx=next.x-mesh.position.x,dz=next.z-mesh.position.z,d=Math.hypot(dx,dz);
+        if(d<.08)trail.shift();
+        else{
+          const t=Math.min(1,Math.max(0,dt)*4.6/d);
+          mesh.position.x+=dx*t;mesh.position.z+=dz*t;
+          mesh.rotation.y=Math.atan2(-dx,-dz);
+        }
+      }
+      mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
+    }
+    function updateLight(darkness){
+      lampGlow.emissiveIntensity=.85*(1-.78*darkness);
+      shopGlow.emissiveIntensity=.6*(1-.65*darkness);
+      for(const light of lights)light.intensity=(light.distance===17?26:8)*(1-.77*darkness);
+    }
+    function finish(){
+      const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
+      const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
+      const wood=new THREE.InstancedMesh(barkGeo,mat('#514e43'),branches.length);
+      for(let i=0;i<branches.length;i++){
+        const {a,b,radius}=branches[i],start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
+        obj.position.copy(start).add(end).multiplyScalar(.5);
+        obj.quaternion.setFromUnitVectors(up,dir.clone().normalize());
+        obj.scale.set(radius,dir.length(),radius);obj.updateMatrix();wood.setMatrixAt(i,obj.matrix);
+      }
+      wood.computeBoundingSphere();group.add(wood);
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
+      geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);geo.computeVertexNormals();
+      const foliage=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:'#ffffff',side:THREE.DoubleSide,roughness:.89}),leaves.length);
+      const dark=new THREE.Color('#30483a'),light=new THREE.Color('#829263');
+      for(let i=0;i<leaves.length;i++){
+        const leaf=leaves[i];
+        obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation);
+        obj.scale.set(leaf.scale,leaf.scale*1.34,leaf.scale);obj.updateMatrix();
+        foliage.setMatrixAt(i,obj.matrix);foliage.setColorAt(i,dark.clone().lerp(light,leaf.tone));
+      }
+      foliage.computeBoundingSphere();group.add(foliage);
+    }
+    return {facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
+  }
+  window.atlasNightCity=Object.freeze({create,treePlan,bounds,obstacles,blocked,height});
+})();
