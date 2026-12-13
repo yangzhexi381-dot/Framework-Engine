@@ -4,6 +4,17 @@ import { hostedValley } from './hosted-atlas-valley.mjs';
 const filmGrade = `
         if(film>0.){
           vec3 base=texture2D(image,point).rgb;
+          // Suppress subpixel foliage shimmer only at high-contrast edges.
+          if(film>1.5&&radius<=.01){
+            vec2 delta=texel*.56;
+            vec3 nw=texture2D(image,point-delta).rgb;
+            vec3 se=texture2D(image,point+delta).rgb;
+            vec3 sw=texture2D(image,point+vec2(-delta.x,delta.y)).rgb;
+            vec3 ne=texture2D(image,point+vec2(delta.x,-delta.y)).rgb;
+            vec3 avg=(nw+se+sw+ne)*.25;
+            float contrast=length(base-avg);
+            c.rgb=mix(base,avg,.74*smoothstep(.018,.19,contrast));
+          }
           vec3 glow=vec3(0.);
           float contact=0.;
           for(int j=0;j<4;j++){
@@ -18,7 +29,7 @@ const filmGrade = `
             glow+=light*smoothstep(.68,1.,max(light.r,max(light.g,light.b)));
           }
           float lum=dot(base,vec3(.2126,.7152,.0722));
-          float dusk=(1.-smoothstep(.07,.48,lum))*film;
+          float dusk=(1.-smoothstep(.07,.48,lum))*min(1.,film);
           float bright=smoothstep(.17,.76,lum);
           c.rgb*=1.-.048*contact*film;
           c.rgb=mix(c.rgb,c.rgb*shadowTint+dusk*.008,.44*dusk);
@@ -265,7 +276,7 @@ export function hostedAtlasFilm(source) {
       const grade=feFilm()&&!Sr&&ds!=="low";
       if(!grade&&!aperture){Ft.render(cs,St);feFilmDraws=Ft.info.render.calls;feFilmTriangles=Ft.info.render.triangles;return}
       const tint=feFilmTints[xt]||feFilmTints.train;
-      Ra.uniforms.film.value=grade?1:0;
+      Ra.uniforms.film.value=grade?(valleyActive()&&["departure","fields","train"].includes(xt)?2:1):0;
       Ra.uniforms.shadowTint.value.set(...tint[0]);Ra.uniforms.lightTint.value.set(...tint[1]);
       Ra.uniforms.focus.value=Number(we("focus").value);Ra.uniforms.strength.value=aperture;
       Ra.uniforms.farPlane.value=St.far;
