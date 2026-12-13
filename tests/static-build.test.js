@@ -35,6 +35,16 @@ test('static build preserves the demo route and local module graph without publi
       assert.ok((await stat(path.join(output, 'studio/worlds', world, 'index.html'))).isFile());
       assert.ok((await stat(path.join(output, 'media', world + '.webp'))).isFile());
     }
+    const atlasPath = path.join('studio/worlds/dream-atlas', 'index.html');
+    const atlas = await readFile(path.join(output, atlasPath), 'utf8');
+    const atlasOriginal = await readFile(path.join(projectRoot, 'site', atlasPath), 'utf8');
+    assert.match(atlas, /feAtlasLegacyMode/);
+    assert.match(atlas, /feAtlasMaterial\(r,"terrazzo",/);
+    assert.match(atlas, /feAtlasMaterial\(r,"frost",/);
+    assert.match(atlas, /feRailWood/);
+    assert.doesNotMatch(atlasOriginal, /feAtlasLegacyMode/);
+    assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 15000,
+      'hosted mode stays compact without image downloads');
     const citySource = path.join('studio/worlds/two-seventeen', 'index.html');
     const cityHosted = await readFile(path.join(output, citySource), 'utf8');
     assert.match(cityHosted, /lightbound-east-quay/);

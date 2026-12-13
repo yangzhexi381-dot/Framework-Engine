@@ -1,3 +1,4 @@
+import { hostedAtlasMaterials } from './hosted-atlas-materials.mjs';
 import { hostedNightArrival } from './hosted-night-arrival.mjs';
 import { studioStops } from '../site/studio/worlds/dream-atlas/catalog.js';
 
@@ -37,7 +38,7 @@ export function hostedAtlas(source) {
     }
     pf(!1,Bl);
   }`);
-  return source.slice(0, intro) + html;
+  return hostedAtlasMaterials(source.slice(0, intro) + html);
 }
 
 // Apply the portal preference only to vertical one-finger look. No pointer
