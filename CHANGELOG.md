@@ -1,6 +1,12 @@
 # 版本记录
 
-## Unreleased · Narrative Archive first slice
+## Unreleased · Narrative Archive catalogue and local shelves
+
+- Open and return from the existing public Story adaptation through a stable work entry.
+- Keep multiple private copies with search, per-copy progress and deletion, and local backup/restore.
+- Migrate the old single copy without modifying the original file.
+
+## Narrative Archive first slice
 
 - Retain `#index` as the Navigation Terminal and add the independent `#archive` workspace.
 - Move exploration records and favorites management to the archive; add private local TXT/Markdown reading and resume.

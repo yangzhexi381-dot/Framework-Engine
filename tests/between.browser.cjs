@@ -240,7 +240,7 @@ async function nativeArchive(page) {
   assert.equal(await body.textContent(), fixture);
   assert.equal(await body.locator('script').count(), 0);
   await body.evaluate(node => { node.scrollTop = 240; });
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('fe-narrative-local-v1-position'))?.progress === 240);
+  await page.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('fe-narrative-positions-v2') ?? '{}')).includes(240));
   await page.reload();
   await dialog.waitFor();
   assert.equal(await body.textContent(), fixture);
@@ -262,6 +262,63 @@ async function nativeArchive(page) {
   await page.locator('[data-state="ready"]').waitFor();
   assert.deepEqual(await page.evaluate(() => history.state.between.pose), pose);
   assert.equal(manuscriptRequests, 0);
+}
+
+async function fullArchive(page) {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('fixture-seeded')) return;
+    localStorage.setItem('fixture-seeded', 'yes');
+    localStorage.setItem('fe-narrative-local-v1', JSON.stringify({
+      version: 1, id: 'legacy-demo', title: '旧版虚构.txt', text: '虚构旧版\n'.repeat(120)
+    }));
+    localStorage.setItem('fe-narrative-local-v1-position', JSON.stringify({ id: 'legacy-demo', progress: 210 }));
+    localStorage.setItem('unconditional_traitor_illustrated_autosave_v1', 'test-only independent key');
+  });
+  await page.goto(new URL('#archive', target).href);
+  await page.reload();
+  const dialog = page.getByRole('dialog', { name: '叙事档案馆' });
+  const body = dialog.locator('#archive-text');
+  await dialog.locator('#archive-title').getByText('旧版虚构.txt').waitFor();
+  assert.equal(await body.evaluate(node => node.scrollTop), 210);
+  const input = dialog.locator('#archive-import');
+  const fixture = { name: '另一个虚构.txt', mimeType: 'text/plain', buffer: Buffer.from('独特正文内容') };
+  await input.setInputFiles(fixture);
+  await dialog.getByText('已导入，仅保存在当前浏览器。').waitFor();
+  await input.setInputFiles({ ...fixture, name: '文件别名.txt' });
+  await dialog.getByText(/没有重复添加/).waitFor();
+  const shelf = dialog.locator('#archive-shelf');
+  assert.equal(await shelf.getByRole('button').count(), 2);
+  await dialog.locator('#archive-search').fill('旧版');
+  await shelf.getByRole('button', { name: '旧版虚构.txt' }).click();
+  assert.equal(await shelf.getByRole('button').count(), 1);
+  assert.equal(await body.evaluate(node => node.scrollTop), 210);
+  await dialog.getByText('本地备份', { exact: true }).click();
+  const download = page.waitForEvent('download');
+  await dialog.locator('#archive-backup').click();
+  const backup = await (await download).path();
+  page.on('dialog', popup => popup.accept());
+  await dialog.locator('#archive-remove').click();
+  await dialog.getByText('已删除该本地副本。').waitFor();
+  let storage = await page.evaluate(() => JSON.stringify(localStorage));
+  assert.ok(!storage.includes('虚构旧版'));
+  assert.ok(storage.includes('test-only independent key'));
+  await dialog.locator('#archive-restore').setInputFiles(backup);
+  await dialog.getByText('已恢复本地书架。').waitFor();
+  assert.equal(await body.evaluate(node => node.scrollTop), 210);
+  await dialog.getByRole('link', { name: '《无条件内鬼》', exact: true }).click();
+  const link = dialog.getByRole('link', { name: '打开互动小说' });
+  await link.waitFor();
+  await page.waitForURL('**/#archive=NA-006');
+  await page.reload();
+  await link.click();
+  await page.waitForURL('**/playground/story.html?from=archive');
+  await page.locator('#newBtn').waitFor();
+  await page.locator('#story-archive-return').click();
+  await page.waitForURL('**/#archive=NA-006');
+  await dialog.getByRole('link', { name: '← 藏书厅' }).click();
+  await page.waitForURL('**/#archive');
+  await body.waitFor();
+  assert.equal(await body.evaluate(node => node.scrollTop), 210);
 }
 
 async function archiveMobile(page) {
@@ -310,6 +367,7 @@ async function fallback(page) {
     await monitor(browser, {}, journal);
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, nativeArchive);
     await monitor(browser, { ...devices['Pixel 7'] }, archiveMobile);
+    await monitor(browser, {}, fullArchive);
     await monitor(browser, {}, fallback);
     await monitor(browser, { javaScriptEnabled: false }, async page => {
       await page.getByRole('link', { name: '进入梦境群落' }).waitFor();

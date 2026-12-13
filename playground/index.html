@@ -8,8 +8,8 @@
   <link rel="canonical" href="https://yangzhexi381-dot.github.io/Framework-Engine/">
   <title>The Between｜Framework Engine</title>
   <link rel="stylesheet" href="./portal.css?v=7">
-  <link rel="stylesheet" href="./between/between.css?v=6.0">
-  <script type="module" src="./between/app.js?v=6.0"></script>
+  <link rel="stylesheet" href="./between/between.css?v=6.1">
+  <script type="module" src="./between/app.js?v=6.1"></script>
   <noscript><style>#index {display:block;position:relative;height:auto;overflow:visible} .between {display:none} body {overflow:auto}</style></noscript>
 </head>
 <body>
@@ -166,14 +166,33 @@
         <div><p lang="en">The Between / Narrative Archive</p><h2 id="archive-heading" tabindex="-1">叙事档案馆</h2></div>
         <button id="close-archive" type="button">返回</button>
       </header>
-      <section aria-labelledby="local-reading-heading">
+      <section id="archive-public" aria-labelledby="archive-works-heading">
+        <h3 id="archive-works-heading">已开放作品</h3>
+        <ul id="archive-works"></ul>
+      </section>
+      <section id="archive-work-detail" aria-labelledby="archive-work-title" hidden>
+        <p><a href="#archive" id="archive-work-back">← 藏书厅</a></p>
+        <h3 id="archive-work-title" tabindex="-1"></h3>
+        <p>现有公开版本：互动视觉小说。私人原稿不会在这里公开。</p>
+        <p><a id="archive-work-launch">打开互动小说</a></p>
+      </section>
+      <section id="archive-local" aria-labelledby="local-reading-heading">
         <h3 id="local-reading-heading">本地阅览台</h3>
-        <p>导入一份 UTF-8 文本（TXT 或 Markdown，最大 512 KiB）。原稿不上传，原文件不会被修改；下一次成功导入将更换此阅览台的副本。</p>
+        <p>导入 UTF-8 TXT 或 Markdown（每份最多 512 KiB，书架最多约 2 MiB）。只存当前浏览器，不上传、不修改原文件。</p>
         <label for="archive-import">选择本地原稿</label>
         <input id="archive-import" type="file" accept=".txt,.md,.markdown,text/plain,text/markdown">
+        <label>搜索书架正文或标题 <input id="archive-search" type="search"></label>
+        <div id="archive-shelf" class="archive-shelf" aria-label="本地原稿"></div>
+        <details class="archive-backup-tools">
+          <summary>本地备份</summary>
+          <p>备份含原稿正文，请妥善保管。</p>
+          <button id="archive-backup" type="button">下载私人书架备份</button>
+          <label>恢复私人书架 <input id="archive-restore" type="file" accept=".json,application/json"></label>
+        </details>
         <p id="archive-status" role="status"></p>
         <section id="archive-reading" aria-labelledby="archive-title" hidden>
-          <h4 id="archive-title"></h4>
+          <h4 id="archive-title" tabindex="-1"></h4>
+          <button id="archive-remove" type="button">删除此本地副本</button>
           <pre id="archive-text" tabindex="0" aria-label="原稿正文"></pre>
         </section>
       </section>

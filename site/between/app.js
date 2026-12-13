@@ -1,6 +1,7 @@
 import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=51';
 
-import { bindArchive } from './archive.js?v=1';
+import { bindArchive } from './archive.js?v=2';
+import { archiveWorks, validateArchiveWorks } from './archive-catalog.js?v=1';
 import { bindVisits } from './visits.js?v=5';
 
 const byId = id => document.getElementById(id);
@@ -18,6 +19,9 @@ const index = byId('index');
 const archive = byId('narrative-archive');
 const reader = bindArchive(archive);
 const archiveRoute = '#archive';
+const workRoute = id => '#archive=' + id;
+const archiveWork = (hash = location.hash) => archiveWorks.find(work => hash === workRoute(work.id));
+const inArchive = () => location.hash === archiveRoute || Boolean(archiveWork());
 const openIndex = byId('open-index');
 const closeIndex = byId('close-index');
 const indexSearch = byId('index-search');
@@ -43,6 +47,36 @@ function destinationLink(link, world) {
   }
 }
 for (const link of index.querySelectorAll('a[data-world]')) destinationLink(link, link.dataset.world);
+validateArchiveWorks(archiveWorks, spaces, appLinks);
+const works = byId('archive-works');
+for (const work of archiveWorks) {
+  const link = document.createElement('a');
+  link.href = workRoute(work.id);
+  link.textContent = spaces[work.adaptation].name;
+  link.addEventListener('click', event => {
+    if (modifiedClick(event)) return;
+    event.preventDefault();
+    openArchive(null, workRoute(work.id));
+  });
+  const item = document.createElement('li');
+  item.append(link, ' · 互动视觉小说');
+  works.append(item);
+}
+
+function showArchiveWork() {
+  const work = archiveWork();
+  const showingWork = Boolean(work);
+  for (const id of ['archive-public', 'archive-local', 'journal']) byId(id).hidden = showingWork;
+  byId('archive-work-detail').hidden = !showingWork;
+  if (!work) { reader.restoreProgress(); return; }
+  const entry = spaces[work.adaptation];
+  byId('archive-work-title').textContent = entry.name;
+  const launch = byId('archive-work-launch');
+  const href = new URL(appHref(entry), location.href);
+  href.searchParams.set('from', 'archive');
+  launch.href = href;
+  destinationLink(launch, entry.app);
+}
 document.addEventListener('click', event => {
   const link = event.target.closest('a[data-world]');
   if (link && !event.defaultPrevented) {
@@ -149,12 +183,14 @@ function setHistory(method, url = location.href, extra = {}) {
   history[method]({ ...history.state, ...extra, between: { id, pose, layer: selectedLayer } }, '', url);
 }
 
-function openArchive(tab) {
-  if (location.hash === archiveRoute) return;
+function openArchive(tab, route = archiveRoute) {
+  if (location.hash === route) return;
   save();
-  setHistory('pushState', archiveRoute, { archiveFrom: location.hash || '#index' });
+  reader.saveProgress();
+  setHistory('pushState', route, { archiveFrom: location.hash || `#space=${id}` });
   if (tab === 'journal') byId('journal').open = true;
   setMode(document.body.dataset.mode);
+  if (archiveWork()) byId('archive-work-title').focus({ preventScroll: true });
 }
 
 function closeArchive() {
@@ -162,7 +198,7 @@ function closeArchive() {
   reader.saveProgress();
   if (history.state?.archiveFrom) history.back();
   else {
-    setHistory('replaceState', '#index', { archiveFrom: null });
+    setHistory('replaceState', archiveWork() ? archiveRoute : '#index', { archiveFrom: null });
     restore();
   }
 }
@@ -175,6 +211,11 @@ for (const link of document.querySelectorAll('[data-open-archive]')) {
   });
 }
 byId('close-archive').addEventListener('click', closeArchive);
+byId('archive-work-back').addEventListener('click', event => {
+  if (modifiedClick(event)) return;
+  event.preventDefault();
+  closeArchive();
+});
 archive.addEventListener('cancel', event => {
   event.preventDefault();
   closeArchive();
@@ -186,7 +227,7 @@ function save() {
 
 function moveTo(room) {
   save();
-  const fromArchive = location.hash === archiveRoute;
+  const fromArchive = inArchive();
   id = room;
   visits.room(room);
   pose = spaces[room].arrival;
@@ -209,7 +250,7 @@ function restore() {
   if (id !== previousRoom || !previousPose || pose.some((value, i) => value !== previousPose[i])) {
     scene?.position(id, pose);
   }
-  const hash = location.hash === archiveRoute ? history.state?.archiveFrom ?? '#index' : location.hash;
+  const hash = inArchive() ? history.state?.archiveFrom ?? '#index' : location.hash;
   const section = index.querySelectorAll('[data-index-group]');
   const match = Array.from(section).find(group => '#' + group.id === hash && group.id);
   if (match) selectLayer(match.dataset.indexLayer);
@@ -225,12 +266,13 @@ function setMode(mode) {
   closeIndex.textContent = viewport.dataset.state === 'unavailable' ? '空间导航' : '返回探索';
   document.body.dataset.mode = mode;
   const showingIndex = mode === 'index';
-  const showingArchive = location.hash === archiveRoute;
+  const showingArchive = inArchive();
   byId('spatial-viewer').inert = showingIndex || showingArchive;
   scene?.setPaused(showingIndex || showingArchive);
+  if (showingArchive) showArchiveWork();
   if (showingArchive && !archive.open) {
     archive.showModal();
-    byId('archive-heading').focus({ preventScroll: true });
+    byId(archiveWork() ? 'archive-work-title' : 'archive-heading').focus({ preventScroll: true });
     reader.restoreProgress();
   } else if (!showingArchive && archive.open) {
     reader.saveProgress();
@@ -414,7 +456,7 @@ function stopScene(state, message) {
 }
 
 async function startScene() {
-  if (scene || loading || document.body.dataset.mode === 'index' || location.hash === archiveRoute) return;
+  if (scene || loading || document.body.dataset.mode === 'index' || inArchive()) return;
   loading = true;
   display('loading', '正在打开中界……');
   try {
