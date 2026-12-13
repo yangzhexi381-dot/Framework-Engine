@@ -10,7 +10,10 @@ export function engine(canvas, stick) {
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
   const camera = new T.PerspectiveCamera(68, 1, 0.035, 130);
-  let scene,
+  let connected,
+    notifyZone,
+    lastZone,
+    scene,
     water,
     animate,
     zone,
@@ -41,6 +44,8 @@ export function engine(canvas, stick) {
     camera.updateProjectionMatrix();
   }
   function dispose() {
+    connected?.dispose();
+    connected = null;
     scene?.userData.release?.();
     water?.dispose();
     water = null;
@@ -107,7 +112,29 @@ export function engine(canvas, stick) {
     resize();
     draw();
   }
+  async function loadConnected(quality, pose, zoneChanged, start) {
+    pause(true);
+    target = null;
+    dispose();
+    const { connectedWorld } = await import('./continuous.js');
+    scene = new T.Scene();
+    scene.add(new T.HemisphereLight(0xd9e6ff,0x7b625d,1.14));
+    high = quality;
+    zone = 'connected';
+    lastZone = null;
+    notifyZone = zoneChanged;
+    reset();
+    renderer.shadowMap.enabled = false;
+    connected = connectedWorld(scene, high);
+    const valid = pose?.length === 4 && pose.every(Number.isFinite) &&
+      connected.allowed(pose[0],pose[1]) && Math.abs(pose[3])<=1.48;
+    camera.position.set(valid?pose[0]:start[0],1.57,valid?pose[1]:start[1]);
+    if(valid) [heading,pitch] = pose.slice(2);
+    resize();
+    draw();
+  }
   function allowed(x, z) {
+    if(connected) return connected.allowed(x,z);
     if (water) {
       if (z > 2.45 || (zone === 'alley' && z < -25)) return false;
       if (z > -27) return Math.abs(x - bend(z)) < 0.99;
@@ -128,8 +155,14 @@ export function engine(canvas, stick) {
     previous = signature;
     lastWater = clock;
     camera.rotation.set(pitch, -heading, 0, 'YXZ');
-    animate?.(camera, clock);
-    water?.update(clock);
+    if(connected) {
+      connected.draw(camera,renderer);
+      const current=connected.at(camera.position.z);
+      if(lastZone!==current.id) { lastZone=current.id; notifyZone?.(current); }
+    } else {
+      animate?.(camera, clock);
+      water?.update(clock);
+    }
     renderer.render(scene, camera);
   }
   let target = null;
@@ -137,7 +170,7 @@ export function engine(canvas, stick) {
     if (paused || document.hidden) return;
     frame = requestAnimationFrame(loop);
     if (now - last < (high ? 16 : 32)) return;
-    const dt = Math.min(0.08, (now - last) * 0.001);
+    const dt = Math.min(connected ? .26 : .08, (now - last) * 0.001);
     last = now;
     const k = (a, b) => +(keys.has(a) || keys.has(b));
     const f = (axis.forward || 0) + k('w', 'arrowup') - k('s', 'arrowdown');
@@ -154,8 +187,12 @@ export function engine(canvas, stick) {
       if (allowed(x, p.z)) p.x = x;
       if (allowed(p.x, z)) p.z = z;
     }
-    if (allowed(p.x + dx, p.z)) p.x += dx;
-    if (allowed(p.x, p.z + dz)) p.z += dz;
+    const slices=connected?Math.max(1,Math.ceil(dt/.043)):1;
+    for(let i=0;i<slices;i++) {
+      const sx=dx/slices,sz=dz/slices;
+      if (allowed(p.x+sx,p.z)) p.x+=sx;
+      if (allowed(p.x,p.z+sz)) p.z+=sz;
+    }
     if (!frozen) clock += dt;
     draw(false);
   }
@@ -221,6 +258,7 @@ export function engine(canvas, stick) {
   }
   return {
     load,
+    loadConnected,
     pause,
     reset,
     follow: (z) => {

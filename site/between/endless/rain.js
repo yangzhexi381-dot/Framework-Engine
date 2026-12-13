@@ -107,7 +107,7 @@ function garden(s, x, z, side, tree) {
 
 export function alley(s, roads) {
   const { box, cyl, light, put, r, scene, high } = s;
-  for (let i = 0; i < 10; i++) {
+  for (let i = s.connected && roads ? 9 : 0; i < 10; i++) {
     const z = 1.5 - i * 3;
     for (const side of [-1, 1]) {
       const x = bend(z) + side * 1.94,
@@ -143,8 +143,9 @@ export function alley(s, roads) {
         );
     }
   }
-  box('brick', 0x886e5a, 0, 4, 3.3, 6, 8, 0.6);
+  if(!s.connected) box('brick', 0x886e5a, 0, 4, 3.3, 6, 8, 0.6);
   if (!roads) {
+    if(s.connected) return;
     const glow = new T.Sprite(
       new T.SpriteMaterial({
         map: s.texture('glow'),
@@ -193,6 +194,8 @@ export function alley(s, roads) {
         );
     }
     kit.box('plain', 0x151e2c, 0, 0.061, 0, 3, 0.12, 10);
+    if(s.connected)for(const side of [-1,1])
+      kit.box('stone',0x4c5264,side*3.7,-.034,0,4.43,.064,10);
     for (const side of [-1, 1]) {
       kit.box('plain', 0x172131, side * 25.98, 0.053, 0, 40, 0.106, 10);
       for (let j = 0; j < 24; j++) {

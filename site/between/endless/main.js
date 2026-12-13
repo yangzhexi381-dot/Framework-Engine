@@ -1,4 +1,5 @@
 import { work } from './work.js';
+import { sections } from './world-layout.js';
 import { setupReader, chapterText } from './reader.js';
 
 import { sequence, step, track, transitions } from './narrative.js';
@@ -70,6 +71,7 @@ function home() {
   pause();
   canvas.hidden = $('hud').hidden = true;
   $('cover').hidden = false;
+  $('hud').classList.remove('spatial-world');
   for (const b of $('gallery').children) b.title = state.visits?.[b.dataset.id] ? '已到访' : '自由探索';
   audio.pause();
   ambient?.suspend();
@@ -165,6 +167,7 @@ async function visit(n, kind, pose, i = 0, force = false) {
     $('cover').hidden = true;
     canvas.hidden = interlude;
     $('hud').hidden = false;
+    $('hud').classList.remove('spatial-world');
     $('hud').classList.toggle('interlude', interlude);
     $('story').hidden = !journey;
     if (!journey || interlude || !force) collapsed = false;
@@ -206,6 +209,46 @@ function advance(direction) {
     save();
   } else visit(n, 'journey', undefined, i);
 }
+async function exploreWorld(n=1,pose) {
+  if(busy)return;
+  const start=sections.find(c=>c.chapter===n)??sections[0];
+  busy=true;
+  game?.pause(true);
+  $('loading').hidden=false;
+  $('loading').textContent='ENDLESS　 ·　 正在进入';
+  try {
+    if(!canvas.getContext('webgl2',{antialias:true})) {
+      preview(start.chapter,'WebGL 2 不可用，显示运行截图');
+      return;
+    }
+    game??=(await import('./engine.js')).engine(canvas,$('stick'));
+    active=true;
+    mode='world';
+    chapter=start.chapter;
+    $('cover').hidden=true;
+    canvas.hidden=$('hud').hidden=false;
+    $('hud').classList.remove('interlude');
+    $('hud').classList.add('spatial-world');
+    $('story').hidden=$('marker').hidden=true;
+    for(const id of ['quality','reset','photo','stick']) $(id).hidden=false;
+    $('quality').textContent='画质 · '+(high?'高':'低');
+    await game.loadConnected(high,pose,(section)=>{
+      chapter=section.chapter;
+      const name=work.scenes[section.id][0];
+      $('label').textContent=$('place').textContent=name;
+      document.body.dataset.endlessPlace=section.id;
+    },[start.x,start.z]);
+  } catch(error) {
+    console.error(error);
+    preview(start.chapter,'空间漫游加载失败，显示运行截图');
+  } finally {
+    busy=false;
+    $('loading').hidden=true;
+    pause();
+    save();
+  }
+}
+$('connected').onclick=()=>exploreWorld();
 $('journey').onclick = () => {
   automatic = true;
   follow = !reduced;
@@ -223,7 +266,8 @@ $('resume').hidden = !info(state.chapter) && state.chapter !== 11;
 $('resume').onclick = () => {
   automatic = state.automatic ?? true;
   follow = !reduced && (state.follow ?? true);
-  visit(state.chapter, state.mode, state.pose, state.index);
+  if(state.mode==='world') exploreWorld(state.chapter,state.pose);
+  else visit(state.chapter, state.mode, state.pose, state.index);
 };
 let lastTick = performance.now();
 setInterval(() => {
@@ -297,7 +341,8 @@ $('reset').onclick = () => {
 $('quality').onclick = () => {
   high = !high;
   $('menu').close();
-  visit(chapter, mode, game.pose(), index, true);
+  if(mode==='world') exploreWorld(chapter,game.pose());
+  else visit(chapter, mode, game.pose(), index, true);
 };
 $('music').onchange = (e) => {
   const file = e.target.files[0];
@@ -366,7 +411,7 @@ setInterval(save, 6000);
 // Labels are optional. They never advance the book or expose later chapters.
 const marker = $('marker');
 setInterval(() => {
-  if (!active || inStory() || busy || photo || document.querySelector('dialog[open]')) return;
+  if (!active || mode==='world' || inStory() || busy || photo || document.querySelector('dialog[open]')) return;
   const [x, z] = game.pose(),
     id = key(chapter);
   const theatre = id === 'theatre' || id === 'backstage';
