@@ -3,7 +3,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>无尽 · ENDLESS — HCHO.x</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
   <link rel="stylesheet" href="reader.css" />
   <body>
     <canvas hidden aria-label="第一人称观察"></canvas>
@@ -41,7 +41,10 @@
       </section>
       <button id="marker" hidden></button>
       <div id="stick"><i></i></div>
-      <footer><button id="photo">摄影</button><button id="read">原文</button></footer>
+      <footer>
+        <button id="captions" hidden aria-controls="story">收起字幕</button><button id="photo">摄影</button
+        ><button id="read">原文</button>
+      </footer>
     </div>
     <div id="camera" hidden>
       <label>视角 <input id="zoom" type="range" min="32" max="92" value="68" /></label>
@@ -52,7 +55,9 @@
     <dialog id="menu">
       <small>ENDLESS　 /　 暂停</small>
       <h2 id="place"></h2>
-      <p>连播时沿路线缓步前进。手动行走接管移动，文字仍可连播。空格暂停，上一段与下一段可随时回看或快进。</p>
+      <p>
+        连播时沿路线缓步前进。手动行走接管移动，文字仍可连播。轻点字幕或按空格暂停，收起字幕可停留在当前段落。上一段与下一段可随时回看或快进。
+      </p>
       <p>WASD 或方向键行走，拖动画面观察。手机左手摇杆移动，右手滑动转向。摄影隐藏后轻点画面恢复。</p>
       <div class="row">
         <button id="quality"></button><button id="reset">视角复位</button
@@ -70,6 +75,6 @@
       <button>返回</button>
     </dialog>
     <div id="loading" hidden>ENDLESS　 ·　 正在进入</div>
-    <script type="module" src="main.js"></script>
+    <script type="module" src="main.js?v=2"></script>
   </body>
 </html>
