@@ -1,14 +1,14 @@
 import { stickVector } from './joystick.js';
 import { lookAngles } from './look.js';
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js?v=51';
-import { contains, passage } from './network.js?v=51';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=52';
+import { contains, passage } from './network.js?v=52';
 
 const movementKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'
 ]);
 
-export function createScene({ host, stick, low, invertTouch, onPose, onEnter, onTarget, onLost }) {
+export function createScene({ host, stick, low, sky, invertTouch, onPose, onEnter, onTarget, onLost }) {
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', '第一人称探索空间');
@@ -26,10 +26,12 @@ export function createScene({ host, stick, low, invertTouch, onPose, onEnter, on
   const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 85);
   camera.rotation.order = 'YXZ';
   const sceneAssets = buildArchitecture(scene);
+  sceneAssets.setSky(sky);
   const keys = new Set();
   const controller = new AbortController();
   const raycaster = new THREE.Raycaster();
   let room;
+  let nearStreet;
   let x;
   let z;
   let floor = 0;
@@ -113,6 +115,12 @@ export function createScene({ host, stick, low, invertTouch, onPose, onEnter, on
     }
     camera.position.set(x, floor + 1.65, z);
     camera.rotation.set(pitch, -heading, 0);
+    const showStreet = room === 'west' || room === 'station' || (room === 'threshold' && z < -6);
+    if (nearStreet !== showStreet) {
+      nearStreet = showStreet;
+      renderer.shadowMap.needsUpdate = !low;
+    }
+    sceneAssets.detail(room, low, nearStreet);
     renderer.render(scene, camera);
     onPose(room, [x, z, heading], floor);
     last = move || strafe || turn ? time : 0;
@@ -242,6 +250,11 @@ export function createScene({ host, stick, low, invertTouch, onPose, onEnter, on
       paused = value;
       if (paused) halt();
       else schedule();
+    },
+    setSky(value) {
+      sceneAssets.setSky(value);
+      setShadows();
+      schedule();
     },
     setQuality(value) {
       low = value;

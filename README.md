@@ -1,6 +1,8 @@
-# Framework Engine v0.5.0 · Spatial Continuity
+# Framework Engine v0.5.1 · The Living Threshold
 
 Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、管理依赖和状态、交换事件、保存 JSON 数据由 FE 提供。知识、科学模型和叙事规则由各领域应用维护。
+
+[站西街](https://yangzhexi381-dot.github.io/Framework-Engine/#space=west) 从中央车站西侧出站，沿石街步行至钟楼。右上角可选择暮蓝时分或雨后晴日。沿原路返回站厅即可登车。商铺与上层连桥仅供观察。
 
 ## 永光列车与触屏视角
 

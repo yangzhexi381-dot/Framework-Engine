@@ -1,5 +1,5 @@
 import { createJsonDocument } from '../src/data/json-document.js';
-import { rooms } from './network.js?v=5';
+import { rooms } from './network.js?v=52';
 
 const empty = () => ({ version: 1, room: 'threshold', visited: [], favorites: [] });
 

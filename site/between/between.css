@@ -119,3 +119,4 @@
 .archive-shelf button { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
 .archive-shelf button[aria-pressed="true"] { outline: 2px solid #e9c59c; outline-offset: 1px; }
 .archive-backup-tools { margin-block: .75rem; }
+#street-sky { font: inherit; color: #34443f; border: 1px solid #a3afa4; background: #fafaf4; border-radius: 5px; padding: 0 .5rem; min-height: 42px; }

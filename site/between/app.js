@@ -1,8 +1,8 @@
-import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=51';
+import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=52';
 
 import { bindArchive } from './archive.js?v=2';
 import { archiveWorks, validateArchiveWorks } from './archive-catalog.js?v=1';
-import { bindVisits } from './visits.js?v=5';
+import { bindVisits } from './visits.js?v=52';
 
 const byId = id => document.getElementById(id);
 const host = byId('scene-host');
@@ -111,6 +111,13 @@ function remember(name, value) {
 let sessionIntroSeen = stored('intro') === 'seen';
 const mobile = matchMedia('(pointer: coarse)').matches;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const climate = byId('street-sky');
+climate.value = stored('sky') === 'sun' ? 'sun' : 'blue';
+climate.onchange = () => {
+  remember('sky', climate.value);
+  scene?.setSky(climate.value);
+  hud.open = false;
+};
 const touchToggle = byId('touch-pitch');
 let inverted = stored('touchPitch') === 'reverse';
 function showPitch() {
@@ -369,10 +376,10 @@ function bindIndex() {
 }
 
 function renderMap() {
-  const short = { threshold: '大厅', station: '车站', institute: '研究所', archive: '档案馆' };
-  const width = 54;
+  const short = { threshold: '大厅', station: '车站', institute: '研究所', archive: '档案馆', west: '站西街' };
+  const width = 68;
   const depth = 36;
-  const minX = -27;
+  const minX = -41;
   const minZ = -24;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', `${minX} ${minZ} ${width} ${depth}`);
@@ -396,7 +403,8 @@ function renderMap() {
     mapButtons.set(room, button);
     plan.append(button);
   }
-  for (const { gate } of outgoing('threshold')) {
+  const gates = new Set(rooms.flatMap(([id]) => outgoing(id).map(edge => edge.gate).filter(Boolean)));
+  for (const gate of gates) {
     const door = document.createElementNS(svg.namespaceURI, 'line');
     const [a, b] = gate.span;
     const coords = gate.axis === 'x' ? [gate.position, a, gate.position, b] : [a, gate.position, b, gate.position];
@@ -422,6 +430,7 @@ function display(state, message = '') {
   viewport.dataset.state = state;
   const ready = state === 'ready';
   qualityToggle.hidden = !ready;
+  climate.hidden = !ready;
   touchToggle.hidden = !ready;
   if (!ready) hint.hidden = true;
   help.hidden = !ready;
@@ -460,8 +469,9 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=5.3');
+    const { createScene } = await import('./scene.js?v=52');
     scene = createScene({
+      sky: climate.value,
       host, stick, low, invertTouch: () => inverted,
       onPose(room, current, floor) {
         id = room;
