@@ -28,13 +28,20 @@
   // All visible barriers and walking restrictions use the same coordinates.
   const obstacles=Object.freeze([
     rect(-8,8,-119,-103), // central garden
-    rect(-25,-14,-120,-106), // closed residential pavilion
+    // Pavilion perimeter and stair rails: the only roof entrance is the west landing.
+    rect(-25,-14,-120,-119.8),rect(-25,-14,-106.2,-106),
+    rect(-14.2,-14,-120,-106),rect(-25,-24.8,-120,-115),
+    rect(-25,-24.8,-112,-106),
+    rect(-28.9,-28.6,-135,-112),rect(-25.5,-25.2,-135,-115),
+    rect(-28.9,-25,-112.2,-112),
+
     rect(14,14.36,-118,-114),rect(14,14.36,-110,-106), // shop entrance gap
     rect(24,24.36,-118,-106),rect(14,24.36,-118,-117.64),rect(14,24.36,-106.36,-106),
     rect(20.8,23.4,-115.7,-114.7),rect(20.8,23.4,-112.7,-111.7),
     rect(20.8,23.4,-109.7,-108.7),rect(16.2,19.2,-117.1,-116.1), // shelves & counter
     rect(-30,-2.3,-148,-138),rect(2.3,30,-148,-138), // river, bridge gap
-    rect(-2.3,-2.05,-148,-138),rect(2.05,2.3,-148,-138)
+    rect(-2.3,-2.05,-148,-138),rect(2.05,2.3,-148,-138),
+    ...[-20,-13,13,20].map(x=>rect(x-1,x+1,-133.3,-132.75))
   ]);
   function blocked(x,z){
     return !(Math.abs(x)<=6.25&&z>=-90&&z<=17.85 ||
@@ -42,8 +49,16 @@
       Math.abs(x)<=1.99&&z>=-148.2&&z<=-137.7 ||
       Math.abs(x)<=29.6&&z>=-156.6&&z<=-148.1);
   }
+
+  // Stairs and rooftop are a height field over an enclosed, connected walkway.
+  function height(x,z){
+    if(x>=-25&&x<=-14&&z>=-120&&z<=-106)return 6.61;
+    if(x>=-28.6&&x<=-25&&z>=-115&&z<=-112)return 6.61;
+    if(x>=-28.6&&x<=-25.5&&z>=-135&&z<=-115)return Math.min(6.61,Math.max(0,Math.ceil((z+135)/20*34)*6.61/34));
+    return 0;
+  }
   function create(THREE,group,quality) {
-    const materials=new Map(),branches=[],leaves=[];
+    const materials=new Map(),branches=[],leaves=[],treeSolids=[];
     const mat=(color,roughness=.86)=>{
       const key=color+':'+roughness;
       if(!materials.has(key))materials.set(key,new THREE.MeshStandardMaterial({color,roughness}));
@@ -85,7 +100,7 @@
         }
       }
     }
-    function tree(x,z){const plan=treePlan(x,z,detail);branches.push(...plan.branches);leaves.push(...plan.leaves);}
+    function tree(x,z){const plan=treePlan(x,z,detail);branches.push(...plan.branches);leaves.push(...plan.leaves);treeSolids.push(rect(x-.25,x+.25,z-.25,z+.25));}
     function street(box){
       // Thin paving joints and curbs follow the original pedestrian strip.
       for(const side of [-1,1]){
@@ -129,6 +144,7 @@
         }
         for(let z=-116;z<=-106;z+=5)tree(side*5.8,z);
         for(let z=-133;z<=-93;z+=10){
+          if(side===-1&&z<=-113)continue;
           box(trim,side*28,.28,z,1.1,.56,2.7);
           box(earth,side*28,.59,z,.96,.10,2.5);
         }
@@ -137,7 +153,7 @@
           box(metal,x,.98,-137.5,6,.075,.075);
         }
       }
-      // Closed pavilion on the west, with actual side and roof volumes.
+      // West pavilion has a real exterior stair and a continuous roof deck.
       box(concrete,-19.5,3.2,-113,11,6.4,14);
       box(trim,-19.5,6.49,-113,11.4,.24,14.4);
       for(let z=-118;z<=-108;z+=3.3){
@@ -146,9 +162,42 @@
         box(frame,-13.98,4.55,z,.12,1.85,1.48);
         box(glass,-13.89,4.55,z,.06,1.55,1.18);
       }
+      // Stair geometry follows height(x,z), including each riser and landing.
+      const stepDepth=20/34, stepHeight=6.61/34;
+      for(let j=0;j<34;j++){
+        const z=-135+(j+.5)*stepDepth,h=(j+1)*stepHeight;
+        box(concrete,-27.05,h*.5,z,3.1,h,stepDepth+.015);
+        box(trim,-27.05,h-.027,z,3.13,.054,.09);
+        if(j%4===0)for(const side of [-1,1]){
+          const x=-27.05+side*1.54;
+          box(metal,x,h+.48,z,.075,.96,.075);
+        }
+      }
+      box(concrete,-26.8,6.48,-113.5,3.6,.26,3);
+      for(const x of [-28.6,-25.5]){
+        for(let j=0;j<34;j++){
+          const z=-135+(j+.5)*stepDepth,h=(j+1)*stepHeight;
+          box(metal,x,h+.91,z,.065,.075,stepDepth+.015);
+        }
+      }
+      box(metal,-28.6,7.06,-113.5,.08,.9,3);
+      for(const z of [-120,-106]){
+        box(trim,-19.5,6.83,z,11,.44,.14);
+        box(metal,-19.5,7.51,z,11,.06,.065);
+        for(let x=-24.5;x<=-14.5;x+=2)box(metal,x,7.16,z,.065,.72,.065);
+      }
+      box(trim,-14,6.83,-113,.14,.44,14);
+      box(metal,-14,7.51,-113,.065,.06,14);
+      for(const [z,len] of [[-117.5,5],[-109,6]]){
+        box(trim,-25,6.83,z,.14,.44,len);
+        box(metal,-25,7.51,z,.065,.06,len);
+      }
       // East convenience store: physical walls, a real open doorway, visible interior.
-      box(concrete,14.18,1.65,-116,.36,3.3,4);
-      box(concrete,14.18,1.65,-108,.36,3.3,4);
+      for(const z of [-116,-108]){
+        box(concrete,14.18,.42,z,.36,.84,4);
+        box(concrete,14.18,2.94,z,.36,.72,4);
+        for(const edge of [-1,1])box(concrete,14.18,1.7,z+edge*1.84,.36,1.72,.32);
+      }
       box(concrete,24.18,1.65,-112,.36,3.3,12);
       box(concrete,19.18,1.65,-117.82,10.36,3.3,.36);
       box(concrete,19.18,1.65,-106.18,10.36,3.3,.36);
@@ -157,10 +206,13 @@
       box(shopGlow,13.83,3.0,-112,.08,.38,3.5);
       // Glazed frontage has a transparent, walkable opening, not a texture doorway.
       const glazing=new THREE.MeshStandardMaterial({color:'#94b9c8',transparent:true,opacity:.19,roughness:.18,depthWrite:false});
-      for(const z of [-115.7,-108.3]){
+      for(const z of [-116,-108]){
         // Frame the small decorative glazing on the solid facade.
-        box(frame,13.98,1.62,z,.12,1.8,2.4);
-        box(glass,13.90,1.62,z,.06,1.55,2.13);
+        for(const edge of [-1,1]){
+          box(frame,14.05,1.7,z+edge*1.48,.11,1.7,.075);
+          box(frame,14.05,1.7+edge*.81,z,.11,.075,2.96);
+        }
+        box(glazing,14.08,1.7,z,.035,1.58,2.9);
       }
       box(glazing,14.05,2.73,-112,.04,.43,3.55);
       fill(trim,19.18,-112,9.65,11.3,.065);
@@ -178,6 +230,8 @@
       box(trim,17.7,1.13,-116.6,3.14,.12,1.12);
       box(deep,17.1,1.29,-116.6,.6,.22,.42);
       box(shopGlow,19.2,3.18,-112,3.4,.06,.14);
+      const streetLight=new THREE.PointLight('#ffcf90',9,13,2);
+      streetLight.position.set(-2.36,4.04,4.4);group.add(streetLight);lights.push(streetLight);
       const storeLight=new THREE.PointLight('#ffe6c0',26,17,2);
       storeLight.position.set(19,2.8,-112);group.add(storeLight);lights.push(storeLight);
       // River and the bridge share the obstacle coordinates above.
@@ -197,6 +251,27 @@
         box(metal,x+.75,.25,-133,.12,.5,.42);
         box(trim,x,.87,-133.23,2,.23,.10);
       }
+    }
+    const trail=[];
+    function follow(player,mesh,dt){
+      const last=trail[trail.length-1];
+      const sample={x:player.x,z:player.z};
+      if(!last||Math.hypot(last.x-sample.x,last.z-sample.z)>12){
+        trail.length=0;trail.push(sample);
+        if(Math.hypot(mesh.position.x-sample.x,mesh.position.z-sample.z)>12){
+          mesh.position.x=sample.x;mesh.position.z=sample.z;
+        }
+      }else if(Math.hypot(last.x-sample.x,last.z-sample.z)>.35)trail.push(sample);
+      if(trail.length>9){
+        const next=trail[0],dx=next.x-mesh.position.x,dz=next.z-mesh.position.z,d=Math.hypot(dx,dz);
+        if(d<.08)trail.shift();
+        else{
+          const t=Math.min(1,Math.max(0,dt)*4.6/d);
+          mesh.position.x+=dx*t;mesh.position.z+=dz*t;
+          mesh.rotation.y=Math.atan2(-dx,-dz);
+        }
+      }
+      mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
     }
     function updateLight(darkness){
       lampGlow.emissiveIntensity=.85*(1-.78*darkness);
@@ -227,7 +302,7 @@
       }
       foliage.computeBoundingSphere();group.add(foliage);
     }
-    return {facade,tree,street,expand,finish,updateLight,bounds,solids:obstacles,blocked};
+    return {facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan,bounds,obstacles,blocked});
+  window.atlasNightCity=Object.freeze({create,treePlan,bounds,obstacles,blocked,height});
 })();
