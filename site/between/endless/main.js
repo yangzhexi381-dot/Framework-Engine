@@ -1,6 +1,7 @@
 import { work } from './work.js';
-import { setupReader, excerpt } from './reader.js';
+import { setupReader, chapterText } from './reader.js';
 
+import { sequence, step, track, transitions } from './narrative.js';
 const $ = (id) => document.getElementById(id);
 const canvas = document.querySelector('canvas'),
   audio = document.querySelector('audio');
@@ -22,7 +23,12 @@ const key = (n) => work.chapters[n - 1];
 const info = (n) => work.scenes[key(n)];
 function save() {
   if (!active || photo || busy) return;
-  state = { chapter, mode, high, pose: game.pose(), visits: { ...state.visits, [key(chapter)]: true } };
+  const visits = { ...state.visits, ...(key(chapter) ? { [key(chapter)]: true } : {}) };
+  // A detour through the gallery must not overwrite a story bookmark.
+  state =
+    mode === 'free' && state.mode === 'journey'
+      ? { ...state, visits, high }
+      : { chapter, mode, high, index, automatic, follow, pose: chapter === 11 ? null : game.pose(), visits };
   try {
     localStorage.setItem(saveKey, JSON.stringify(state));
   } catch {
@@ -31,18 +37,29 @@ function save() {
   $('resume').hidden = false;
 }
 function pause() {
-  game?.pause(!active || busy || !!document.querySelector('dialog[open]'));
+  game?.pause(chapter === 11 || !active || busy || !!document.querySelector('dialog[open]'));
 }
 const reader = setupReader((n) => {
   if (!info(n)) return;
-  if ($('page').open) $('page').close();
-  visit(n, 'free');
+  if (inStory() && n === chapter) return;
+  visit(n, inStory() ? 'journey' : 'free');
 });
 document.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', pause));
 function read(n) {
   save();
   game?.pause(true);
+  const previous = chapterText(chapter);
   reader(n);
+  document.querySelector('.endless-reader').addEventListener(
+    'close',
+    () => {
+      if (inStory() && !busy && previous !== chapterText(chapter)) {
+        present(0);
+        save();
+      }
+    },
+    { once: true },
+  );
 }
 $('book').onclick = () => read(0);
 $('read').onclick = () => read(chapter);
@@ -66,32 +83,85 @@ function preview(n, message) {
   d.querySelector('button').onclick = () => d.close();
   d.showModal();
 }
-async function visit(n, kind, pose) {
-  if (busy || !info(n)) return;
+let index = 0,
+  parts = [],
+  automatic = true,
+  elapsed = 0,
+  duration = 0,
+  currentScene = null;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let follow = !reduced;
+const inStory = () => active && mode === 'journey';
+const connected = (a, b) =>
+  a === b || (['theatre', 'backstage'].includes(a) && ['theatre', 'backstage'].includes(b));
+function setTravel() {
+  if (!game) return;
+  game.follow(
+    inStory() && chapter !== 11 && automatic && follow && !photo
+      ? track(chapter, (index + 1) / parts.length)
+      : null,
+  );
+}
+function present(i) {
+  const text = chapterText(chapter);
+  parts = sequence(chapter, text);
+  index = i === -1 ? parts.length - 1 : Math.min(Math.max(0, Number.isInteger(i) ? i : 0), parts.length - 1);
+  elapsed = 0;
+  duration = Math.max(5300, parts[index].length * 190 + 1250);
+  $('source').textContent =
+    (text.trim() ? '原作 · HCHO.x' : '改编导读') + '　' + (index + 1) + ' / ' + parts.length;
+  $('lines').textContent = parts[index].trim();
+  $('lines').scrollTop = 0;
+  $('progress').firstElementChild.style.transform = 'scaleX(0)';
+  $('prev').disabled = chapter === 1 && index === 0;
+  $('next').textContent = chapter === 12 && index === parts.length - 1 ? '留在路上' : '下一段 ›';
+  $('auto').textContent = automatic ? '暂停连播' : '继续连播';
+  if (!reduced) $('lines').animate([{ opacity: 0.15 }, { opacity: 1 }], { duration: 420 });
+  setTravel();
+}
+async function visit(n, kind, pose, i = 0, force = false) {
+  const journey = kind === 'journey',
+    interlude = n === 11 && journey;
+  if (busy || (!interlude && !info(n))) return;
+  const swap = force || !active || !journey || !inStory() || !connected(currentScene, key(n)) || !!pose;
   busy = true;
-  $('loading').hidden = false;
-  await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+  game?.pause(true);
+  if (swap) {
+    $('loading').textContent = journey ? transitions[n] || info(n)?.[0] : info(n)[0];
+    $('loading').hidden = false;
+    if (!reduced) await $('loading').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 430 }).finished;
+  }
   try {
-    if (!canvas.getContext('webgl2', { antialias: true })) {
-      preview(n, 'WebGL 2 不可用，显示运行截图');
-      return;
+    if (!interlude && swap) {
+      if (!canvas.getContext('webgl2', { antialias: true })) {
+        preview(n, 'WebGL 2 不可用，显示运行截图');
+        return;
+      }
+      game ??= (await import('./engine.js')).engine(canvas, $('stick'));
+      await game.load(key(n), high, pose);
     }
-    game ??= (await import('./engine.js')).engine(canvas, $('stick'));
-    await game.load(key(n), high, pose);
+    currentScene = key(n);
     chapter = n;
     mode = kind;
     active = true;
     $('marker').hidden = true;
     $('cover').hidden = true;
-    canvas.hidden = $('hud').hidden = false;
-    $('label').textContent = (mode === 'journey' ? 'Ch. ' + n + '　' : '') + info(n)[0];
-    $('next').hidden = mode !== 'journey';
-    $('next').textContent = n === 12 ? '回到作品' : '下一章 →';
-    $('place').textContent = info(n)[0] + ' · ' + info(n)[3];
+    canvas.hidden = interlude;
+    $('hud').hidden = false;
+    $('hud').classList.toggle('interlude', interlude);
+    $('story').hidden = !journey;
+    const place = interlude ? '幕间' : info(n)[0];
+    $('label').textContent = (journey ? 'Ch. ' + n + '　' : '') + place;
+    $('place').textContent = interlude ? '幕间' : place + ' · ' + info(n)[3];
     $('quality').textContent = '画质 · ' + (high ? '高' : '低');
+    for (const id of ['quality', 'reset', 'photo', 'stick']) $(id).hidden = interlude;
+    if (journey) present(i);
+    if (swap && !reduced)
+      await $('loading').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520 }).finished;
   } catch (error) {
     console.error(error);
-    preview(n, '场景加载失败，显示运行截图');
+    if (interlude) home();
+    else preview(n, '场景加载失败，显示运行截图');
   } finally {
     busy = false;
     $('loading').hidden = true;
@@ -99,45 +169,83 @@ async function visit(n, kind, pose) {
     save();
   }
 }
-function leaf(n) {
-  if (n > 12) return home();
-  save();
-  game?.pause(true);
-  const d = $('page');
-  $('chapter').textContent = 'CHAPTER　' + String(n).padStart(2, '0') + '　/　12';
-  $('caption').textContent = n === 11 ? '地点留白' : info(n)[0];
-  $('quote').textContent = excerpt(n) || '可通过「原作阅读」导入本机原稿，显示这一章的片段。';
-  $('enter').textContent = n === 11 ? '前往第十二章' : '进入空间';
-  $('enter').onclick = () => {
-    d.close();
-    if (n === 11) return leaf(12);
-    const same = active && key(n) === key(chapter);
-    if (same) {
-      chapter = n;
-      mode = 'journey';
-      $('label').textContent = 'Ch. ' + n + '　' + info(n)[0];
+function advance(direction) {
+  if (!inStory() || busy || photo) return;
+  const [n, i] = step(chapter, index, parts.length, direction);
+  if (chapter === n && index === i) {
+    if (direction > 0) {
+      automatic = false;
+      $('story').hidden = true;
+      setTravel();
       save();
+    }
+    return;
+  }
+  if (n === chapter) {
+    present(i);
+    save();
+  } else visit(n, 'journey', undefined, i);
+}
+$('journey').onclick = () => {
+  automatic = true;
+  follow = !reduced;
+  visit(1, 'journey');
+};
+$('prev').onclick = () => advance(-1);
+$('next').onclick = () => advance(1);
+$('auto').onclick = () => {
+  automatic = !automatic;
+  $('auto').textContent = automatic ? '暂停连播' : '继续连播';
+  setTravel();
+  save();
+};
+$('resume').hidden = !info(state.chapter) && state.chapter !== 11;
+$('resume').onclick = () => {
+  automatic = state.automatic ?? true;
+  follow = !reduced && (state.follow ?? true);
+  visit(state.chapter, state.mode, state.pose, state.index);
+};
+let lastTick = performance.now();
+setInterval(() => {
+  const now = performance.now(),
+    dt = Math.min(400, now - lastTick);
+  lastTick = now;
+  if (!inStory() || busy || photo || !automatic || document.hidden || document.querySelector('dialog[open]'))
+    return;
+  elapsed += dt;
+  const fraction = Math.min(1, elapsed / duration);
+  $('progress').firstElementChild.style.transform = 'scaleX(' + fraction + ')';
+  const lines = $('lines');
+  if (lines.scrollHeight > lines.clientHeight)
+    lines.scrollTop =
+      Math.max(0, Math.min(1, (fraction - 0.23) / 0.55)) * (lines.scrollHeight - lines.clientHeight);
+  if (elapsed >= duration) {
+    if (chapter === 12 && index === parts.length - 1) {
+      elapsed = 0;
+      $('auto').click();
       return;
     }
-    visit(n, 'journey');
-  };
-  $('full').onclick = () => {
-    read(n);
-    document.querySelector('.endless-reader').addEventListener(
-      'close',
-      () => {
-        if (d.open && excerpt(n)) $('quote').textContent = excerpt(n);
-      },
-      { once: true },
-    );
-  };
-  $('back').onclick = () => d.close();
-  d.showModal();
+    advance(1);
+  }
+}, 100);
+$('lines').addEventListener('pointerdown', () => {
+  if (automatic) $('auto').click();
+});
+function takeControl() {
+  if (inStory()) {
+    follow = false;
+    setTravel();
+  }
 }
-$('journey').onclick = () => leaf(1);
-$('next').onclick = () => leaf(chapter + 1);
-$('resume').hidden = !info(state.chapter);
-$('resume').onclick = () => visit(state.chapter, state.mode, state.pose);
+$('stick').addEventListener('pointerdown', takeControl);
+addEventListener('keydown', (e) => {
+  if (!inStory() || photo || busy || $('story').hidden || document.querySelector('dialog[open]')) return;
+  if (/^(w|a|s|d|ArrowUp|ArrowDown|ArrowLeft|ArrowRight)$/i.test(e.key)) takeControl();
+  if (e.code === 'Space' && !e.repeat) {
+    e.preventDefault();
+    $('auto').click();
+  }
+});
 for (const [id, [name, n, title]] of Object.entries(work.scenes)) {
   const b = document.createElement('button');
   b.dataset.id = id;
@@ -160,7 +268,7 @@ $('reset').onclick = () => {
 $('quality').onclick = () => {
   high = !high;
   $('menu').close();
-  visit(chapter, mode, game.pose());
+  visit(chapter, mode, game.pose(), index, true);
 };
 $('music').onchange = (e) => {
   const file = e.target.files[0];
@@ -189,6 +297,7 @@ $('sound').onclick = async () => {
 $('photo').onclick = () => {
   save();
   photo = true;
+  setTravel();
   $('hud').hidden = true;
   $('camera').hidden = false;
 };
@@ -206,6 +315,7 @@ $('shot').onclick = () => {
 };
 $('exit').onclick = () => {
   photo = false;
+  setTravel();
   $('hud').hidden = false;
   $('camera').hidden = true;
   $('zoom').value = 68;
@@ -216,8 +326,8 @@ $('exit').onclick = () => {
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]') || !active || busy) return;
   if (e.key === 'Escape') $(photo ? 'exit' : 'settings').click();
-  if (e.key === 'p') $(photo ? 'exit' : 'photo').click();
-  if (e.key === 'r') game.reset();
+  if (e.key === 'p' && chapter !== 11) $(photo ? 'exit' : 'photo').click();
+  if (e.key === 'r' && chapter !== 11) game.reset();
 });
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => {
@@ -227,7 +337,7 @@ setInterval(save, 6000);
 // Labels are optional. They never advance the book or expose later chapters.
 const marker = $('marker');
 setInterval(() => {
-  if (!active || busy || photo || document.querySelector('dialog[open]')) return;
+  if (!active || inStory() || busy || photo || document.querySelector('dialog[open]')) return;
   const [x, z] = game.pose(),
     id = key(chapter);
   const theatre = id === 'theatre' || id === 'backstage';
@@ -257,7 +367,7 @@ setInterval(() => {
   marker.hidden = !label;
   marker.textContent = label + '　↗';
   marker.onclick = () => {
-    if (label === '酒馆出口') return mode === 'journey' ? leaf(11) : home();
+    if (label === '酒馆出口') return home();
     read(mode === 'journey' ? chapter : theatre ? (z < -15 ? 4 : z < -8 ? 1 : 4) : chapter);
   };
 }, 500);

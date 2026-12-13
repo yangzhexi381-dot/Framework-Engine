@@ -57,11 +57,12 @@ function getBook() {
   return book;
 }
 
-export function excerpt(number) {
-  const section = getBook().find((entry) => entry.number === number);
-  if (!section) return '';
-  const text = section.lines.join(' ').replace(/\s+/g, ' ').trim();
-  return text.length > 86 ? `${text.slice(0, 86)}…` : text;
+export function chapterText(number) {
+  return (
+    getBook()
+      .find((entry) => entry.number === number)
+      ?.lines.join('\n') ?? ''
+  );
 }
 
 function documentMember(buffer) {
