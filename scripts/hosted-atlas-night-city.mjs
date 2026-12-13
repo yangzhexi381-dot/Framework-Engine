@@ -43,9 +43,9 @@ export function hostedNightCity(html){
   patch('let Ae=1-Math.exp(-R*.83);L.position.x+=(he.x+.65-L.position.x)*Ae,L.position.z+=(he.z+2.9-L.position.z)*Ae,L.rotation.y=he.yaw,L.position.y=.028,F.opacity=.62-C*.26',
     'if(nightCity){if(y<3)nightCity.follow(he,L,R)}else{let Ae=1-Math.exp(-R*.83);L.position.x+=(he.x+.65-L.position.x)*Ae,L.position.z+=(he.z+2.9-L.position.z)*Ae,L.rotation.y=he.yaw,L.position.y=.028}F.opacity=.62-C*.26');
   patch('interaction(R,H){return y===0&&Math.hypot(R.x+1.55',
-    'interaction(R,H){if(y<3&&nightCity?.scope&&window.atlasObservatory.near(R))return nightCity.scope.offer(R,St);if(y<3&&nightCity&&window.starryRiver?.inside(R.x,R.z))return window.starryRiver.interaction(R);return y===0&&Math.hypot(R.x+1.55');
+    'interaction(R,H){if(y<3&&nightCity?.scope&&window.atlasObservatory.near(R))return nightCity.scope.offer(R,St);if(y<3&&nightCity&&window.nightQuay?.inside(R.x,R.z))return window.nightQuay.interaction(R);if(y<3&&nightCity&&window.starryRiver?.inside(R.x,R.z))return window.starryRiver.interaction(R);return y===0&&Math.hypot(R.x+1.55');
   patch('<script src="./night-city.js?v=street4">',
-    '<script src="./night-observatory.js?v=1"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-city.js?v=roof1">');
+    '<script src="./night-quay.js?v=1"> </script><script src="./night-observatory.js?v=1"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-city.js?v=quay1">');
   patch('nightCity?.updateLight(C)','nightCity?.updateLight(C,he,R,y)');
   patch('pitch:Ie.pitch,worldState:', 'pitch:Ie.pitch,...(xt==="night"&&Ie.seated),worldState:');
   return html;

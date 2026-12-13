@@ -28,6 +28,7 @@
   // All visible barriers and walking restrictions use the same coordinates.
   const obstacles=Object.freeze([
     ...(window.atlasObservatory?.solids??[]),
+    ...(window.nightQuay?.solids??[]),
     ...(window.starryRiver?.solids??[]),
     rect(-8,8,-119,-103), // central garden
     // Pavilion perimeter and stair rails: the only roof entrance is the west landing.
@@ -39,8 +40,8 @@
 
     rect(14,14.36,-118,-114),rect(14,14.36,-110,-106), // shop entrance gap
     rect(24,24.36,-118,-106),rect(14,24.36,-118,-117.64),rect(14,24.36,-106.36,-106),
-    rect(20.8,23.4,-115.7,-114.7),rect(20.8,23.4,-112.7,-111.7),
-    rect(20.8,23.4,-109.7,-108.7),rect(16.2,19.2,-117.1,-116.1), // shelves & counter
+    rect(20.68,23.4,-115.7,-114.7),rect(20.68,23.4,-112.7,-111.7),
+    rect(20.68,23.4,-109.7,-108.7),rect(16.2,19.2,-117.1,-116.1), // shelves & counter
     rect(-30,-2.3,-148,-138),rect(2.3,30,-148,-138), // river, bridge gap
     rect(-2.3,-2.05,-148,-138),rect(2.05,2.3,-148,-138),
     rect(5.14,6.36,-36.8,-33.2), // bus shelter seat and rear posts
@@ -210,23 +211,18 @@
         districtLamp(box,side*1.99,-146.3,.10,true);
         districtLamp(box,side*6.2,-152.4);
         districtLamp(box,side*16,-151.2);
-        for(let i=0;i<13;i++){
-          // Broken horizontal glints, not mirror reflections.
-          const length=.17+(i%4)*.23;
-          box(waterlight,side*(2.7+i*.31),.038,-139.6-(i*25%77)/10,length,.006,.065);
-        }
         for(let i=0;i<5;i++)tree(side*(4.8+i*4.9),-156.1);
       }
     }
-    const waterlight=new THREE.MeshBasicMaterial({color:'#cf9463',transparent:true,opacity:.25,depthWrite:false});
     const scope=window.atlasObservatory?.observatory(THREE,group,detail);
-    let bar;
+    let bar,quay;
     function expand(box,glow,pool){
       const fill=(material,x,z,w,d,y=.012)=>box(material,x,y-.035,z,w,.07,d);
       fill(slate,0,-82,8.8,18);
       fill(paver,0,-112.9,59.6,49.8);
       fill(paver,0,-152.8,59.6,9.6);
       bar=window.starryRiver?.build(THREE,group,detail);
+      quay=window.nightQuay?.build(THREE,group,detail);
       fill(earth,0,-111,16,16,.09);
       for(const side of [-1,1]){
         box(concrete,side*8,.11,-111,.18,.22,16);
@@ -239,6 +235,7 @@
           }
         }
         for(let z=-116;z<=-106;z+=5)tree(side*5.8,z);
+        tree(side*7,-123.2);
         for(let z=-133;z<=-93;z+=10){
           if(side===-1&&z<=-113)continue;
           box(trim,side*28,.28,z,1.1,.56,2.7);
@@ -331,13 +328,8 @@
       const storeLight=new THREE.PointLight('#ffe6c0',26,17,2);
       storeLight.position.set(19,2.8,-112);group.add(storeLight);lights.push({light:storeLight,strength:26,store:true});
       // River and the bridge share the obstacle coordinates above.
-      const water=new THREE.MeshStandardMaterial({color:'#223b51',roughness:.25,metalness:.38});
-      fill(water,0,-143,60,10,.025);
-      const ripple=new THREE.MeshBasicMaterial({color:'#617e9b',transparent:true,opacity:.19,depthWrite:false});
-      for(let j=0;j<38;j++)box(ripple,-27+(j*17%54),.034,-138.3+(j*29%92)/10,1.6+(j%4)*.6,.004,.035);
       fill(concrete,0,-143,4.1,10.7,.11);
       for(const side of [-1,1]){
-        box(metal,side*2.15,.66,-143,.08,1.02,10.7);
         for(let z=-148;z<=-138;z+=1.7)box(metal,side*2.15,.55,z,.1,1.1,.1);
       }
       // A few benches are placed away from the walkable bridge and shop approach.
@@ -373,13 +365,13 @@
     }
     function updateLight(darkness,player,dt,stage){
       scope?.update(player,dt,stage);
+      quay?.update(player,darkness,dt);
       if(bar)bar.visible=player.z< -87;
       const {district,store}=eveningLight(darkness);
       lampGlow.emissiveIntensity=1.40*district;
       shopGlow.emissiveIntensity=.82*store;
       if(spill.length){spill[0].opacity=.82*district;spill[1].opacity=.56*district;}
       for(const {light,strength,store:isStore} of lights)light.intensity=strength*(isStore?store:district);
-      waterlight.opacity=.16+.13*darkness;
     }
     function finish(){
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
