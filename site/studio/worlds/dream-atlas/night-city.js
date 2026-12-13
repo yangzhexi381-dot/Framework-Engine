@@ -278,35 +278,6 @@
       shopGlow.emissiveIntensity=.6*(1-.65*darkness);
       for(const light of lights)light.intensity=(light.distance===17?26:8)*(1-.77*darkness);
     }
-    function extension(box){
-      // Extend the avenue north into a quiet public garden, without moving the narrative trigger.
-      box(slate,0,-.13,-104,8.8,.26,37);
-      for(const side of [-1,1]){
-        box(paver,side*5.5,-.07,-104,2.2,.19,37);
-        box(concrete,side*4.43,.055,-104,.15,.11,37);
-        for(let z=-121;z<-88;z+=1.2)box(joint,side*5.5,.027,z,2.05,.007,.022);
-        for(let z=-119;z<-91;z+=9){
-          tree(side*7.3,z);
-          box(earth,side*8,-.03,z,2.6,.08,6);
-        }
-        for(let z=-116;z<-92;z+=12){
-          box(deep,side*4.0,1.65,z,.10,3.3,.10);
-          box(metal,side*4.0,3.32,z,.52,.12,.52);
-          const lamp=new THREE.MeshBasicMaterial({color:'#ffe1ae'});
-          box(lamp,side*4.0,3.17,z,.34,.18,.34);
-        }
-      }
-      box(paver,0,-.08,-128,20,.16,12);
-      for(const side of [-1,1]){
-        for(let z=-131;z<=-125;z+=6){
-          box(concrete,side*7.6,.22,z,2.5,.44,1.2);
-          box(trim,side*7.6,.49,z,2.6,.12,1.3);
-          tree(side*10,z);
-        }
-      }
-      for(let x=-9;x<=9;x+=1.5)box(joint,x,.005,-128,.025,.008,11.8);
-      for(let z=-133;z<=-123;z+=1.5)box(joint,0,.005,z,19.8,.008,.025);
-    }
     function finish(){
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
       const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
