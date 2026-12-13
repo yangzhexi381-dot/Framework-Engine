@@ -477,7 +477,7 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=52');
+    const { createScene } = await import('./scene.js?v=53');
     scene = createScene({
       sky: climate.value,
       host, stick, low, invertTouch: () => inverted,
