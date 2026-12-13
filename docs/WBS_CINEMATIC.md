@@ -31,3 +31,18 @@ scenes Last Summer and 2:17 AM aren't reauthored by this Atlas pass.
 CI publishes a depth/film screenshot pair per destination and checks render
 budgets, both touch orientations, and the station dialog in low quality. The
 transition, movement, save and deployment regressions are still required.
+
+## Four Seasons and Lightbound valley
+
+The hosted default uses local valley.js for the fields, departure platform and
+train. Add `&art=legacy-film` to compare the previous rounded crowns and snow
+discs. Existing depth, first and classic controls remain available. All foliage
+textures are drawn locally at scene creation. Woody limbs use tapered meshes,
+with alpha-tested sprays for leaves and grasses. The lake keeps the original
+approximate reflection shader. Distant ridges are stationary and train terrain
+wraps with the existing eight stops of scenery. Adjacent segments sample the
+same periodic elevation and rail centerline at their shared edge.
+
+The film browser check captures the west shore and the branch railway alongside
+the train as well as the original fixed poses. Check the station controls on
+touch screens and look for daylight leaking above the windows.

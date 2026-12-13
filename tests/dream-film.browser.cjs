@@ -50,6 +50,15 @@ async function afterFrames(page){
       const file=path.join(out,id+'-'+mode+'.png');
       const png=await page.locator('#view canvas').screenshot({path:file,timeout:60000});files.push(png);
     }
+    if(id==='fields'||id==='train'){
+      assert.equal(await page.evaluate(()=>typeof window.atlasValley),'function');
+      await page.evaluate(world=>{
+        if(world==='fields')atlasDev.move(-7,-16,-1.2,-.06);
+        else {atlasDev.move(0,4.35,1.32,-.092);atlasDev.scenery(293,17.61)}
+      },id);
+      await afterFrames(page);
+      await page.locator('#view canvas').screenshot({path:path.join(out,id+'-valley.png'),timeout:60000});
+    }
     assert.ok(!files[0].equals(files[1]),id+' screenshot changes');
     assert.ok(samples[1].draws<=samples[0].draws+35,id+' uses bounded added draw calls');
     assert.ok(samples[1].triangles<=samples[0].triangles*2.9+8000,id+' uses bounded added geometry');

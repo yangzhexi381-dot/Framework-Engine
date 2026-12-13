@@ -1,0 +1,35 @@
+export function hostedValley(html){
+  function patch(anchor,replacement){
+    if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
+    html=html.replace(anchor,()=>replacement);
+  }
+  patch('<script>/* Three.js','<script src="./valley.js"> </script><script>/* Three.js');
+  const runtime=`
+    function valleyActive(){return !!window.atlasValley&&feFilm()&&feFilmMode!=='legacy-film'}
+    function valley(){return window.atlasValley({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi})}
+  `;
+  patch('function og(r,e,t){',runtime+'function og(r,e,t){if(valleyActive())return valley().rail(r,e,t?.vegetation??1);');
+  patch('feDreamMeadow(r,o,i);','if(!valleyActive())feDreamMeadow(r,o,i);');
+  patch('function q(X,S,Q,ee){let $=_n','const valleyTrees=[];function q(X,S,Q,ee){if(valleyActive()){valleyTrees.push([X,S,Q,ee]);return}let $=_n');
+  const start=String.raw`Y("\u767D\u6768\u4E0E\u67F3\u6811",C,Ue,b)`;
+  patch(start,'if(valleyActive())valley().field(r,o,i,valleyTrees,se,J);else '+start);
+  patch('function R(X,S,Q,ee){let $=[],ye=[];','function R(X,S,Q,ee){if(valleyActive())return;let $=[],ye=[];');
+  patch('Y("\\u971C\\u8349",ue,E,O)','(valleyActive()?null:Y("\\u971C\\u8349",ue,E,O))');
+  patch('let me=h(Te,l("#ffffff",{vertexColors:!0,side:r.DoubleSide})','let me=h(Te,l("#ffffff",{vertexColors:!0,side:r.DoubleSide,...(valleyActive()?{map:valley().soil(r,S)}:{})})');
+  patch('e.fog.density=.0105','e.fog.density=valleyActive()?.006:.0105');
+  patch('uniform vec3 upper;','${valleyActive()?window.atlasValley.clouds:""}uniform vec3 upper;');
+  patch('uniform float stars,sunup;','${valleyActive()?window.atlasValley.clouds:""}uniform float stars,sunup;');
+  patch('gl_FragColor=vec4(sky,1.);','${valleyActive()?"sky=valleySky(d,face,mix(horizon,zenith,smoothstep(-.04,.45,d.y)),sunup)+vec3(dots*stars*smoothstep(.06,.35,high)*step(.978,hash(cell)));":""}gl_FragColor=vec4(sky,1.);');
+  patch('color=mix(color,vec3(.91,.85,.75)+vec3(.20,.14,.07)*pow(glow,7.),layer*.65);',
+    'color=mix(color,vec3(.91,.85,.75)+vec3(.20,.14,.07)*pow(glow,7.),layer*.65);\n${valleyActive()?"color=valleySky(dir,sunDirection,mix(vec3(1.14,.92,.71),vec3(.14,.34,.68),smoothstep(-.06,.61,y)),1.);":""}');
+  patch('s.face.value.set(Math.cos(m)*.96,v*.72,-.25)', 's.face.value.set(Math.cos(m)*.96,v*.72+(valleyActive()?.041:0),-.25)');
+  patch('c.position.set(-54,22,-35)','c.position.set(-54,22,-35),valleyActive()&&c.position.set(-24,11,-63)');
+  patch('W.push([Q,Ne+Ce*.49','if(valleyActive()){Ce*=1.37;je*=.71}W.push([Q,Ne+Ce*.49');
+  patch('h(X,l("#ffffff",{vertexColors:!0,map:ee,bumpMap:ee,bumpScale:.085}),0,0,0)', 'h(X,(valleyActive()?valley().terrain:m=>m)(l("#ffffff",{vertexColors:!0,map:ee,bumpMap:ee,bumpScale:.085})),0,0,0)');
+  patch('me.name=X}let V=new r.Color;', 'if(valleyActive())valley().terrain(me.material);me.name=X}let V=new r.Color;');
+  patch('St.far=Ca.far','St.far=valleyActive()&&xt==="fields"?395:Ca.far');
+  patch('D(e,.105,.48,35,F,2.52,0,p)','D(e,.105,valleyActive()?.68:.48,35,F,valleyActive()?2.42:2.52,0,p)');
+  patch('t.intensity=g(d[6],p[6]),c.intensity','t.intensity=g(d[6],p[6]),valleyActive()&&t.color.lerp(new r.Color("#d3e5ff"),.52*s.sunup.value),c.intensity');
+  patch('D(e,.13,.08,35,F,2.07,0,d)', 'D(e,.13,valleyActive()?.125:.08,35,F,2.07,0,d)');
+  return html;
+}
