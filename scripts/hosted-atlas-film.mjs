@@ -44,7 +44,8 @@ function filmRuntime() {
   // stay inside the original seat/table footprint; no change to its collider.
   function feFilmRound(r,w,h,d,radius) {
     const edge=Math.min(radius,w/2,h/2,d/2);
-    const geometry=new r.BoxGeometry(1,1,1,6,6,6);
+    const segments=Math.min(w,h,d)<.12?4:6;
+    const geometry=new r.BoxGeometry(1,1,1,segments,segments,segments);
     const p=geometry.attributes.position,n=geometry.attributes.normal;
     const half=[w/2,h/2,d/2];
     for(let i=0;i<p.count;i++){
