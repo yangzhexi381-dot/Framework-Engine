@@ -538,6 +538,7 @@ async function archivePossibilities(browser){
     });
     await page.reload();
     await page.locator('[data-state="unavailable"]').waitFor({state:'attached'});
+    await room(page,'叙事档案馆').click();
     await openHud(page);
     await page.getByRole('button',{name:'查阅陈列台上的未发生记录'}).click();
     await page.getByRole('button',{name:'取消收藏'}).waitFor();
