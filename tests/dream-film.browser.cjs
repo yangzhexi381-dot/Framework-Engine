@@ -72,7 +72,19 @@ async function afterFrames(page){
       await page.keyboard.press('KeyE');
       assert.ok(await page.evaluate(()=>atlasDev.state().seated));
       await afterFrames(page);
-      await page.locator('#view canvas').screenshot({path:path.join(out,'night-starry-seat.png'),timeout:60000});
+      const seatedView=await page.locator('#view canvas').screenshot({path:path.join(out,'night-starry-seat.png'),timeout:60000});
+      // A seat can remain interactive even with the camera facing a solid wall.
+      const colors=await page.evaluate(async data=>{
+        const img=new Image();
+        img.src='data:image/png;base64,'+data;
+        await img.decode();
+        const canvas=document.createElement('canvas');
+        canvas.width=48;canvas.height=32;
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(img,0,0,48,32);
+        return new Set(new Uint32Array(ctx.getImageData(0,0,48,32).data.buffer)).size;
+      },seatedView.toString('base64'));
+      assert.ok(colors>32,'Starry River seat must see the interior, not a blank wall');
       await page.keyboard.press('KeyE');
       const stood=await page.evaluate(()=>atlasDev.state());
       assert.ok(!stood.seated&&Math.abs(stood.x+.7)<.01&&Math.abs(stood.z+161.13)<.01);

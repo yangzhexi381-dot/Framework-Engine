@@ -144,3 +144,20 @@ test('both quay rooms admit the player from the square and preserve all six stan
   assert.ok(hostedAtlas(source).includes('window.nightQuay.interaction(R)'));
   assert.ok(!source.includes('night-quay.js'));
 });
+
+test('roof scenery clears the rear of Starry River including projecting windows',()=>{
+  const window={};
+  for(const name of ['night-observatory','starry-river']){
+    runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/'+name+'.js',import.meta.url),'utf8'),{window});
+  }
+  const {skylineDepth}=window.atlasObservatory;
+  for(const half of [3.56,2.61]){
+    for(const depth of [-20,-47,-47.717707456,-52,-68]){
+      const adjusted=skylineDepth(depth,half);
+      assert.ok(-117.25+adjusted+half<window.starryRiver.rear);
+      assert.ok(adjusted<=depth);
+    }
+    assert.equal(skylineDepth(-68,half),-68);
+  }
+  assert.ok(hostedAtlas(source).includes('night-observatory.js?v=2'));
+});
