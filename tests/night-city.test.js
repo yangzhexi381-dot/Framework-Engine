@@ -161,3 +161,16 @@ test('roof scenery clears the rear of Starry River including projecting windows'
   }
   assert.ok(hostedAtlas(source).includes('night-observatory.js?v=2'));
 });
+
+test('fluorescent décor is bounded to river and quay, uses no new collision or route hooks',()=>{
+ const w={};
+ runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-quay.js',import.meta.url),'utf8'),{window:w});
+ const {riverLanterns,figurineColors}=w.nightQuay;
+ assert.equal(riverLanterns.length,8);
+ assert.ok(riverLanterns.every(([x,z,r,color])=>Math.abs(x)-r>2.3&&z-r> -148&&z+r< -138&&/^#[0-9a-f]{6}$/.test(color)));
+ assert.equal(new Set(figurineColors).size,4);
+ assert.ok(Object.isFrozen(riverLanterns)&&riverLanterns.every(Object.isFrozen));
+ const html=hostedAtlas(source);
+ assert.ok(html.includes('src="./night-quay.js?v=fluorescence2"'));
+ assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
+});

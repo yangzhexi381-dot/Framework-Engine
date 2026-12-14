@@ -622,7 +622,7 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=58');
+    const { createScene } = await import('./scene.js?v=59');
     scene = createScene({
       sky: climate.value,
       host, stick, low, anomaly:()=>emergence.active(), archiveAnomaly:()=>sfEmergence.active(), invertTouch: () => inverted,

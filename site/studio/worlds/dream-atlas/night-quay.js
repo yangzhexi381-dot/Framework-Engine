@@ -3,6 +3,15 @@
   const solids=[], seats=[], sides=[-1,1];
   const inside=(x,z)=>Math.abs(x)>=13&&Math.abs(x)<=23&&z>=-130.5&&z<=-121.5;
   const tableRows=[2.35,5.1,7.85];
+  // A small installation, not an ambient wash: most of the river remains dark.
+  // Each entry is x, z, radius, hue. Keep the bridge gap and the bar bank clear.
+  const riverLanterns=Object.freeze([
+    [-4.6,-140.25,.34,'#eb766c'],[-5.65,-141.15,.28,'#a996ef'],
+    [-6.6,-140.56,.33,'#f2ae72'],[-8.05,-141.95,.27,'#7bc9dc'],
+    [4.5,-140.48,.37,'#a68cf0'],[5.62,-141.43,.32,'#72c5e3'],
+    [6.85,-140.78,.31,'#ed8eaa'],[8.06,-142.05,.29,'#86cfc1']
+  ].map(Object.freeze));
+  const figurineColors=Object.freeze(['#78bddf','#88d3aa','#eb867a','#e292c2']);
   for(const side of sides){
     function block(u,v,w,d){
       const x=side*(13+u), z=v-126;
@@ -49,6 +58,10 @@
     const pick=()=>palette[Math.floor(rand()*palette.length)];
     const lit=new T.MeshBasicMaterial({toneMapped:false});
     const glass=new T.MeshBasicMaterial({transparent:true,opacity:.13,depthWrite:false});
+    const castResin=new T.MeshStandardMaterial({color:'white',roughness:.31,
+      emissive:'#6b4350',emissiveIntensity:.27,transparent:true,opacity:.71,depthWrite:false});
+    const frostedResin=new T.MeshBasicMaterial({color:'white',transparent:true,opacity:.65,
+      depthWrite:false,toneMapped:true});
     // Baked local falloff. Keep the light count constant when crossing a threshold.
     const surface=new T.MeshLambertMaterial({emissive:0x000000});
     surface.onBeforeCompile=shader=>{
@@ -132,6 +145,25 @@
         const a=i*2.4,r=.17*size;
         add(diamond,surface,x+r*Math.cos(a),y+size*(.34+rand()*.13),z+r*Math.sin(a),.09*size,.2*size,.075*size,i%2?'#608355':'#3e6747',.96,a);
         if(i%2)add(bulb,surface,x+r*Math.cos(a),y+size*(.5+.12*rand()),z+r*Math.sin(a),.09*size,.086*size,.09*size,i%3?'#c89bda':'#fff0cb');
+      }
+    }
+    function lucidDisplay(){
+      // The case is a wall-constrained shop-window detail, not a floor obstacle.
+      const u=.28,v=-3.17;
+      box(u,1.075,v,.44,.087,1.70,dark);
+      glow(u-.238,1.10,v,.012,.023,1.63,'#9f7b63');
+      for(const [j,hue] of figurineColors.entries()){
+        const z=v+(j-1.5)*.35, y=1.118;
+        const h=[.32,.26,.30,.28][j];
+        glow(u,y+.014,z,.245,.025,.26,hue);
+        add(bulb,castResin,u,y+.30*h,z,.115,.52*h,.119,hue);
+        add(bulb,frostedResin,u-.01,y+.76*h,z,.099,.39*h,.106,hue);
+        for(const a of [-1,1]){
+          add(bulb,castResin,u+.01,y+.99*h,z+a*.071,.036,.061,.036,hue,0,a*.25);
+          add(bulb,frostedResin,u-.082,y+.29*h,z+a*.081,.046,.073,.043,hue,0,0,a*.16);
+          add(bulb,lit,u-.094,y+.79*h,z+a*.027,.009,.012,.009,'#393348');
+        }
+        pool(u,.047,z,.91,.71,hue);
       }
     }
     function books(x,y,z,n,alongX){
@@ -377,7 +409,7 @@
     const plaza=new T.Mesh(plane,new T.MeshLambertMaterial({map:paving,emissive:'#111622'}));
     plaza.rotation.x=-pi/2;plaza.scale.set(59.5,18.4,1);plaza.position.set(0,.017,-128.6);root.add(plaza);
     for(side of sides){
-      room(side<0);waterside();
+      room(side<0);waterside();if(side<0)lucidDisplay();
     }
     // End caps facing the store entrance. Products on the old opaque shelf were hidden.
     for(const v of [10.8,13.8,16.8]){
@@ -400,17 +432,36 @@
       }
       for(const u of [3,7,9])glow(u,3.17,v,.17,.043,2.7,cream);
     }
+    // Above the waterline: low-poly petal shells surround tiny diffused cores.
+    // Batching keeps the repeated flowers a handful of draw calls.
+    side=1;
+    for(const [i,[x,z,size,hue]] of riverLanterns.entries()){
+      const u=x-13,v=z+126,y=.065;
+      disk(u,y+.026,v,size*.40,.05,'#493f53',surface);
+      for(let j=0;j<6;j++){
+        const a=j*pi/3+i*.31;
+        add(bulb,castResin,u+size*.50*Math.cos(a),y+.08,v+size*.50*Math.sin(a),
+          size*.61,size*.27,size*.33,hue,0,-a,.18);
+        add(bulb,frostedResin,u+size*.45*Math.cos(a),y+.108,v+size*.45*Math.sin(a),
+          size*.45,size*.14,size*.21,hue,0,-a,.18);
+      }
+      add(bulb,lit,u,y+.139,v,size*.22,size*.15,size*.22,'#fae3bb');
+    }
     for(const {g,m,items} of batches.values()){
       const mesh=new T.InstancedMesh(g,m,items.length);
       items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color)});
       mesh.computeBoundingSphere();root.add(mesh);
     }
     batches.clear();
-    const uniforms={time:{value:0},night:{value:0}};
+    const uniforms={time:{value:0},night:{value:0},
+      lanternSites:{value:riverLanterns.map(([x,z])=>new T.Vector2(x,z))},
+      lanternColors:{value:riverLanterns.map(([, , , hue])=>new T.Color(hue))}};
     const water=new T.Mesh(new T.PlaneGeometry(82,10),new T.ShaderMaterial({
       uniforms,vertexShader:`varying vec3 pos;
         void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
       fragmentShader:`varying vec3 pos;uniform float time,night;
+        uniform vec2 lanternSites[${riverLanterns.length}];
+        uniform vec3 lanternColors[${riverLanterns.length}];
         void main(){
           vec3 d=normalize(pos-cameraPosition);
           float a=pos.z*47.+pos.x*3.7+time;
@@ -422,6 +473,15 @@
           float rail=abs(abs(pos.x)-2.17+wave);
           vec3 sky=mix(vec3(.029,.033,.073),vec3(.006,.014,.041),night);
           vec3 rgb=sky*(1.+wave)*(1.-.64*abs(d.y))+vec3(.95,.59,.29)*(lights+.022/(.1+rail*rail));
+          for(int i=0;i<${riverLanterns.length};i++){
+            vec2 r=pos.xz-lanternSites[i];
+            vec2 along=normalize(vec2(d.x,d.z-.00001));
+            vec2 across=vec2(along.y,-along.x);
+            float streak=abs(dot(r,across)+wave*.77);
+            float tail=dot(r,along);
+            float gleam=exp(-streak*streak*13.-tail*tail*1.65)*(.61+wave*1.54);
+            rgb+=lanternColors[i]*gleam*.29;
+          }
           gl_FragColor=vec4(rgb,1.);
         }`
     }));
@@ -432,5 +492,5 @@
       uniforms.time.value+=dt;uniforms.night.value=d;
     }};
   }
-  window.nightQuay=Object.freeze({build,inside,interaction,solids});
+  window.nightQuay=Object.freeze({build,inside,interaction,solids,riverLanterns,figurineColors});
 })();
