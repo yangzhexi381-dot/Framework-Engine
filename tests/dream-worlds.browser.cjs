@@ -64,9 +64,31 @@ async function run() {
     await page.goto(new URL("#worlds", base).href);
     await page.getByRole('link', { name: '进入梦境群落' }).click();
     await page.waitForURL('**/dream-atlas/gallery.html');
-    assert.equal(await page.locator('#world-cards a').count(), 7);
+    const cards = page.locator('#world-cards a');
+    assert.equal(await cards.count(), 7);
+    await page.locator('#gateway-start').waitFor();
+    assert.equal(await page.locator('#gateway-canvas').isVisible(), true);
+    assert.equal(await cards.first().getAttribute('href'), 'index.html?world=fields');
+    assert.equal(await cards.nth(1).getAttribute('href'), 'index.html?world=city');
     assert.equal(await page.locator('#rail-stops li').count(), 8);
-    await page.locator('header a').click();
+    assert.equal(await page.locator('.line').getAttribute('open'), null);
+    await page.locator('.line summary').click();
+    assert.equal(await page.locator('#rail-stops a').last().getAttribute('href'), '../../?world=two-seventeen');
+    await page.locator('.line summary').click();
+    const galleryPhone = await context.newPage();
+    await galleryPhone.setViewportSize({ width: 360, height: 760 });
+    await galleryPhone.goto(atlas + 'gallery.html');
+    await galleryPhone.locator('#gateway-start').click();
+    await galleryPhone.getByRole('button', { name: '向前', exact: true }).waitFor();
+    await galleryPhone.locator('#world-cards a').first().waitFor();
+    assert.ok(await galleryPhone.evaluate(() => {
+      const [first, second] = document.querySelectorAll('#world-cards a');
+      return document.documentElement.scrollWidth === innerWidth && first.offsetTop === second.offsetTop;
+    }), 'on mobile, the first world cards share a row without horizontal overflow');
+    await galleryPhone.locator('#world-cards a[href$="world=night"]').click();
+    await galleryPhone.waitForURL('**/dream-atlas/index.html?world=night');
+    await galleryPhone.close();
+    await page.getByRole('link', { name: '世界大厅' }).click();
     await visible(page, '#enter-two');
 
     await page.getByRole('link', { name: '进入梦境群落' }).click();
