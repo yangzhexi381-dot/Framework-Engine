@@ -27,6 +27,7 @@
   const rect=(minX,maxX,minZ,maxZ)=>({minX,maxX,minZ,maxZ});
   // All visible barriers and walking restrictions use the same coordinates.
   const obstacles=Object.freeze([
+    ...(window.nightAvenue?.solids??[]),
     ...(window.atlasObservatory?.solids??[]),
     ...(window.nightQuay?.solids??[]),
     ...(window.starryRiver?.solids??[]),
@@ -80,6 +81,7 @@
     const slate=mat('#454b54'),paver=mat('#65676a'),joint=mat('#3a4147'),earth=mat('#383b31');
     const frame=mat('#4d565d'),glass=mat('#414b58',.34);
     const detail=Number.isFinite(quality?.vegetation)?quality.vegetation:.72;
+    const avenue=window.nightAvenue?.build(THREE,group,detail);
     function facade(box,{side,front,z,width,depth,height,floors,index}){
       const outward=-side, edge=z+depth*.5-.62;
       // Recessed-looking entry with layered frame, canopy and riser.
@@ -364,6 +366,7 @@
       mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
     }
     function updateLight(darkness,player,dt,stage){
+      avenue?.update(player,dt);
       scope?.update(player,dt,stage);
       quay?.update(player,darkness,dt);
       if(bar)bar.visible=player.z< -87;
@@ -397,7 +400,7 @@
       }
       foliage.computeBoundingSphere();group.add(foliage);
     }
-    return {scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
+    return {avenue,scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
   window.atlasNightCity=Object.freeze({create,treePlan,eveningLight,bounds,obstacles,blocked,height});
 })();
