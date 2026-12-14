@@ -257,6 +257,12 @@ function appHref(space) {
   return space.href ?? appLinks.get(space.app);
 }
 
+function updateLocationDescription(room) {
+  byId('location-description').textContent = room === 'station' && eventActive()
+    ? spaces.station.description + ' 第零站台现已开放：沿钟下地面的浅光向前，在 01 站台前右转。'
+    : spaces[room].description;
+}
+
 function updatePanel(room, floor = 0) {
   const space = spaces[room];
   byId('viewer-room').textContent = space.name;
@@ -264,7 +270,7 @@ function updatePanel(room, floor = 0) {
   byId('viewer-level').textContent = floor > 2.8 ? 'L0 · 夹层' : space.layer;
   byId('location-title').textContent = space.name;
   byId('location-english').textContent = space.english;
-  byId('location-description').textContent = space.description;
+  updateLocationDescription(room);
   for (const [name, button] of mapButtons) {
     if (name === 'zero') button.hidden = !eventActive() && !eventRoom();
     if (name === room) button.setAttribute('aria-current', 'location');
@@ -616,7 +622,7 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=57');
+    const { createScene } = await import('./scene.js?v=58');
     scene = createScene({
       sky: climate.value,
       host, stick, low, anomaly:()=>emergence.active(), archiveAnomaly:()=>sfEmergence.active(), invertTouch: () => inverted,
@@ -694,7 +700,15 @@ let lastEmergenceId;
 setInterval(()=>{
   if(document.hidden || !['station','zero','archive'].includes(id))return;
   const next=(id==='archive'?sfEmergence:emergence).active()?.id??null;
-  if(next!==lastEmergenceId){lastEmergenceId=next;scene?.refresh();if(id==='archive')updatePanel(id);}
+  if(next!==lastEmergenceId){
+    lastEmergenceId=next;scene?.refresh();
+    if(id==='archive')updatePanel(id);
+    if(id==='station'){
+      updateLocationDescription(id);
+      const zeroButton=mapButtons.get('zero');
+      if(zeroButton)zeroButton.hidden=!eventActive();
+    }
+  }
 },15000);
 window.addEventListener('hashchange', restore);
 window.addEventListener('pagehide', () => { reader.saveProgress(); save(); });

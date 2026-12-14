@@ -376,6 +376,24 @@ export function buildArchitecture(scene) {
   sign({x:5.2,y:3.18,z:-19.45,rotation:Math.PI/2,width:1.57,title:'中央车站',english:'WAY BACK',station:true});
   sign({x:16.87,y:2.31,z:-19.19,rotation:-Math.PI/2,width:2.2,title:'列车不在本站停靠',english:'NO STOP SCHEDULED',station:true});
   for(const object of scene.children.slice())if(!before.has(object))zeroGroup.add(object);
+  // Hang the guide beneath the existing station clock, clear of the piers.
+  // The thin floor inlays follow the centre aisle before turning into the gate.
+  const zeroGuide = new THREE.Group();
+  zeroGuide.name = 'Platform Zero approach';
+  zeroGuide.visible=false;
+  scene.add(zeroGuide);
+  zeroGuide.add(sign({x:0,y:2.91,z:-17.028,width:2.16,title:'第零站台 ↱',
+    english:'01 站台前方右转',station:true}),
+    box(0,2.91,-17.068,2.20,.69,.053,0x6c6753),
+    box(-.23,3.36,-17.15,.031,.25,.039,0x334b49),
+    box(.23,3.36,-17.15,.031,.25,.039,0x334b49));
+  const guidePaint=new THREE.MeshBasicMaterial({color:0xbbdaf3});
+  const floorGuide=(x,z,w,l)=>{
+    const mesh=new THREE.Mesh(boxGeometry,guidePaint);
+    mesh.position.set(x,.031,z);mesh.scale.set(w,.008,l);zeroGuide.add(mesh);
+  };
+  for(let i=0;i<6;i++)floorGuide(.42,-15.85-i*.70,.045,.28);
+  for(let i=0;i<6;i++)floorGuide(.42+i*.76,-19.45,.29,.046);
   const zeroLamps=new THREE.MeshBasicMaterial({color:0xbbdaf3});
   for(const x of [7.08,10.18,13.28,16.38]){
     const lamp=new THREE.Mesh(boxGeometry,zeroLamps);
@@ -398,6 +416,7 @@ export function buildArchitecture(scene) {
   function setAnomaly(event,room) {
     const open=Boolean(event)||room==='zero';
     zeroGroup.visible=open;
+    zeroGuide.visible=Boolean(event)&&room==='station';
     shut.visible=!open;
     const palette=event?.parameters.lights==='amber'?0xffd6a1:0xbbdaf3;
     zeroLamps.color.setHex(palette);
