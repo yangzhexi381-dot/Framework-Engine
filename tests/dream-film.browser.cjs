@@ -50,6 +50,13 @@ async function afterFrames(page){
       const file=path.join(out,id+'-'+mode+'.png');
       const png=await page.locator('#view canvas').screenshot({path:file,timeout:60000});files.push(png);
     }
+    if(id==='stairs'){
+      await page.evaluate(()=>atlasDev.move(0,.78,0,0));
+      await page.keyboard.press('KeyE');
+      await page.waitForFunction(()=>document.querySelector('#travel').textContent.includes('楼梯上'));
+      await page.keyboard.press('KeyE');
+      await page.waitForFunction(()=>document.querySelector('#travel').textContent.includes('吃草的积分号'));
+    }
     if(id==='night'){
       await page.evaluate(()=>atlasDev.move(11,-112,-Math.PI/2,0));
       await page.keyboard.down('KeyW');
