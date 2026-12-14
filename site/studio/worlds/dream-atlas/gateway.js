@@ -18,7 +18,7 @@ function tex(w,h,paint){
 
 export function mountGateway(canvas, worlds) {
   const renderer=new T.WebGLRenderer({canvas,context:canvas.getContext('webgl2'),antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));renderer.outputColorSpace=T.SRGBColorSpace;
+  renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.shadowMap.enabled=false;
   const scene=new T.Scene();scene.fog=new T.FogExp2(0xb9d7d9,.013);
   const camera=new T.PerspectiveCamera(57,1,.08,245);
@@ -118,13 +118,14 @@ export function mountGateway(canvas, worlds) {
     gates.push({w,x,z});scene.add(g);
   }
   const start=q('gateway-start'), status=q('gateway-status'), view=q('gateway-view'), walk=q('gateway-walk'), enter=q('gateway-enter');
-  let active=false,yaw=0,pitch=-.10,x=0,z=17,near=null,drag=null,last=0;
+  let active=false,yaw=0,pitch=-.10,x=0,z=14,near=null,drag=null,last=0,dirty=true;
   const pressed=new Set();const speed=4.65;
   const controls=new Map([['KeyW','forward'],['ArrowUp','forward'],['KeyA','left'],['ArrowLeft','left'],['KeyS','back'],['ArrowDown','back'],['KeyD','right'],['ArrowRight','right']]);
-  function reset(){ x=0;z=17;yaw=0;pitch=-.10;pressed.clear(); }
+  function reset(){ x=0;z=14;yaw=0;pitch=-.10;pressed.clear();dirty=true; }
   function closest(){let best=3.65, result=null;for(const g of gates){const d=Math.hypot(g.x-x,g.z-z);if(d<best){best=d;result=g.w;}}return result;}
   function tick(ms){
-    const dt=Math.min(.068,(ms-(last||ms))/1000);last=ms;
+    const dt=Math.min(.13,(ms-(last||ms))/1000);last=ms;
+    if(active && !dirty && !pressed.size){requestAnimationFrame(tick);return;}
     if(active){
       const f=Number(pressed.has('forward'))-Number(pressed.has('back'));
       const s=Number(pressed.has('right'))-Number(pressed.has('left')), amount=dt*speed/Math.max(1,Math.hypot(f,s));
@@ -138,12 +139,13 @@ export function mountGateway(canvas, worlds) {
       camera.position.set(0,6.5,26*r);camera.lookAt(0,2,-10);
     }
     backdrop.position.copy(camera.position);
-    renderer.render(scene,camera);
+    renderer.render(scene,camera);dirty=false;
     if(active)requestAnimationFrame(tick);
   }
   function resize(){
     const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.4,900/w,625/h));
+    renderer.setSize(w,h,false);dirty=true;camera.aspect=w/h;camera.updateProjectionMatrix();
     if(!active)requestAnimationFrame(tick);
   }
   new ResizeObserver(resize).observe(view);resize();
@@ -168,7 +170,7 @@ export function mountGateway(canvas, worlds) {
   canvas.addEventListener('pointermove',e=>{
     if(!drag||drag.p!==e.pointerId)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.d+=Math.abs(dx)+Math.abs(dy);
-    yaw-=dx*.004;pitch=T.MathUtils.clamp(pitch-dy*.004,-.85,.65);
+    dirty=true;yaw-=dx*.004;pitch=T.MathUtils.clamp(pitch-dy*.004,-.85,.65);
   });
   canvas.addEventListener('pointercancel',()=>{drag=null;});
   canvas.addEventListener('pointerup',e=>{
