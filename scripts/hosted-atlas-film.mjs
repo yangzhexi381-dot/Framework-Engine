@@ -1,3 +1,4 @@
+import { hostedLastDay } from "./hosted-last-day.mjs";
 import { hostedNightCity } from './hosted-atlas-night-city.mjs';
 import { hostedValley } from './hosted-atlas-valley.mjs';
 // Hosted-only art direction. Nothing in this layer owns movement, saves or the
@@ -292,5 +293,5 @@ export function hostedAtlasFilm(source) {
   patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,update:(dt,time)=>hall&&hall.update(time,Y),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
   patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
   patch('<script>/* Three.js','<script src="./floors.js?v=1"> </script><script>/* Three.js');
-  return hostedNightCity(hostedValley(html));
+  return hostedLastDay(hostedNightCity(hostedValley(html)));
 }

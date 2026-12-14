@@ -57,6 +57,22 @@ async function afterFrames(page){
       await page.keyboard.press('KeyE');
       await page.waitForFunction(()=>document.querySelector('#travel').textContent.includes('吃草的积分号'));
     }
+    if(id==='city'){
+      await page.evaluate(()=>atlasDev.move(2.5,31,0,0));
+      for(const mode of ['bike','walk']){
+        await page.keyboard.press('KeyE');
+        await page.waitForFunction(m=>atlasDev.state().mode===m,mode);
+      }
+      for(const [x,z] of [[-6.48,-46],[-4.72,-127.5]]){
+        await page.evaluate(([x,z])=>atlasDev.move(x,z,0,0),[x,z]);
+        await page.keyboard.press('KeyE');
+        await page.waitForFunction(()=>atlasDev.state().seated);
+        await page.keyboard.press('KeyE');
+        await page.waitForFunction(()=>!atlasDev.state().seated);
+        const back=await page.evaluate(()=>atlasDev.state());
+        assert.ok(Math.hypot(back.x-x,back.z-z)<.1,'stand beside the seat');
+      }
+    }
     if(id==='night'){
       await page.evaluate(()=>atlasDev.move(11,-112,-Math.PI/2,0));
       await page.keyboard.down('KeyW');

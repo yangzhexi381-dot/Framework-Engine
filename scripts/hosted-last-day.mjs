@@ -1,0 +1,30 @@
+// Retain the original bicycle, portals, controls and alternate art modes.
+export function hostedLastDay(html){
+  const start=html.indexOf('function fg(r,e,t='),end=html.indexOf('function mg(r,e)',start);
+  if(start<0||end<=start)throw Error('Last Day scene changed');
+  let city=html.slice(start,end);
+  function hook(a,b){
+    if(city.split(a).length!==2)throw Error('Last Day hook changed: '+a);
+    city=city.replace(a,()=>b);
+  }
+  hook('let n={minX:-35','const day=feFilm()&&feFilmMode!=="legacy-film"&&window.lastDay;let n={minX:-35');
+  hook('maxX:35,minZ:-116','maxX:35,minZ:day?-132:-116');
+  hook('function p(U,B){return','function p(U,B){if(day)return day.height(U,B);return');
+  hook('de(-138,62,','de(day?-116:-138,62,');
+  hook('let Pe=de(-123,53','let Pe=de(day?-115:-123,53');
+  hook('for(let U of[34,27,18,10','if(!day)for(let U of[34,27,18,10');
+  hook('for(let U of L){','if(!day)for(let U of L){');
+  hook('function q(U,B,Z,le=!1){','function q(U,B,Z,le=!1){if(day&&!le)return;');
+  hook('for(let U=0;U<Math.round(25*','if(!day)for(let U=0;U<Math.round(25*');
+  hook('for(let U=0;U<9;U++){let B=-90','if(!day)for(let U=0;U<9;U++){let B=-90');
+  hook('q(le,B,Z),Ue(le,B,.55,.55)','if(!day){q(le,B,Z);Ue(le,B,.55,.55)}');
+  hook('for(let B=-119;B<=-104','for(let B=day?-114:-119;B<=-104');
+  hook('Ue(U*6.32,-111.5,.55,15)','Ue(U*6.32,day?-108.8:-111.5,.55,day?12:15)');
+  city=city.replaceAll('de(-118,52,','de(day?-116:-118,52,');
+  hook('function Oe(U,B){','const coast=day&&day.build(r,e,c,t,{road:Pe,sky:y,sun:h,fill:l,axis:f,blocks:o,lots:L});function Oe(U,B){coast?.update?.(B);');
+  hook('return{height:p,update:Oe','return{blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
+  return (html.slice(0,start)+city+html.slice(end))
+    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=1"> </script><script src="./night-haven.js')
+    .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
+    .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
+}
