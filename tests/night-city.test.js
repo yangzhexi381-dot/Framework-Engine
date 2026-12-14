@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {hostedAtlas} from '../scripts/hosted-atlas.mjs';
 const source=readFileSync(new URL('../site/studio/worlds/dream-atlas/index.html',import.meta.url),'utf8');
 const window={};
+runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-avenue.js',import.meta.url),'utf8'),{window});
 runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-city.js',import.meta.url),'utf8'),{window});
 test('night street trees are stable and detail is bounded',()=>{
   const plan=window.atlasNightCity.treePlan(5.49,-22,.72);
@@ -16,7 +17,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=quay1"'));
+  assert.ok(html.includes('src="./night-city.js?v=avenue1"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -173,4 +174,18 @@ test('fluorescent décor is bounded to river and quay, uses no new collision or 
  const html=hostedAtlas(source);
  assert.ok(html.includes('src="./night-quay.js?v=fluorescence2"'));
  assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
+});
+
+test('avenue breaks both rows at the same junction and keeps the central approach open',()=>{
+  const {replaces,solids}=window.nightAvenue;
+  for(const side of [-1,1]){
+    assert.ok(replaces(side,7));
+    assert.ok(!replaces(side,6));
+  }
+  assert.ok(replaces(-1,1)&&replaces(1,3));
+  assert.ok(solids.every(s=>window.atlasNightCity.obstacles.includes(s)));
+  assert.ok(solids.every(s=>s.maxZ<=-103||s.maxX< -2.5||s.minX>2.5));
+  const html=hostedAtlas(source);
+  assert.ok(html.includes('night-avenue.js?v=1'));
+  assert.ok(html.includes('nightCity?.avenue?.replaces(R,H)'));
 });

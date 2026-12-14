@@ -7,6 +7,9 @@ export function hostedNightCity(html){
   patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal2"> </script><script>/* Three.js');
   patch('const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim',
     'const nightCity=feFilm()&&feFilmMode!=="legacy-film"&&window.atlasNightCity?window.atlasNightCity.create(r,n,t):null;const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim');
+  // Consume the original random sequence even on replaced lots. Only suppress their geometry.
+  patch('for(let R of[-1,1])for(let H=0;H<12;H++){let ne=14-H*8.5',
+    'const residentialBox=i;for(let R of[-1,1])for(let H=0;H<12;H++){const i=nightCity?.avenue?.replaces(R,H)?()=>{}:residentialBox;let ne=14-H*8.5');
   patch('let ze=he-R*(ce/2+.02);if(feDreamArt())',
     'let ze=he-R*(ce/2+.02);nightCity?.facade(i,{side:R,front:ze,z:ne,width:ce,depth:Ae,height:Ee,floors:fe,index:H});if(feDreamArt())');
   const tree='a(N,p,Me,1.92,be).scale.y=3.8;for(let Oe=0;Oe<7;Oe++){let U=a(V,f[Oe%4],Me+(l()-.5)*3.5,3.65+l()*2,be+(l()-.5)*3.3);U.scale.set(1.27+l(),.6+l(),1+l()),U.rotation.y=l()*6}';
@@ -45,7 +48,7 @@ export function hostedNightCity(html){
   patch('interaction(R,H){return y===0&&Math.hypot(R.x+1.55',
     'interaction(R,H){if(y<3&&nightCity?.scope&&window.atlasObservatory.near(R))return nightCity.scope.offer(R,St);if(y<3&&nightCity&&window.nightQuay?.inside(R.x,R.z))return window.nightQuay.interaction(R);if(y<3&&nightCity&&window.starryRiver?.inside(R.x,R.z))return window.starryRiver.interaction(R);return y===0&&Math.hypot(R.x+1.55');
   patch('<script src="./night-city.js?v=street4">',
-    '<script src="./night-quay.js?v=fluorescence2"> </script><script src="./night-observatory.js?v=2"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-city.js?v=quay1">');
+    '<script src="./night-quay.js?v=fluorescence2"> </script><script src="./night-observatory.js?v=2"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-avenue.js?v=1"> </script><script src="./night-city.js?v=avenue1">');
   patch('nightCity?.updateLight(C)','nightCity?.updateLight(C,he,R,y)');
   patch('pitch:Ie.pitch,worldState:', 'pitch:Ie.pitch,...(xt==="night"&&Ie.seated),worldState:');
   return html;

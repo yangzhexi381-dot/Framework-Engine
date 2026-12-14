@@ -113,7 +113,7 @@ async function afterFrames(page){
         const back=await page.evaluate(()=>atlasDev.state());
         assert.ok(!back.seated&&Math.abs(back.z+127.1)<.01&&Math.abs(back.x-18.1*side)<.01);
       }
-      for(const [name,pose] of [['glasshouse',[-14,-126,1.43,.08]],['river-books',[14,-126,-1.5,0]],['quay',[0,-135,1.54,.05]],['telescope',[-21.75,-112.4,-.44,.18]],['starry-river',[-.7,-158.7,-.14,.18]],['shelter',[.6,-31,-.86,0]],['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-135,-.18,-.06]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
+      for(const [name,pose] of [['avenue-books',[0,11,.78,0]],['avenue-market',[0,-56,.61,0]],['glasshouse',[-14,-126,1.43,.08]],['river-books',[14,-126,-1.5,0]],['quay',[0,-135,1.54,.05]],['telescope',[-21.75,-112.4,-.44,.18]],['starry-river',[-.7,-158.7,-.14,.18]],['shelter',[.6,-31,-.86,0]],['garden',[11,-112,-Math.PI/2,0]],['store',[16,-112,-Math.PI/2,0]],['river',[0,-135,-.18,-.06]],['roof',[-20,-113.5,-Math.PI/2,-.15]]]){
         await page.evaluate(p=>atlasDev.move(...p),pose);await afterFrames(page);
         const state=await page.evaluate(()=>atlasDev.state());
         assert.ok(Math.abs(state.x-pose[0])<.6&&Math.abs(state.z-pose[1])<.6,name+' is reachable in expanded layout');
