@@ -28,7 +28,7 @@ export function buildInstitute({scene,box,shape,material,blocked}) {
     const strip=block(11.075,1.67,z,.016,2.87,.031,rail);
     strip.material=ink;
   }
-  for(const [x,z] of [[16.87,-5.83],[20.37,2.30]]){
+  for(const [x,z] of [[14,-5.83],[22.37,2.30]]){
     const frame=block(x,.48,z,2.62,.92,.96,ceramic);
     frame.name='Institute · exhibit plinth';
     block(x,.95,z,2.64,.055,.98,porcelain);
@@ -56,31 +56,31 @@ export function buildInstitute({scene,box,shape,material,blocked}) {
     round(new T.CylinderGeometry(.231,.221,.092,32),liquidMat(tintB,tintB),x,y+.296,z);
     round(new T.PlaneGeometry(.23,.34),label,x,y+.305,z+.245);
   }
-  block(16.87,1.034,-5.89,1.78,.10,.68,0x263640);
-  block(16.42,1.096,-5.89,.71,.035,.52,0x63727a);
-  block(17.32,1.096,-5.89,.71,.035,.52,0x63727a);
-  beaker(16.42,1.114,-5.89,true);
-  beaker(17.32,1.114,-5.89,false);
+  block(14,1.034,-5.89,1.78,.10,.68,0x263640);
+  block(13.55,1.096,-5.89,.71,.035,.52,0x63727a);
+  block(14.45,1.096,-5.89,.71,.035,.52,0x63727a);
+  beaker(13.55,1.114,-5.89,true);
+  beaker(14.45,1.114,-5.89,false);
 
-  block(20.04,1.07,2.30,1.36,.16,.53,0x25485e);
-  block(20.04,1.34,2.30,1.39,.052,.52,0x3e7d9f);
+  block(22.04,1.07,2.30,1.36,.16,.53,0x25485e);
+  block(22.04,1.34,2.30,1.39,.052,.52,0x3e7d9f);
   const tube = new T.CylinderGeometry(.065,.055,.50,16,1,true);
   const purple = new T.MeshStandardMaterial({color:0xa263b6,emissive:0x5e3574,emissiveIntensity:.16,roughness:.38});
   const liquid=new T.CylinderGeometry(.051,.049,.15,12);
   const cap=new T.CylinderGeometry(.075,.075,.069,12);
   for(let i=0;i<7;i++){
-    const x=19.49+.181*i;
+    const x=21.49+.181*i;
     const sample=round(tube,thinGlass,x,1.432,2.28);
     sample.name='Institute · capped sample tube';
     round(liquid,purple,x,1.277,2.28);
     round(cap,material(0x345788),x,1.707,2.28);
   }
-  const pipette=round(new T.CylinderGeometry(.065,.053,.42,20),material(porcelain),21.18,1.51,2.32);
+  const pipette=round(new T.CylinderGeometry(.065,.053,.42,20),material(porcelain),23.18,1.51,2.32);
   pipette.name='Institute · pipette';
-  round(new T.CylinderGeometry(.061,.018,.166,16),material(0x326485),21.18,1.23,2.32);
-  round(new T.CylinderGeometry(.043,.043,.12,16),material(0x465f75),21.18,1.77,2.32);
-  block(21.18,1.25,2.61,.045,.48,.06,rail);
-  block(21.18,1.47,2.48,.18,.037,.25,rail);
+  round(new T.CylinderGeometry(.061,.018,.166,16),material(0x326485),23.18,1.23,2.32);
+  round(new T.CylinderGeometry(.043,.043,.12,16),material(0x465f75),23.18,1.77,2.32);
+  block(23.18,1.25,2.61,.045,.48,.06,rail);
+  block(23.18,1.47,2.48,.18,.037,.25,rail);
   return exhibit;
 }
 

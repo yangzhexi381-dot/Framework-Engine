@@ -577,6 +577,20 @@ async function instituteExhibits(browser){
               scene.traverseVisible(o=>{if(o!==sign&&o.isMesh&&!o.material?.transparent)opaque.push(o);});
               if(ray.intersectObjects(opaque,false).length)obs.push(name);
             }
+            // Also protect the broad north-wall index from the new case, all across its face.
+            const directory=scene.getObjectByName('研究所   /   馆藏索引  →');
+            if(!directory)obs.push('missing institute index');
+            else {
+              const newOpaque=[];
+              exhibit.traverseVisible(o=>{if(o.isMesh&&!o.material?.transparent)newOpaque.push(o);});
+              const {width,height}=directory.geometry.parameters;
+              for(const x of [15,18.65,22.5])for(const u of [-.46,0,.46])for(const v of [-.44,0,.44]){
+                const from=new Vector3(x,1.65,-2);
+                const pt=directory.localToWorld(new Vector3(width*u,height*v,0)),delta=pt.clone().sub(from);
+                const ray=new Raycaster(from,delta.clone().normalize(),0,delta.length()-.015);
+                if(ray.intersectObjects(newOpaque,false).length)obs.push('institute directory occluded');
+              }
+            }
             const links=Array.from(document.querySelectorAll('#location-actions a'),a=>a.getAttribute('href'));
             resolve({children,obs,links});
             return method.apply(this,arguments);
