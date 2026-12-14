@@ -8,6 +8,12 @@
   const bound=(v,min,max)=>Math.max(min,Math.min(max,v));
   const field=(fov,mag)=>360/Math.PI*Math.atan(Math.tan(fov*Math.PI/360)/mag);
 
+  // The skyline uses roof-local coordinates. Keep both rows, including projecting
+  // window trim, behind the far-bank premises. Preserve the original RNG sequence.
+  function skylineDepth(localZ,halfDepth){
+    return Math.min(localZ,(window.starryRiver?.rear ?? -167.5)-z-halfDepth-.6);
+  }
+
   function observatory(T,parent,detail){
     const root=new T.Group();
     parent.add(root);root.name='West roof · Star terrace';
@@ -110,14 +116,14 @@
     box(0,-7.06,2,260,.47,230,'#172135');
     const slate=new T.MeshBasicMaterial({color:'#263257',fog:true});
     for(let j=0;j<38;j++){
-      const u=(j-18)*5.6,depth=-47-random()*14,h=4+random()*5;
+      const u=(j-18)*5.6,depth=skylineDepth(-47-random()*14,3.56),h=4+random()*5;
       box(u,-6.61+h/2,depth,5.8,h,7,'#888796',slate);
       for(let k=0;k<5;k++)if(random()<.62)box(u-2+k,h-8.1,depth+3.53,.46,.48,.05,k%2?'#aa9a81':'#7390ad',luminous);
     }
     // A distant physical skyline beyond the existing river blocks, broken into unequal setbacks.
     for(let i=0;i<36;i++){
       const a=(i-18)*.069,r=56+random()*23,h=6+random()**2*21;
-      const u=Math.sin(a)*r,v=-Math.cos(a)*r;
+      const u=Math.sin(a)*r,v=skylineDepth(-Math.cos(a)*r,2.61);
       box(u,h/2-6.61,v,4.6,h,5.1,'#bab8c6',slate);
       for(let k=2;k<h;k+=2.2)box(u,k-6.61,v,4.68,.11,5.2,ink);
       box(u,h-6.29,v,2.95,.71,3.1,ink);
@@ -286,5 +292,5 @@
       }
     },{capture:true,signal:events.signal});
   }
-  window.atlasObservatory={observatory,near,solids,field};
+  window.atlasObservatory={observatory,near,solids,field,skylineDepth};
 })();
