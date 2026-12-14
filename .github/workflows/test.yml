@@ -55,6 +55,7 @@ jobs:
           FE_TEST_URL=http://127.0.0.1:8000/examples/ node tests/browser-acceptance.cjs
           node tests/playground-browser.cjs
           node tests/dream-worlds.browser.cjs
+          node tests/emergence.browser.cjs
           FE_ART_OUTPUT="$RUNNER_TEMP/dream-art-views" node tests/dream-art.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

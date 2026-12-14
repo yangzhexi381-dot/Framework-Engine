@@ -1,14 +1,14 @@
 import { stickVector } from './joystick.js';
 import { lookAngles } from './look.js';
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js?v=54';
-import { contains, passage } from './network.js?v=52';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=56';
+import { contains, passage } from './network.js?v=55';
 
 const movementKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'
 ]);
 
-export function createScene({ host, stick, low, sky, invertTouch, onPose, onEnter, onTarget, onLost }) {
+export function createScene({ host, stick, low, sky, invertTouch, anomaly, archiveAnomaly, onPose, onEnter, onTarget, onLost }) {
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', '第一人称探索空间');
@@ -32,6 +32,7 @@ export function createScene({ host, stick, low, sky, invertTouch, onPose, onEnte
   const raycaster = new THREE.Raycaster();
   let room;
   let nearStreet;
+  let activeAnomaly;
   let x;
   let z;
   let floor = 0;
@@ -73,14 +74,14 @@ export function createScene({ host, stick, low, sky, invertTouch, onPose, onEnte
   function tryStep(dx, dz) {
     const nx = x + dx;
     const nz = z + dz;
-    const nextRoom = passage(room, x, z, nx, nz);
-    if (!nextRoom || sceneAssets.blocked.some(bounds => contains(bounds, nx, nz))) return false;
+    const nextRoom = passage(room, x, z, nx, nz, .24, Boolean(activeAnomaly));
+    if (!nextRoom || sceneAssets.dossierBlocks(x,z,nx,nz) || sceneAssets.blocked.some(bounds => contains(bounds, nx, nz))) return false;
     const nextFloor = surfaceAt(nx, nz);
     if (nextFloor === null || Math.abs(nextFloor - floor) > 0.24) return false;
     // Keep the camera inside the walkable floor and clear of wall faces.
     const buffer = 0.15;
     if (![[buffer, 0], [-buffer, 0], [0, buffer], [0, -buffer]].every(
-      ([ex, ez]) => passage(nextRoom, nx, nz, nx + ex, nz + ez)
+      ([ex, ez]) => passage(nextRoom, nx, nz, nx + ex, nz + ez, .24, Boolean(activeAnomaly))
     )) return false;
     x = nx;
     z = nz;
@@ -96,6 +97,9 @@ export function createScene({ host, stick, low, sky, invertTouch, onPose, onEnte
     frame = 0;
     // Slow frames must not slow walking to a crawl. Cap long stalls and keep
     // each collision probe within the original 45 ms movement budget.
+    activeAnomaly = anomaly?.();
+    sceneAssets.setAnomaly(activeAnomaly,room);
+    sceneAssets.setArchiveAnomaly(archiveAnomaly?.(),room);
     const elapsed = last ? Math.min((time - last) / 1000, .25) : 1 / 60;
     const steps = Math.max(1, Math.ceil(elapsed / .045));
     const dt = elapsed / steps;
@@ -193,7 +197,7 @@ export function createScene({ host, stick, low, sky, invertTouch, onPose, onEnte
       -(event.clientY - bounds.top) / bounds.height * 2 + 1
     );
     raycaster.setFromCamera(pointer, camera);
-    const sign = raycaster.intersectObjects(sceneAssets.clickable)[0];
+    const sign = raycaster.intersectObjects(sceneAssets.clickable).find(hit=>hit.object.visible);
     if (sign && sign.distance < 21) onTarget(room, sign.object.userData.target);
   });
   for (const event of ['pointercancel', 'lostpointercapture']) {
@@ -245,6 +249,7 @@ export function createScene({ host, stick, low, sky, invertTouch, onPose, onEnte
       pitch = width < 470 ? 0.065 : -0.045;
       schedule();
     },
+    refresh: schedule,
     setPaused(value) {
       if (paused === value) return;
       paused = value;

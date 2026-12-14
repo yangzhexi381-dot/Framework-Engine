@@ -9,7 +9,7 @@ const launch = {
 if (process.env.BETWEEN_BROWSER_PROXY) launch.proxy = { server: process.env.BETWEEN_BROWSER_PROXY };
 const hud = page => page.locator('#spatial-hud');
 async function openHud(page) {
-  if ((await hud(page).getAttribute('open')) === null) await hud(page).locator('summary').click();
+  if ((await hud(page).getAttribute('open')) === null) await hud(page).locator(':scope > summary').click();
 }
 const room = (page, name) => page.locator('#map-plan').getByRole('button', { name, exact: true });
 const assertRoute = (page, id) => page.waitForFunction(room => location.hash === `#space=${room}`, id);
@@ -70,7 +70,7 @@ async function walkWest(page) {
   await move('KeyD', 1, -1, -20.2);
   await openHud(page);
   assert.match(await action(page, '登上永光列车').getAttribute('href'), /dream-atlas\/index\.html\?world=train$/);
-  await hud(page).locator('summary').click();
+  await hud(page).locator(':scope > summary').click();
   await canvas.focus();
   await move('KeyA', 1, 1, -16.13);
   const returnZ = await page.evaluate(() => window.westWalkPose[1]);
@@ -270,7 +270,7 @@ async function touch(page) {
   await swipe(60, -1);
   await openHud(page);
   await page.locator('#touch-pitch').tap();
-  await hud(page).locator('summary').tap();
+  await hud(page).locator(':scope > summary').tap();
   await swipe(-60, -1);
   await swipe(60, 1);
   await send('touchStart', [{ ...center, x: center.x + 3 }]);
@@ -451,9 +451,106 @@ async function fallback(page) {
   await page.getByRole('link', { name: '进入梦境群落' }).waitFor();
 }
 
+async function platformZero(browser) {
+  const context=await browser.newContext({viewport:{width:832,height:560},ignoreHTTPSErrors:true});
+  const failures=[];
+  try {
+    await context.addInitScript(()=>{
+      if(sessionStorage.getItem('fe-zero-test'))return;
+      sessionStorage.setItem('fe-zero-test','1');
+      history.replaceState({between:{id:'station',pose:[4.35,-19.45,Math.PI/2]}},'','#space=station');
+    });
+    const page=await context.newPage();
+    page.on('pageerror',e=>failures.push(e.message));
+    page.on('response',r=>{if(r.status()>=400)failures.push(r.status()+' '+r.url());});
+    const url=new URL(target);
+    url.searchParams.set('emergence-debug','1');
+    url.searchParams.set('seed','zero-proof');
+    const {evaluate}=await import('../site/emergence/engine.js');
+    const input={world:'between',area:'station'};
+    const window=Array.from({length:180},(_,i)=>i).find(window=>evaluate('zero-proof',{...input,window}).event);
+    url.searchParams.set('window',window);
+    await page.goto(url.href);
+    await page.locator('[data-state="ready"]').waitFor({timeout:60000});
+    assert.ok(await page.evaluate(()=>feEmergence.diagnostics().event));
+    const walk=async(key,id)=>{
+      await page.locator('#spatial-viewer canvas').focus();
+      await page.keyboard.down(key);
+      try{await page.waitForFunction(id=>location.hash==='#space='+id,id,{timeout:35000});}
+      finally{await page.keyboard.up(key);}
+    };
+    await walk('KeyW','zero');
+    const entry=await page.evaluate(()=>JSON.parse(localStorage['fe-emergence-v1']).records[0]);
+    assert.equal(entry.id,evaluate('zero-proof',{...input,window}).event.id);
+    assert.equal(entry.status,'discovered');
+    if(process.env.FE_ZERO_IMAGE)await page.locator('#spatial-viewer canvas').screenshot({path:process.env.FE_ZERO_IMAGE,timeout:60000});
+    await page.reload();
+    await page.locator('[data-state="ready"]').waitFor({timeout:60000});
+    await assertRoute(page,'zero');
+    await walk('KeyS','station');
+    await openHud(page);
+    await page.getByText('侧线记录与设置',{exact:true}).click();
+    await page.getByRole('button',{name:'关闭世界异常',exact:true}).click();
+    assert.equal(await page.evaluate(()=>feEmergence.diagnostics().enabled),false);
+    assert.deepEqual(failures,[]);
+    console.log('Platform Zero: physical entry, ledger, reload, and physical return succeeded.');
+  }finally{await context.close();}
+}
+
+async function archivePossibilities(browser){
+  const context=await browser.newContext({viewport:{width:1024,height:650}});
+  try{
+    await context.addInitScript(()=>{
+      if(sessionStorage.getItem('fe-sf-test'))return;
+      sessionStorage.setItem('fe-sf-test','1');
+      history.replaceState({between:{id:'archive',pose:[-18.6,-2.8,0]}},'','#space=archive');
+    });
+    const page=await context.newPage();
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const {evaluate}=await import('../site/emergence/engine.js');
+    const input={world:'between',area:'archive'},seed='sf-proof';
+    const window=Array.from({length:180},(_,i)=>i).find(window=>evaluate(seed,{...input,window}).event);
+    const url=new URL(target);
+    url.search=new URLSearchParams({'emergence-debug':1,seed,window});
+    await page.goto(url.href);
+    await page.locator('[data-state="ready"]').waitFor({timeout:60000});
+    const canvas=page.locator('#spatial-viewer canvas');
+    const bounds=await canvas.boundingBox();
+    if(process.env.FE_SF_IMAGE)await canvas.screenshot({path:process.env.FE_SF_IMAGE});
+    await canvas.click({position:{x:bounds.width*.50,y:bounds.height*.588}});
+    await page.locator('#narrative-archive[open]').waitFor({timeout:12000});
+    await page.getByText('这是由公开世界规则组合出的假想，不是个人记录。',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'收藏这份记录'}).click();
+    const record=await page.evaluate(()=>JSON.parse(localStorage.getItem('fe-emergence-v1')).records[0]);
+    assert.equal(record.id,evaluate(seed,{...input,window}).event.id);
+    assert.equal(record.favorite,true);
+    const download=page.waitForEvent('download');
+    await page.getByRole('button',{name:'备份异常记录 JSON'}).click();
+    assert.equal((await download).suggestedFilename(),'fe-emergence.json');
+    await page.getByRole('link',{name:'重访三维陈列处'}).click();
+    await assertRoute(page,'archive');
+    await page.locator('[data-state="ready"]').waitFor({timeout:60000});
+    await page.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        return type.includes('webgl')?null:get.call(this,type,...args);
+      };
+    });
+    await page.reload();
+    await page.locator('[data-state="unavailable"]').waitFor({state:'attached'});
+    await room(page,'叙事档案馆').click();
+    await openHud(page);
+    await page.getByRole('button',{name:'查阅陈列台上的未发生记录'}).click();
+    await page.getByRole('button',{name:'取消收藏'}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('SF: physical dossier, favorites, shared backup, revisit and no-WebGL reading passed.');
+  }finally{await context.close();}
+}
 (async () => {
   const browser = await chromium.launch(launch);
   try {
+    if(process.env.FE_ZERO_ONLY){await platformZero(browser);return;}
+    if(process.env.FE_SF_ONLY){await archivePossibilities(browser);return;}
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
     await monitor(browser, { ...devices['Pixel 7'] }, touch);
     await monitor(browser, { viewport: { width: 900, height: 580 } }, walkWest);
@@ -467,6 +564,8 @@ async function fallback(page) {
       await page.getByRole('link', { name: '进入梦境群落' }).waitFor();
       await page.locator('#chemistry').getByRole('link', { name: 'CF Literature' }).waitFor();
     });
+    await platformZero(browser);
+    await archivePossibilities(browser);
     console.log('The Between: desktop walk and return, archive import and resume, touch and landscape, no WebGL and no JS passed.');
   } finally {
     await browser.close();

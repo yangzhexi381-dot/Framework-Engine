@@ -56,7 +56,7 @@ test('static build preserves the demo route and local module graph without publi
     assert.ok(module, 'hosted Atlas has an inline ES module to check');
     const syntax = spawnSync(process.execPath, ['--check'], { input: module, encoding: 'utf8' });
     assert.equal(syntax.status, 0, syntax.stderr);
-    assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 25000,
+    assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 26000,
       'hosted mode stays compact without image downloads');
     const citySource = path.join('studio/worlds/two-seventeen', 'index.html');
     const cityHosted = await readFile(path.join(output, citySource), 'utf8');

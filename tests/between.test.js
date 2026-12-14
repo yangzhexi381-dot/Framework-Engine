@@ -18,9 +18,9 @@ test('open spaces and destinations are registered, reachable and have a return s
       queue.push(edge.to);
     }
   }
-  assert.equal(reachable.size, Object.keys(spaces).length);
+  assert.equal(reachable.size, Object.values(spaces).filter(s=>!s.anomaly).length);
   for (const edge of edges.filter(edge => edge.mode === 'walk')) {
-    const reverse = outgoing(edge.to).find(other => other.to === edge.from);
+    const reverse = outgoing(edge.to, true).find(other => other.to === edge.from);
     assert.deepEqual(reverse?.gate, edge.gate);
   }
   for (const space of Object.values(spaces)) {
@@ -39,7 +39,7 @@ test('crossing from either direction uses the door centre and respects the wall'
     const b = position - 0.1 * side;
     const path = axis === 'x' ? [a, center, b, center] : [center, a, center, b];
     const jamb = axis === 'x' ? [a, max - 0.01, b, max - 0.01] : [max - 0.01, a, max - 0.01, b];
-    assert.equal(passage(from, ...path), to);
+    assert.equal(passage(from, ...path,.24,true), to);
     assert.equal(passage(from, ...jamb), null);
   }
 });
