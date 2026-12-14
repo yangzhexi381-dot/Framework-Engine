@@ -365,8 +365,9 @@
       box(x-2.12,3.12,z-5.1,1.5,.15,1.72,iron);
     }
     function waterside(){
-      for(let j=0;j<3;j++)apartment(20.2+j%2,-6+j*14.7,j===0?2:3+j);
-      apartment(20,-28,4);
+      for(let j=0;j<3;j++)if(side===1&&j===0)apartment(33,4,2);
+      else apartment(20.2+j%2,-6+j*14.7,j===0?2:3+j);
+      apartment(20,side===1?-37:-28,4);
       // Each promenade terminates at the stairs of a riverside apartment.
       box(21,-.08,12.1,9.2,.16,48);
       box(21,-.08,-27,9.2,.16,10);

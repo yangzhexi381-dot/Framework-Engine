@@ -5,6 +5,7 @@ import {runInNewContext} from 'node:vm';
 import {hostedAtlas} from '../scripts/hosted-atlas.mjs';
 const source=readFileSync(new URL('../site/studio/worlds/dream-atlas/index.html',import.meta.url),'utf8');
 const window={};
+runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-haven.js',import.meta.url),'utf8'),{window});
 runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-avenue.js',import.meta.url),'utf8'),{window});
 runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-city.js',import.meta.url),'utf8'),{window});
 test('night street trees are stable and detail is bounded',()=>{
@@ -17,7 +18,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=avenue1"'));
+  assert.ok(html.includes('src="./night-city.js?v=haven1"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -172,7 +173,7 @@ test('fluorescent décor is bounded to river and quay, uses no new collision or 
  assert.equal(new Set(figurineColors).size,4);
  assert.ok(Object.isFrozen(riverLanterns)&&riverLanterns.every(Object.isFrozen));
  const html=hostedAtlas(source);
- assert.ok(html.includes('src="./night-quay.js?v=fluorescence2"'));
+ assert.ok(html.includes('src="./night-quay.js?v=haven1"'));
  assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
 });
 
@@ -188,4 +189,33 @@ test('avenue breaks both rows at the same junction and keeps the central approac
   const html=hostedAtlas(source);
   assert.ok(html.includes('night-avenue.js?v=1'));
   assert.ok(html.includes('nightCity?.avenue?.replaces(R,H)'));
+});
+
+test('east pier, tied arch and lantern walk form a continuous route back to the original bridge',()=>{
+  const {bounds,blocked,obstacles,height}=window.atlasNightCity;
+  const clear=(x,z)=>!blocked(x,z)&&!obstacles.some(b=>x>b.minX-.21&&x<b.maxX+.21&&z>b.minZ-.21&&z<b.maxZ+.21);
+  const loop=[[0,-135],[56.7,-135],[46,-135],[46,-150],[53,-150],[0,-150],[0,-135]];
+  for(let i=1;i<loop.length;i++){
+    const [x,z]=loop[i-1],[u,v]=loop[i];
+    for(let k=0;k<=300;k++)assert.ok(clear(x+(u-x)*k/300,z+(v-z)*k/300),'segment '+i);
+  }
+  assert.equal(bounds.maxX,61);
+  for(const x of [31,40,43,49,59,62])assert.ok(blocked(x,-143));
+  assert.ok(blocked(62,-135)&&blocked(53,-129)&&blocked(53,-157));
+  assert.equal(height(46,-143),.65);
+  for(let z=-150;z< -136;z+=.1)assert.ok(Math.abs(height(46,z)-height(46,z+.1))<.03);
+});
+test('haven seats offer rest only on their own level and retain a valid return pose',()=>{
+  const {interaction,seats}=window.nightHaven;
+  for(const [i,[x,z,y]] of [[56.7,-134.7,0],[53,-152,0],[-18,-109,6.61]].entries()){
+    const p={x,z,y,yaw:1,pitch:.05};
+    assert.equal(interaction({...p,y:y+2}),null);
+    assert.equal(window.atlasNightCity.blocked(x,z),false);
+    const offer=interaction(p);
+    assert.ok(offer.label.includes(seats[i].label));
+    offer.action();
+    assert.equal(p.x,seats[i].x);assert.equal(p.z,seats[i].z);
+    assert.deepEqual({...p.seated},{x,z,yaw:1,pitch:.05});
+    assert.equal(interaction(p),null);
+  }
 });
