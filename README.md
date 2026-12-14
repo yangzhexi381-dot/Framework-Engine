@@ -20,7 +20,7 @@ Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、�
 
 ## 未被书写的世界
 
-[规则引擎与第零站台](docs/UNWRITTEN_WORLDS.md)：可复现的侧线异常，不改原梦境与叙事档案。叙事档案馆是 Story Framework 在中界的实体入口。
+[规则引擎与四个原型](docs/UNWRITTEN_WORLDS.md)：第零站台、原野星空回声、永光列车侧线广播、未发生记录。异常共享本地账本，不改原梦境及作品存档。叙事档案馆是 Story Framework 在中界的实体入口。
 
 ## Framework Engine 网站
 

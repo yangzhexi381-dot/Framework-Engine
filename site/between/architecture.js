@@ -66,6 +66,7 @@ export function buildArchitecture(scene) {
       mesh.userData.target = target;
       clickable.push(mesh);
     }
+    return mesh;
   }
 
   function sign({ x, y, z, rotation = 0, width = 3.7, title, english, target, marker, arrow, station }) {
@@ -95,7 +96,7 @@ export function buildArchitecture(scene) {
       ctx.lineTo(592, 116);
       ctx.stroke();
     }
-    panel(art, x, y, z, width, rotation, target);
+    return panel(art, x, y, z, width, rotation, target);
   }
 
   // Each board has one unlit canvas. The route diagram lists public destinations.
@@ -326,6 +327,31 @@ export function buildArchitecture(scene) {
   zeroGroup.name = 'Platform Zero';
   scene.add(zeroGroup);
   for (const [id, space] of rooms) if (id !== 'west' && !space.anomaly) createRoom(id, space);
+  // A quiet object in SF's existing reading room, not a second archive.
+  const sfDossier=new THREE.Group();
+  sfDossier.name='SF · possible record';
+  scene.add(sfDossier);
+  sfDossier.add(box(-18.6,.10,-5.62,1.37,.20,.79,0x413044),
+    box(-18.6,.54,-5.62,1.16,.71,.67,0x534057),
+    box(-18.6,.90,-5.62,1.22,.095,.76,0x605065),
+    box(-18.6,.965,-5.58,.56,.024,.33,0xcabbac),
+    box(-18.46,.984,-5.47,.26,.018,.14,0x9b8cab),
+    box(-18.6,.69,-5.28,.85,.014,.021,0xaa8c69),
+    box(-19.15,.87,-5.31,.024,.34,.024,0xaa8c69),
+    box(-18.05,.87,-5.31,.024,.34,.024,0xaa8c69));
+  const sfSign=sign({x:-18.6,y:1.22,z:-5.57,width:1.22,title:'未发生记录',
+    english:'SF · 叙事假想 / 非正史',target:'sf-possible-record',station:true});
+  sfDossier.add(sfSign);
+  sfDossier.visible=false;
+  function dossierBlocks(x,z,nx,nz){
+    const within=(a,b)=>Math.abs(a+18.6)<.79&&Math.abs(b+5.62)<.49;
+    return sfDossier.visible&&within(nx,nz)&&
+      (!within(x,z)||Math.hypot(nx+18.6,nz+5.62)<=Math.hypot(x+18.6,z+5.62));
+  }
+  function setArchiveAnomaly(event,room) {
+    sfDossier.visible=Boolean(event)&&room==='archive';
+    sfSign.visible=sfDossier.visible;
+  }
   const shut = box(5,1.89,-19.45,.22,3.78,1.84,0x405652);
   // One bounded geometry group; each event changes its palette, not its topology.
   const before = new Set(scene.children);
@@ -518,6 +544,8 @@ export function buildArchitecture(scene) {
     clickable,
     blocked,
     setAnomaly,
+    setArchiveAnomaly,
+    dossierBlocks,
     dispose() {
       const geometries = new Set();
       const usedMaterials = new Set();

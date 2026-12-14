@@ -1,6 +1,8 @@
 import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=55';
 
-import { bindEmergence } from './emergence.js?v=1';
+import { createBrowserEmergence } from '../emergence/browser.js?v=2';
+import { archivePossibility } from '../emergence/engine.js?v=2';
+import { bindEmergence } from './emergence.js?v=2';
 import { bindArchive } from './archive.js?v=2';
 import { archiveWorks, validateArchiveWorks } from './archive-catalog.js?v=2';
 import { bindVisits } from './visits.js?v=52';
@@ -38,6 +40,51 @@ const key = 'fe-between-v1';
 const mapButtons = new Map();
 const visits = bindVisits(index, moveTo);
 const emergence = bindEmergence();
+const sfEmergence=createBrowserEmergence('between','archive');
+const sfShelf=document.createElement('details');
+sfShelf.id='sf-possible-records';
+byId('archive-public').append(sfShelf);
+let selectedPossibility=null;
+function renderPossibilities(){
+  const records=sfEmergence.records().filter(event=>event.snapshot.area==='archive');
+  sfShelf.hidden=!records.length;
+  const summary=document.createElement('summary');
+  summary.textContent='未发生记录 · 非正史';
+  const entries=records.slice().sort((a,b)=>Number(!!b.favorite)-Number(!!a.favorite)).map(record=>{
+    const data=archivePossibility(record);
+    const details=document.createElement('details');
+    details.open=record.id===selectedPossibility;
+    const name=document.createElement('summary');
+    name.textContent=(record.favorite?'★ ':'')+data.label+' · '+new Date(record.createdAt).toISOString().slice(0,16)+'Z';
+    const copy=document.createElement('p');
+    copy.textContent=data.detail+' '+data.timing+' 这是由公开世界规则组合出的假想，不是个人记录。';
+    const favorite=document.createElement('button');
+    favorite.type='button';
+    favorite.textContent=record.favorite?'取消收藏':'收藏这份记录';
+    favorite.onclick=()=>{sfEmergence.favorite(record.id);selectedPossibility=record.id;renderPossibilities();};
+    const revisit=document.createElement('a');
+    revisit.href='?emergence-replay='+encodeURIComponent(record.id)+'#space=archive';
+    revisit.textContent='重访三维陈列处';
+    details.append(name,copy,favorite,' ',revisit);
+    return details;
+  });
+  const backup=document.createElement('button');
+  backup.type='button';backup.textContent='备份异常记录 JSON';backup.onclick=()=>downloadLedger(sfEmergence);
+  sfShelf.replaceChildren(summary,...entries,backup);
+}
+function inspectPossibility(event){
+  if(!event)return;
+  sfEmergence.discover(event);
+  selectedPossibility=event.id;
+  sfShelf.open=true;
+  openArchive(null);
+  sfShelf.scrollIntoView({block:'nearest'});
+}
+function downloadLedger(session){
+  const href=URL.createObjectURL(new Blob([session.export()],{type:'application/json'}));
+  const link=document.createElement('a');link.href=href;link.download='fe-emergence.json';link.click();
+  setTimeout(()=>URL.revokeObjectURL(href),1500);
+}
 let leaveZero = false;
 if (emergence.diagnostics) window.feEmergence = Object.freeze({diagnostics:emergence.diagnostics});
 const eventActive = () => Boolean(emergence.active());
@@ -54,15 +101,26 @@ function anomalyPanel(){
   };
   button(emergence.enabled()?'关闭世界异常':'开启世界异常',()=>{emergence.toggle();scene?.refresh();updatePanel(id);});
   for(const record of emergence.records().slice(0,8)){
+    if(record.snapshot.area==='archive')continue; // SF owns narrative records.
+    if(record.snapshot.world==='train'){
+      const link=document.createElement('a');
+      link.href='./studio/worlds/dream-atlas/index.html?world=train&emergence-replay='+encodeURIComponent(record.id);
+      link.textContent='重访 · 永光列车侧线广播';
+      details.append(link,document.createElement('br'));
+      continue;
+    }
+    if(record.snapshot.world==='fields'){
+      const link=document.createElement('a');
+      link.href='./studio/worlds/dream-atlas/index.html?world=fields&emergence-replay='+encodeURIComponent(record.id);
+      link.textContent='重访 · 原野湖面星图';
+      details.append(link,document.createElement('br'));
+      continue;
+    }
     button('重放 · 第零站台 · '+new Date(record.createdAt).toISOString().slice(0,16).replace('T',' ')+' UTC',()=>{
       emergence.replay(record.id);scene?.refresh();updatePanel(id);
     }).disabled=!emergence.enabled();
   }
-  if(emergence.records().length)button('导出侧线记录 JSON',()=>{
-    const href=URL.createObjectURL(new Blob([emergence.export()],{type:'application/json'}));
-    const link=document.createElement('a');link.href=href;link.download='fe-emergence.json';link.click();
-    setTimeout(()=>URL.revokeObjectURL(href),1500);
-  });
+  if(emergence.records().length)button('导出异常记录 JSON',()=>downloadLedger(emergence));
   const label=document.createElement('label');label.textContent='导入侧线记录 JSON ';
   const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
   const status=document.createElement('span');status.setAttribute('role','status');
@@ -125,7 +183,7 @@ function showArchiveWork() {
   const showingWork = Boolean(work);
   for (const id of ['archive-public', 'archive-local', 'journal']) byId(id).hidden = showingWork;
   byId('archive-work-detail').hidden = !showingWork;
-  if (!work) { reader.restoreProgress(); return; }
+  if (!work) { reader.restoreProgress(); renderPossibilities(); return; }
   const entry = work.adaptation ? spaces[work.adaptation] : null;
   byId('archive-work-title').textContent = work.title ?? entry.name;
   const launch = byId('archive-work-launch');
@@ -231,7 +289,16 @@ function updatePanel(room, floor = 0) {
     return link;
   });
   if (room === 'station') actions.push(anomalyPanel());
-  if (room === 'archive') actions.push(...archiveWorks.map(workLink));
+  if (room === 'archive') {
+    actions.push(...archiveWorks.map(workLink));
+    const event=sfEmergence.active();
+    if(event){
+      const inspect=document.createElement('button');
+      inspect.type='button';inspect.textContent='查阅陈列台上的未发生记录';
+      inspect.onclick=()=>inspectPossibility(sfEmergence.active());
+      actions.push(inspect);
+    }
+  }
   if (room === 'archive' || room === 'station') {
     const button = document.createElement('button');
     button.textContent = room === 'archive' ? '查看探索档案' : '梦境站点与世界导览';
@@ -549,10 +616,10 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=55');
+    const { createScene } = await import('./scene.js?v=56');
     scene = createScene({
       sky: climate.value,
-      host, stick, low, anomaly:()=>emergence.active(), invertTouch: () => inverted,
+      host, stick, low, anomaly:()=>emergence.active(), archiveAnomaly:()=>sfEmergence.active(), invertTouch: () => inverted,
       onPose(room, current, floor) {
         id = room;
         pose = current;
@@ -574,6 +641,7 @@ async function startScene() {
         updatePanel(room);
       },
       onTarget(room, target) {
+        if (target==='sf-possible-record'&&room==='archive')return inspectPossibility(sfEmergence.active());
         if (target === 'index') return showDirectory(room);
         if (room === 'archive' && archiveWorks.some(work => work.id === target)) {
           return openArchive(null, workRoute(target));
@@ -624,9 +692,9 @@ qualityToggle.addEventListener('click', () => {
 window.addEventListener('popstate', restore);
 let lastEmergenceId;
 setInterval(()=>{
-  if(document.hidden || (id!=='station'&&id!=='zero'))return;
-  const next=emergence.active()?.id??null;
-  if(next!==lastEmergenceId){lastEmergenceId=next;scene?.refresh();}
+  if(document.hidden || !['station','zero','archive'].includes(id))return;
+  const next=(id==='archive'?sfEmergence:emergence).active()?.id??null;
+  if(next!==lastEmergenceId){lastEmergenceId=next;scene?.refresh();if(id==='archive')updatePanel(id);}
 },15000);
 window.addEventListener('hashchange', restore);
 window.addEventListener('pagehide', () => { reader.saveProgress(); save(); });

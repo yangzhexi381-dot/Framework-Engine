@@ -497,10 +497,59 @@ async function platformZero(browser) {
   }finally{await context.close();}
 }
 
+async function archivePossibilities(browser){
+  const context=await browser.newContext({viewport:{width:1024,height:650}});
+  try{
+    await context.addInitScript(()=>{
+      if(sessionStorage.getItem('fe-sf-test'))return;
+      sessionStorage.setItem('fe-sf-test','1');
+      history.replaceState({between:{id:'archive',pose:[-18.6,-2.8,0]}},'','#space=archive');
+    });
+    const page=await context.newPage();
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    const {evaluate}=await import('../site/emergence/engine.js');
+    const input={world:'between',area:'archive'},seed='sf-proof';
+    const window=Array.from({length:180},(_,i)=>i).find(window=>evaluate(seed,{...input,window}).event);
+    const url=new URL(target);
+    url.search=new URLSearchParams({'emergence-debug':1,seed,window});
+    await page.goto(url.href);
+    await page.locator('[data-state="ready"]').waitFor({timeout:60000});
+    const canvas=page.locator('#spatial-viewer canvas');
+    const bounds=await canvas.boundingBox();
+    if(process.env.FE_SF_IMAGE)await canvas.screenshot({path:process.env.FE_SF_IMAGE});
+    await canvas.click({position:{x:bounds.width*.50,y:bounds.height*.588}});
+    await page.locator('#narrative-archive[open]').waitFor({timeout:12000});
+    await page.getByText('这是由公开世界规则组合出的假想，不是个人记录。',{exact:false}).waitFor();
+    await page.getByRole('button',{name:'收藏这份记录'}).click();
+    const record=await page.evaluate(()=>JSON.parse(localStorage.getItem('fe-emergence-v1')).records[0]);
+    assert.equal(record.id,evaluate(seed,{...input,window}).event.id);
+    assert.equal(record.favorite,true);
+    const download=page.waitForEvent('download');
+    await page.getByRole('button',{name:'备份异常记录 JSON'}).click();
+    assert.equal((await download).suggestedFilename(),'fe-emergence.json');
+    await page.getByRole('link',{name:'重访三维陈列处'}).click();
+    await assertRoute(page,'archive');
+    await page.locator('[data-state="ready"]').waitFor({timeout:60000});
+    await page.addInitScript(()=>{
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        return type.includes('webgl')?null:get.call(this,type,...args);
+      };
+    });
+    await page.reload();
+    await page.locator('[data-state="unavailable"]').waitFor({state:'attached'});
+    await openHud(page);
+    await page.getByRole('button',{name:'查阅陈列台上的未发生记录'}).click();
+    await page.getByRole('button',{name:'取消收藏'}).waitFor();
+    assert.deepEqual(errors,[]);
+    console.log('SF: physical dossier, favorites, shared backup, revisit and no-WebGL reading passed.');
+  }finally{await context.close();}
+}
 (async () => {
   const browser = await chromium.launch(launch);
   try {
     if(process.env.FE_ZERO_ONLY){await platformZero(browser);return;}
+    if(process.env.FE_SF_ONLY){await archivePossibilities(browser);return;}
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
     await monitor(browser, { ...devices['Pixel 7'] }, touch);
     await monitor(browser, { viewport: { width: 900, height: 580 } }, walkWest);
@@ -515,6 +564,7 @@ async function platformZero(browser) {
       await page.locator('#chemistry').getByRole('link', { name: 'CF Literature' }).waitFor();
     });
     await platformZero(browser);
+    await archivePossibilities(browser);
     console.log('The Between: desktop walk and return, archive import and resume, touch and landscape, no WebGL and no JS passed.');
   } finally {
     await browser.close();

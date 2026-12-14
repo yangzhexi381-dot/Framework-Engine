@@ -1,3 +1,4 @@
+import { pole, dust, sidereal } from './atlas-sidereal.mjs';
 export function hostedNightCity(html){
   const patch=(anchor,replacement)=>{
     if(html.split(anchor).length!==2)throw Error('Atlas night city hook changed: '+anchor);
@@ -21,10 +22,9 @@ export function hostedNightCity(html){
     'uniforms:{darkness:{value:0},starAngle:{value:0},starReveal:{value:0}},vertexShader:"varying vec3 sky;void main(){sky=normalize(position);');
   patch('varying vec3 sky; uniform float darkness;', 'varying vec3 sky; uniform float darkness,starAngle,starReveal;');
   patch('float galaxy=dot(d,normalize(vec3(.45,.86,.34)));\n        float dust=.56+.2*sin(d.x*29.+d.z*41.)+.13*sin(d.x*67.-d.z*93.);', `
-        vec3 pole=normalize(vec3(.11,.65,-.75));
-        vec3 sidereal=d*cos(starAngle)-cross(pole,d)*sin(starAngle)+pole*dot(pole,d)*(1.-cos(starAngle));
-        float galaxy=dot(sidereal,normalize(vec3(.45,.86,.34)));
-        float dust=.56+.2*sin(sidereal.x*29.+sidereal.z*41.)+.13*sin(sidereal.x*67.-sidereal.z*93.);`);
+        vec3 pole=normalize(${pole});
+        vec3 sidereal=${sidereal('d','starAngle')};
+        ${dust('sidereal')}`);
   patch('darkness*dust*exp(-galaxy*galaxy*85.)',
     'darkness*dust*(1.+.56*starReveal)*exp(-galaxy*galaxy*85.)');
   patch('e.add(new r.Points(pe,Le));let Ue=', 'const nightPoints=new r.Points(pe,Le);e.add(nightPoints);let Ue=');
