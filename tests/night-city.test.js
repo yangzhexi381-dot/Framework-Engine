@@ -72,7 +72,7 @@ test('Starry River opens onto the far bank with a clear aisle and five reversibl
   }
   const html=hostedAtlas(source);
   assert.ok(html.includes('window.starryRiver.interaction(R)'));
-  assert.ok(html.includes('...(xt==="night"&&Ie.seated)'));
+  assert.ok(html.includes('...((xt==="night"||xt==="city")&&Ie.seated)'));
 });
 
 test('public lamps stay illuminated after the sky darkens',()=>{
