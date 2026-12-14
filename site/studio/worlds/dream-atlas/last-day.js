@@ -96,19 +96,19 @@
         float h=max(d.y,0.);
         vec3 light=normalize(vec3(-.43,.55,-1.));
         float l=max(0.,dot(d,light));
-        vec3 c=mix(vec3(.89,.927,.955),vec3(.16,.537,.892),1.-exp(-3.9*h));
-        c=mix(c,vec3(.085,.32,.669),smoothstep(.4,1.,h)*.72);
+        vec3 c=mix(vec3(.90,.939,.995),vec3(.009,.29,.79),1.-exp(-6.1*h));
+        c=mix(c,vec3(.012,.185,.56),smoothstep(.4,1.,h)*.72);
         vec2 p=d.xz/(h+.105);
         float veil=clouds(p*vec2(1.73,5.3)+71.);
-        c=mix(c,vec3(.97,.978,1.),.32*smoothstep(.46,.76,veil));
+        c=mix(c,vec3(.97,.978,1.),.21*smoothstep(.46,.76,veil));
         vec2 uv=p*1.78+vec2(3.1,12.3);
         float a=clouds(uv);
         float depth=clouds(uv+vec2(-.076,-.15));
-        float cover=smoothstep(.505,.615,a)*smoothstep(.018,.13,h);
+        float cover=smoothstep(.523,.613,a)*smoothstep(.018,.13,h);
         float edge=clamp(.57+3.4*(a-depth)-1.7*(a-.6),0.,1.);
         vec3 cloud=mix(vec3(.705,.79,.889),vec3(1.,.994,.957),edge);
         c=mix(c,cloud,cover);
-        c+=vec3(1.,.84,.58)*(.16*pow(l,9.)+.33*pow(l,95.)+.93*pow(l,1700.));
+        c+=vec3(1.,.84,.58)*(.086*pow(l,9.)+.33*pow(l,95.)+.93*pow(l,1700.));
         gl_FragColor=vec4(c,1.);
       }`;
     // The shadow mask follows the same bend and elevation as the asphalt.
@@ -379,7 +379,7 @@
           float a=sin(p.x*2.3+sin(p.z*12.+time)*3.+time)+sin(p.z*27.+p.x*2.+sin(p.x*6.)-time);
           float b=sin(p.z*51.+sin(p.x*11.+time)+a);
           float shine=pow(max(0.,dot(normalize(vec3(v.x+.058*a,.02,v.z)),normalize(vec3(-.28,.02,-1.)))),48.);
-          vec3 c=mix(vec3(.024,.39,.51),vec3(.19,.64,.82),smoothstep(.01,.62,1.-abs(v.y)));
+          vec3 c=mix(vec3(.012,.28,.43),vec3(.035,.436,.65),smoothstep(.01,.62,1.-abs(v.y)));
           c+=.043*a+.046*b+shine*vec3(.94,.82,.6)*smoothstep(.42,1.39,b+.43*a);
           c=mix(c,vec3(.11,.38,.48),.56*exp(-.37*abs(p.x+3.))*(1.-smoothstep(0.,5.,-132.-p.z)));
           gl_FragColor=vec4(c,1.);
