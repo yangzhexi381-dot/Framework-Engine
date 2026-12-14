@@ -24,7 +24,7 @@ export function hostedLastDay(html){
   hook('function Oe(U,B){','const coast=day&&day.build(r,e,c,t,{road:Pe,sky:y,sun:h,fill:l,axis:f,blocks:o,lots:L});function Oe(U,B){coast?.update?.(B);');
   hook('return{height:p,update:Oe','return{blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
   return (html.slice(0,start)+city+html.slice(end))
-    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=1"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=2"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }
