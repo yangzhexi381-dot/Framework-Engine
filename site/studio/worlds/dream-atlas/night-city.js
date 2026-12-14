@@ -23,10 +23,11 @@
     return {branches,leaves};
   }
 
-  const bounds=Object.freeze({minX:-30,maxX:30,minZ:window.starryRiver?.rear??-157,maxZ:17.85});
+  const bounds=Object.freeze({minX:-30,maxX:window.nightHaven?.east??30,minZ:window.starryRiver?.rear??-157,maxZ:17.85});
   const rect=(minX,maxX,minZ,maxZ)=>({minX,maxX,minZ,maxZ});
   // All visible barriers and walking restrictions use the same coordinates.
   const obstacles=Object.freeze([
+    ...(window.nightHaven?.solids??[]),
     ...(window.nightAvenue?.solids??[]),
     ...(window.atlasObservatory?.solids??[]),
     ...(window.nightQuay?.solids??[]),
@@ -57,6 +58,7 @@
     return {avenue,district:.77+.14*d,store:.94+.12*d};
   }
   function blocked(x,z){
+    if(window.nightHaven?.walkable(x,z))return false;
     return !(Math.abs(x)<=6.25&&z>=-90&&z<=17.85 ||
       Math.abs(x)<=29.6&&z>=-137.8&&z<=-88 ||
       Math.abs(x)<=1.99&&z>=-148.2&&z<=-137.7 ||
@@ -65,6 +67,7 @@
 
   // Stairs and rooftop are a height field over an enclosed, connected walkway.
   function height(x,z){
+    if(x>29.6)return window.nightHaven?.height(x,z)??0;
     if(x>=-25&&x<=-14&&z>=-120&&z<=-106)return 6.61;
     if(x>=-28.6&&x<=-25&&z>=-115&&z<=-112)return 6.61;
     if(x>=-28.6&&x<=-25.5&&z>=-135&&z<=-115)return Math.min(6.61,Math.max(0,Math.ceil((z+135)/20*34)*6.61/34));
@@ -81,6 +84,7 @@
     const slate=mat('#454b54'),paver=mat('#65676a'),joint=mat('#3a4147'),earth=mat('#383b31');
     const frame=mat('#4d565d'),glass=mat('#414b58',.34);
     const detail=Number.isFinite(quality?.vegetation)?quality.vegetation:.72;
+    const haven=window.nightHaven?.build(THREE,group,detail);
     const avenue=window.nightAvenue?.build(THREE,group,detail);
     function facade(box,{side,front,z,width,depth,height,floors,index}){
       const outward=-side, edge=z+depth*.5-.62;
@@ -366,6 +370,7 @@
       mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
     }
     function updateLight(darkness,player,dt,stage){
+      haven?.update(player,dt,darkness);
       avenue?.update(player,dt);
       scope?.update(player,dt,stage);
       quay?.update(player,darkness,dt);
