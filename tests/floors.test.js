@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+import {hostedAtlas} from '../scripts/hosted-atlas.mjs';
+const read=file=>readFileSync(new URL('../site/studio/worlds/dream-atlas/'+file,import.meta.url),'utf8');
+const window={};
+runInNewContext(read('floors.js'),{window});
+const {itemAt,blocked,exhibits,graze}=window.feFloors;
+test('eight exhibits repeat independently of the six storey pool',()=>{
+  assert.equal(new Set(exhibits).size,8);
+  assert.equal(exhibits[itemAt(0)],'吃草的积分号');
+  assert.equal(exhibits[itemAt(1)],'悬浮菠萝');
+  for(let start=0;start<128;start++){
+    assert.equal(new Set(Array.from({length:6},(_,i)=>itemAt(start+i))).size,6);
+    assert.equal(itemAt(start+8),itemAt(start));
+  }
+});
+test('grass shortens when the integral bends and grows back',()=>{
+  assert.equal(graze(0).bend,0);
+  assert.equal(graze(3).bend,1);
+  assert.ok(graze(3.1).grass<.26);
+  assert.ok(graze(5).grass>graze(4).grass);
+  assert.deepEqual(graze(6),graze(0));
+});
+test('atrium blocks the void and dais but leaves the central landing open',()=>{
+  for(const level of [0,1,6,137]){
+    for(let z=.1;z<=13.2;z+=.05)assert.ok(!blocked(0,z,level));
+    assert.ok(blocked(-1.29,3.99,level));
+    assert.ok(blocked(0,-4,level));
+    assert.ok(!blocked(5.5,-4,level));
+  }
+  assert.ok(blocked(2,1,3));
+});
+test('hosted hall keeps the original stair controller, saves and classic branch',()=>{
+  const src=read('index.html'),html=hostedAtlas(src);
+  assert.ok(!src.includes('floors.js'));
+  for(const anchor of ['floors.js?v=1','hall.sync(O)','hall.update(time,Y)','hall?null:classic()','canSave:()=>!j,save:()=>({level:z})'])assert.ok(html.includes(anchor),anchor);
+});
+test('hosted spiral climbs beyond both pools, descends and restores the train exit',()=>{
+  const html=hostedAtlas(read('index.html'));
+  const start=html.indexOf('var os=Math.PI*2,Ea=3.65'),end=html.indexOf('var df=-26',start);
+  assert.ok(start>0&&end>start);
+  let base;
+  const hall={sync:n=>base=n,blocked,title:level=>exhibits[itemAt(level)]};
+  const sandbox={feFilm:()=>true,feFilmMode:'film',window:{feFloors:{create:()=>hall}},An:(...args)=>args,Sr:false};
+  const world=runInNewContext(html.slice(start,end)+';mg({}, {})',sandbox);
+  const p={x:0,z:.78,yaw:0};
+  let level=0;
+  for(const dir of [...Array(10).fill(1),...Array(10).fill(-1)]){
+    world.interaction(p).action();
+    assert.ok(!world.canSave()&&!world.allowPortal());
+    for(let i=0;i<85;i++)world.move(p,{forward:dir},.05);
+    world.move(p,{forward:0},.05);
+    world.interaction(p).action();
+    level+=dir;
+    assert.equal(world.save().level,level);
+    assert.equal(world.allowPortal(),level===0);
+    assert.equal(base,Math.max(0,level-1));
+    assert.equal(world.status(),'第 '+(level+1)+' 层 · '+exhibits[itemAt(level)]);
+  }
+  world.restore({level:137});
+  assert.equal(world.height(),137*3.65);
+  assert.equal(world.save().level,137);
+  world.restore({level:-1});
+  assert.ok(world.allowPortal());
+});

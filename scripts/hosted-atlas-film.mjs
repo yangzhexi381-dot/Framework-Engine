@@ -284,5 +284,13 @@ export function hostedAtlasFilm(source) {
       Ft.setRenderTarget(us);Ft.render(cs,St);feFilmDraws=Ft.info.render.calls;feFilmTriangles=Ft.info.render.triangles;Ft.setRenderTarget(null);Ft.render(ff,mf);
     }`);
   patch("draws:Ft.info.render.calls,triangles:Ft.info.render.triangles","draws:feFilmDraws,triangles:feFilmTriangles");
+  // Keep mg's existing stair movement, level save and rail contract in both modes.
+  patch('spawn:{x:0,z:8.6,yaw:0}', 'spawn:{x:0,z:hall&&Sr?9.85:8.6,yaw:0}');
+  patch('function mg(r,e){', 'function mg(r,e){let hall=feFilm()&&feFilmMode!=="legacy-film"&&window.feFloors?.create(r,e,Ea,ji,qi);function classic(){');
+  patch('let D=Array.from({length:6},J),z=0','return Array.from({length:6},J)}let D=hall?null:classic(),z=0');
+  patch('O!==se&&(se=O,D.forEach','O!==se&&(se=O,hall?hall.sync(O):D.forEach');
+  patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,update:(dt,time)=>hall&&hall.update(time,Y),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
+  patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
+  patch('<script>/* Three.js','<script src="./floors.js?v=1"> </script><script>/* Three.js');
   return hostedNightCity(hostedValley(html));
 }

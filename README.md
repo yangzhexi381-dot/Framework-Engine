@@ -90,3 +90,7 @@ npm run integrate:story -- ./source.html ./story-fe.html
 
 - [Narrative Archive first release slice](docs/narrative-archive-first-slice.md)
 - [Narrative Archive catalogue, local shelves and privacy](docs/narrative-archive-v06.md)
+
+### 无限楼层 · 日光回廊
+
+[从列车进入 004](https://yangzhexi381-dot.github.io/Framework-Engine/studio/worlds/dream-atlas/index.html?world=stairs)。沿展台右侧直走到旋梯，按 E 或点交互按钮踏上楼梯。前进上楼，后退下楼，到平台后再次交互走进该层。回到底层可重新登车。每八层，草坪和那只积分号会再出现一次。
