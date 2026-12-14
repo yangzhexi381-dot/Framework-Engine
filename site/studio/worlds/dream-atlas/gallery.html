@@ -3,29 +3,74 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#152421">
+  <meta name="theme-color" content="#111c20">
   <title>梦境群落 · Worlds Between Studio</title>
-  <link rel="stylesheet" href="./gallery.css">
-  <script type="module" src="./gallery.js?v=51"></script>
+  <link rel="stylesheet" href="./gallery.css?v=walk1">
+  <script type="module" src="./gallery.js?v=walk1"></script>
 </head>
 <body>
-  <header><a href="../../">← 世界大厅</a><span>Worlds Between Studio</span></header>
+  <header>
+    <a href="../../">← 世界大厅</a>
+    <a href="../../../#space=station">中央车站</a>
+  </header>
   <main>
-    <section class="intro">
-      <h1>梦境群落</h1>
-      <p>从始发站台登上永光列车，也可直接进入一处梦境。每一站都可以重新登车。</p>
-      <a class="primary" href="./index.html?world=train">进入永光列车</a>
-      <a class="primary" href="../../../#space=station">返回中央车站</a>
+    <section class="intro" aria-labelledby="page-title">
+      <div class="intro-copy">
+        <p class="eyebrow" lang="en">Worlds Between / Dream Atlas</p>
+        <h1 id="page-title">梦境群落</h1>
+        <p>沿山路走到梦境门前，或登上永光列车，沿途停靠。</p>
+        <div class="actions">
+          <a class="primary" href="#dreams">选择梦境 <span aria-hidden="true">↓</span></a>
+          <a class="secondary" href="./index.html?world=train">进入永光列车 <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
     </section>
-    <section class="line" aria-labelledby="line-title">
-      <h2 id="line-title">梦境交通</h2>
+    <section id="gateway" class="gateway" aria-labelledby="gateway-title">
+      <div class="gateway-head">
+        <div><p class="eyebrow">第零站 · 梦境群落</p><h2 id="gateway-title">山谷候车台</h2></div>
+        <a href="#dreams">直接选梦境 ↓</a>
+      </div>
+      <div id="gateway-view" class="gateway-view">
+        <canvas id="gateway-canvas" aria-label="可探索的三维山谷与梦境入口" tabindex="0" hidden></canvas>
+        <p id="gateway-status" role="status">正在打开山谷。也可以直接选择下方的梦境。</p>
+        <button id="gateway-start" type="button" hidden>走进山谷</button>
+        <div id="gateway-walk" hidden>
+          <div class="gateway-dpad" aria-label="山谷行走方向">
+            <button data-move="forward" type="button" aria-label="向前">↑</button>
+            <button data-move="left" type="button" aria-label="向左">←</button>
+            <button data-move="back" type="button" aria-label="向后">↓</button>
+            <button data-move="right" type="button" aria-label="向右">→</button>
+          </div>
+          <button id="gateway-reset" type="button">回到入口</button>
+        </div>
+        <a id="gateway-enter" hidden>进入梦境</a>
+      </div>
+      <p class="gateway-help">拖动转身 · WASD 或方向键行走 · 点梦境门进入</p>
+    </section>
+    <section id="dreams" aria-labelledby="world-title">
+      <div class="section-head">
+        <h2 id="world-title">选一个目的地</h2>
+        <span>可直接抵达</span>
+      </div>
+      <div id="world-cards"></div>
+      <noscript>
+        <ul>
+          <li><a href="./index.html?world=fields">四季原野</a></li>
+          <li><a href="./index.html?world=city">最后一天</a></li>
+          <li><a href="./index.html?world=stairs">无限楼层</a></li>
+          <li><a href="./index.html?world=night">透明之夜</a></li>
+          <li><a href="./index.html?world=school">铃声之后</a></li>
+          <li><a href="./index.html?world=departure">始发站台</a></li>
+          <li><a href="./index.html?world=train">永光列车</a></li>
+        </ul>
+      </noscript>
+    </section>
+    <details class="line">
+      <summary>梦境交通与沿线站点</summary>
+      <p>从始发站台登车，打开选站面板即可选择停靠地点。</p>
       <ol id="rail-stops" aria-label="铁路站点"></ol>
       <p id="road-branches"></p>
-    </section>
-    <section aria-labelledby="world-title">
-      <h2 id="world-title">世界与站台</h2>
-      <div id="world-cards"></div>
-    </section>
+    </details>
   </main>
 </body>
 </html>
