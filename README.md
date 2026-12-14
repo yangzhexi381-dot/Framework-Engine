@@ -18,6 +18,10 @@ Framework Engine（FE）是跨领域应用的轻量运行时。注册模块、�
 
 梦境图集的托管版采用[半写实动画场景](docs/WBS_CINEMATIC.md)，可在原场景地址加 `&art=depth` 比较上一轮美术版。两种画面共享路径和存档。
 
+## 未被书写的世界
+
+[规则引擎与第零站台](docs/UNWRITTEN_WORLDS.md)：可复现的侧线异常，不改原梦境与叙事档案。叙事档案馆是 Story Framework 在中界的实体入口。
+
 ## Framework Engine 网站
 
 [打开 Framework Engine](https://yangzhexi381-dot.github.io/Framework-Engine/)。本仓库的 `main` 分支自动发布网站，从 The Between｜中界大厅出发，可步行到中央车站、研究所与叙事档案馆。三维地图之外也可直接启动 Worlds Between Studio、Chemistry Framework、CF Literature 和 Story Framework 互动小说。

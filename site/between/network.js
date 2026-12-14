@@ -20,6 +20,11 @@ export const spaces = {
     floor: [-5, 5, -22, -9], arrival: [0, -12, 0], color: '#355b5c',
     description: '在站台登上永光列车，或前往世界大厅。'
   },
+  zero: {
+    marker: 'L0 · 00', name: '第零站台', english: 'Platform Zero', layer: 'L0', kind: 'space', anomaly: true,
+    floor: [5, 17, -22, -17.6], arrival: [6.1, -19.5, Math.PI / 2], color: '#43586b',
+    description: '一条没有时刻表的侧线。沿灯光原路返回中央车站。'
+  },
   west: {
     marker: 'L0 · 05', name: '站西街', english: 'Station West', layer: 'L0', kind: 'space',
     floor: [-39, -5, -19.5, -11.5], arrival: [-7, -15.5, -Math.PI / 2], color: '#945f44',
@@ -33,7 +38,7 @@ export const spaces = {
   },
   archive: {
     marker: 'L0 · 04',
-    name: '叙事档案馆', english: 'The Archive', layer: 'L0', kind: 'space',
+    name: '叙事档案馆', english: 'The Archive', layer: 'L0', kind: 'space', framework: 'SF',
     floor: [-25, -11, -7, 3], arrival: [-14, -2, -Math.PI / 2], color: '#775e51',
     description: '从档案馆进入已开放的互动作品。'
   },
@@ -88,7 +93,10 @@ function connection(from, to, mode, transition, returnTo, options = {}) {
 }
 
 const westDoor = { axis: 'x', position: -5, span: [-17.9, -13.1] };
+const zeroDoor = { axis:'x',position:5,span:[-20.37,-18.53] };
 export const edges = [
+  connection('station', 'zero', 'walk', 'continuous', 'station', { gate: zeroDoor, condition:'emergence' }),
+  connection('zero', 'station', 'walk', 'continuous', 'station', { gate: zeroDoor }),
   connection('station', 'west', 'walk', 'continuous', 'station', { gate: westDoor }),
   connection('west', 'station', 'walk', 'continuous', 'west', { gate: westDoor }),
   ...Object.entries(gates).flatMap(([id, gate]) => [
@@ -109,7 +117,7 @@ export const edges = [
 ];
 
 export const rooms = Object.entries(spaces).filter(([, space]) => space.floor);
-export const outgoing = id => edges.filter(edge => edge.from === id && edge.condition === 'open');
+export const outgoing = (id, anomaly = false) => edges.filter(edge => edge.from === id && (edge.condition === 'open' || anomaly && edge.condition === 'emergence'));
 
 export function contains(floor, x, z) {
   const [left, right, north, south] = floor;
@@ -121,10 +129,10 @@ export function roomAt(x, z) {
 }
 
 /** Split by wall planes so even a diagonal step must cross a registered doorway. */
-export function passage(room, x, z, nextX, nextZ, margin = 0.24) {
+export function passage(room, x, z, nextX, nextZ, margin = 0.24, anomaly = false) {
   const nextRoom = roomAt(nextX, nextZ);
   if (nextRoom === room) return room;
-  const gate = outgoing(room).find(edge => edge.to === nextRoom)?.gate;
+  const gate = outgoing(room, anomaly).find(edge => edge.to === nextRoom)?.gate;
   if (!gate) return null;
   const alongZ = gate.axis === 'z';
   const start = alongZ ? z : x;

@@ -1,5 +1,6 @@
-import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=52';
+import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=55';
 
+import { bindEmergence } from './emergence.js?v=1';
 import { bindArchive } from './archive.js?v=2';
 import { archiveWorks, validateArchiveWorks } from './archive-catalog.js?v=2';
 import { bindVisits } from './visits.js?v=52';
@@ -36,6 +37,56 @@ const stick = touchControls.querySelector('.touch-stick');
 const key = 'fe-between-v1';
 const mapButtons = new Map();
 const visits = bindVisits(index, moveTo);
+const emergence = bindEmergence();
+let leaveZero = false;
+if (emergence.diagnostics) window.feEmergence = Object.freeze({diagnostics:emergence.diagnostics});
+const eventActive = () => Boolean(emergence.active());
+const eventRoom = () => id === 'zero';
+function anomalyPanel(){
+  const details=document.createElement('details');
+  const summary=document.createElement('summary');
+  summary.textContent='侧线记录与设置';
+  details.append(summary);
+  const button=(label,action)=>{
+    const element=document.createElement('button');
+    element.type='button';element.textContent=label;element.onclick=action;
+    details.append(element);return element;
+  };
+  button(emergence.enabled()?'关闭世界异常':'开启世界异常',()=>{emergence.toggle();scene?.refresh();updatePanel(id);});
+  for(const record of emergence.records().slice(0,8)){
+    button('重放 · 第零站台 · '+new Date(record.createdAt).toISOString().slice(0,16).replace('T',' ')+' UTC',()=>{
+      emergence.replay(record.id);scene?.refresh();updatePanel(id);
+    }).disabled=!emergence.enabled();
+  }
+  if(emergence.records().length)button('导出侧线记录 JSON',()=>{
+    const href=URL.createObjectURL(new Blob([emergence.export()],{type:'application/json'}));
+    const link=document.createElement('a');link.href=href;link.download='fe-emergence.json';link.click();
+    setTimeout(()=>URL.revokeObjectURL(href),1500);
+  });
+  const label=document.createElement('label');label.textContent='导入侧线记录 JSON ';
+  const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
+  const status=document.createElement('span');status.setAttribute('role','status');
+  input.onchange=async()=>{
+    try{const file=input.files[0];if(!file)return;if(file.size>262144)throw Error();
+      emergence.import(await file.text());updatePanel(id);
+    }catch{status.textContent='无法读取记录，原记录未修改。';}
+  };
+  label.append(input);details.append(label,status);return details;
+}
+function stationTone() {
+  // A brief distant resonant cue when the user walks in; no persistent audio graph.
+  try{
+    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+    const audio=new C();
+    if(audio.state!=='running'){audio.close();return;}
+    const wave=audio.createOscillator(), gain=audio.createGain();
+    wave.type='sine';wave.frequency.value=138.59;gain.gain.setValueAtTime(.0001,audio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(.035,audio.currentTime+.09);
+    gain.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+1.24);
+    wave.connect(gain).connect(audio.destination);wave.start();wave.stop(audio.currentTime+1.25);
+    wave.onended=()=>audio.close();
+  }catch{}
+}
 const appLinks = new Map(Array.from(document.querySelectorAll('[data-portal-app]'),
   link => [link.dataset.portalApp, link.getAttribute('href')]));
 function destinationLink(link, world) {
@@ -157,10 +208,11 @@ function updatePanel(room, floor = 0) {
   byId('location-english').textContent = space.english;
   byId('location-description').textContent = space.description;
   for (const [name, button] of mapButtons) {
+    if (name === 'zero') button.hidden = !eventActive() && !eventRoom();
     if (name === room) button.setAttribute('aria-current', 'location');
     else button.removeAttribute('aria-current');
   }
-  const actions = outgoing(room).map(edge => {
+  const actions = outgoing(room,eventActive()).filter(edge=>edge.to!=='zero').map(edge => {
     if (room === 'archive' && archiveWorks.some(work => work.adaptation === edge.to)) return null;
     const target = spaces[edge.to];
     if (edge.mode === 'walk') {
@@ -178,6 +230,7 @@ function updatePanel(room, floor = 0) {
     destinationLink(link, target.app ?? edge.to);
     return link;
   });
+  if (room === 'station') actions.push(anomalyPanel());
   if (room === 'archive') actions.push(...archiveWorks.map(workLink));
   if (room === 'archive' || room === 'station') {
     const button = document.createElement('button');
@@ -200,7 +253,7 @@ function showDirectory(room) {
 }
 
 function setHistory(method, url = location.href, extra = {}) {
-  history[method]({ ...history.state, ...extra, between: { id, pose, layer: selectedLayer } }, '', url);
+  history[method]({ ...history.state, ...extra, between: { id, pose, layer: selectedLayer, ...(eventRoom() ? { emergenceId:emergence.active()?.id } : {}) } }, '', url);
 }
 
 function openArchive(tab, route = archiveRoute) {
@@ -252,7 +305,9 @@ function save() {
 }
 
 function moveTo(room) {
+  if(room==='zero')return;
   save();
+  if(id==='zero'){emergence.exit();leaveZero=false;}
   const fromArchive = inArchive();
   id = room;
   visits.room(room);
@@ -266,7 +321,12 @@ function moveTo(room) {
 
 function restore() {
   const state = history.state?.between;
-  const requested = locationFrom(location.hash);
+  let requested = locationFrom(location.hash);
+  if(requested==='zero' || (!requested && state?.id==='zero')){
+    const ready=emergence.resume(state?.emergenceId);
+    if(!ready){requested='station';history.replaceState({},'','#space=station');}
+    else {emergence.enter();requested='zero';}
+  }else{emergence.exit();leaveZero=false;}
   const previousRoom = id;
   const previousPose = pose;
   id = requested ?? (validPose(state?.id, state?.pose) ? state.id : 'threshold');
@@ -406,6 +466,7 @@ function renderMap() {
   svg.setAttribute('aria-hidden', 'true');
   plan.append(svg);
   for (const [room, space] of rooms) {
+    if(space.anomaly)continue;
     const [left, right, north, south] = space.floor;
     const rect = document.createElementNS(svg.namespaceURI, 'rect');
     for (const [attr, value] of Object.entries({ x: left, y: north, width: right - left, height: south - north })) {
@@ -422,7 +483,7 @@ function renderMap() {
     mapButtons.set(room, button);
     plan.append(button);
   }
-  const gates = new Set(rooms.flatMap(([id]) => outgoing(id).map(edge => edge.gate).filter(Boolean)));
+  const gates = new Set(rooms.flatMap(([id]) => outgoing(id).map(edge => edge.gate).filter(gate=>gate&&gate.position!==5)));
   for (const gate of gates) {
     const door = document.createElementNS(svg.namespaceURI, 'line');
     const [a, b] = gate.span;
@@ -488,13 +549,14 @@ async function startScene() {
   loading = true;
   display('loading', '正在打开中界……');
   try {
-    const { createScene } = await import('./scene.js?v=54');
+    const { createScene } = await import('./scene.js?v=55');
     scene = createScene({
       sky: climate.value,
-      host, stick, low, invertTouch: () => inverted,
+      host, stick, low, anomaly:()=>emergence.active(), invertTouch: () => inverted,
       onPose(room, current, floor) {
         id = room;
         pose = current;
+        if(leaveZero&&room==='station'&&current[0]<4.7){emergence.exit();leaveZero=false;}
         byId('viewer-level').textContent = floor > 2.8 ? 'L0 · 夹层' : spaces[room].layer;
         const now = performance.now();
         if (now - lastSave > 800) {
@@ -503,6 +565,8 @@ async function startScene() {
         }
       },
       onEnter(room, current) {
+        if(room==='zero'){emergence.enter();stationTone();}
+        if(id==='zero'&&room==='station')leaveZero=true;
         id = room;
         visits.room(room);
         pose = current;
@@ -558,6 +622,12 @@ qualityToggle.addEventListener('click', () => {
   scene?.setQuality(low);
 });
 window.addEventListener('popstate', restore);
+let lastEmergenceId;
+setInterval(()=>{
+  if(document.hidden || (id!=='station'&&id!=='zero'))return;
+  const next=emergence.active()?.id??null;
+  if(next!==lastEmergenceId){lastEmergenceId=next;scene?.refresh();}
+},15000);
 window.addEventListener('hashchange', restore);
 window.addEventListener('pagehide', () => { reader.saveProgress(); save(); });
 

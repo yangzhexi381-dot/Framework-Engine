@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { outgoing, destinations, rooms, spaces } from './network.js?v=52';
+import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
 import { buildStation } from './station.js?v=53';
@@ -182,7 +182,7 @@ export function buildArchitecture(scene) {
     } else if (id !== 'station') {
       box(x, height, z, width, 0.26, depth, white);
     }
-    const roomGates = outgoing(id).filter(edge => edge.gate);
+    const roomGates = outgoing(id, true).filter(edge => edge.gate);
     const sides = [
       ['x', left, north, south], ['x', right, north, south],
       ['z', north, left, right], ['z', south, left, right]
@@ -322,7 +322,60 @@ export function buildArchitecture(scene) {
     }));
   }
 
-  for (const [id, space] of rooms) if (id !== 'west') createRoom(id, space);
+  const zeroGroup = new THREE.Group();
+  zeroGroup.name = 'Platform Zero';
+  scene.add(zeroGroup);
+  for (const [id, space] of rooms) if (id !== 'west' && !space.anomaly) createRoom(id, space);
+  const shut = box(5,1.89,-19.45,.22,3.78,1.84,0x405652);
+  // One bounded geometry group; each event changes its palette, not its topology.
+  const before = new Set(scene.children);
+  createRoom('zero',spaces.zero);
+  box(11,.007,-20.85,11.8,.029,1.8,0x303d43);
+  for(const z of [-21.36,-20.36])box(11,.08,z,11.8,.12,.045,0x788d93);
+  for(let x=5.45;x<17;x+=.62)box(x,.027,-20.85,.19,.041,1.43,0x544e45);
+  box(11,.02,-19.79,11.8,.024,.082,0xad9c78);
+  blocked.push([5.22,17,-22,-19.98]);
+  for(const x of [6.5,9.6,12.7,15.8]){
+    box(x,2.35,-21.76,.16,4.7,.16,0x363e52);
+    box(x,4.14,-19.75,.12,.12,4.24,0x525a6b);
+  }
+  for(const x of [12,13.7,15.4]){
+    box(x,.44,-17.93,1.2,.10,.45,0x8d6b52);
+    box(x,.87,-17.76,1.2,.29,.10,0x8d6b52);
+  }
+  blocked.push([11.33,16.1,-18.18,-17.6]);
+  sign({x:5.03,y:2.56,z:-19.45,rotation:-Math.PI/2,width:1.65,title:'第零站台',english:'PLATFORM 00',marker:'侧线',station:true});
+  sign({x:5.2,y:3.18,z:-19.45,rotation:Math.PI/2,width:1.57,title:'中央车站',english:'WAY BACK',station:true});
+  sign({x:16.87,y:2.31,z:-19.19,rotation:-Math.PI/2,width:2.2,title:'列车不在本站停靠',english:'NO STOP SCHEDULED',station:true});
+  for(const object of scene.children.slice())if(!before.has(object))zeroGroup.add(object);
+  const zeroLamps=new THREE.MeshBasicMaterial({color:0xbbdaf3});
+  for(const x of [7.08,10.18,13.28,16.38]){
+    const lamp=new THREE.Mesh(boxGeometry,zeroLamps);
+    lamp.position.set(x,3.8,-19.15);lamp.scale.set(.78,.09,.28);zeroGroup.add(lamp);
+  }
+  const mistCanvas=document.createElement('canvas');
+  mistCanvas.width=128;mistCanvas.height=128;
+  const mistCtx=mistCanvas.getContext('2d');
+  const gradient=mistCtx.createRadialGradient(64,64,3,64,64,62);
+  gradient.addColorStop(0,'rgba(182,218,240,.28)');
+  gradient.addColorStop(1,'rgba(182,218,240,0)');
+  mistCtx.fillStyle=gradient;mistCtx.fillRect(0,0,128,128);
+  const mistMap=new THREE.CanvasTexture(mistCanvas);
+  textures.push(mistMap);
+  const mist=new THREE.Sprite(new THREE.SpriteMaterial({map:mistMap,transparent:true,depthWrite:false}));
+  mist.position.set(14.1,.53,-20.85);mist.scale.set(7.5,1.6,1);zeroGroup.add(mist);
+  const pool=new THREE.PointLight(0xbbdaf3,14,7,2);
+  pool.position.set(11.5,3.55,-19.2);zeroGroup.add(pool);
+  zeroGroup.visible=false;
+  function setAnomaly(event,room) {
+    const open=Boolean(event)||room==='zero';
+    zeroGroup.visible=open;
+    shut.visible=!open;
+    const palette=event?.parameters.lights==='amber'?0xffd6a1:0xbbdaf3;
+    zeroLamps.color.setHex(palette);
+    pool.color.setHex(palette);
+    mist.visible=event?.parameters.weather==='mist';
+  }
   spiral();
   doorwayLabels();
   for (const [x, z, rotation] of [[0, -9.29, Math.PI], [11.3, -2, Math.PI / 2], [-11.3, -2, -Math.PI / 2]]) {
@@ -464,6 +517,7 @@ export function buildArchitecture(scene) {
     ...street,
     clickable,
     blocked,
+    setAnomaly,
     dispose() {
       const geometries = new Set();
       const usedMaterials = new Set();
