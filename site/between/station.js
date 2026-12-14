@@ -9,6 +9,13 @@ export const stationFixtures = {
   platform: -21.25
 };
 
+// Faces sit on the concourse side of the brick piers, not at the glazing.
+// Keep the route board clear of both the benches and the Platform Zero gate.
+export const stationSigns = Object.freeze({
+  worldHall: Object.freeze({ x: -4.30, y: 2.20, z: -19.26, rotation: Math.PI / 2, width: 2.34 }),
+  directory: Object.freeze({ x: 4.27, y: 2.22, z: -16.55, rotation: -Math.PI / 2, width: 3.48 })
+});
+
 export function buildStation({ box, shape, material, panel, sign, blocked, textures }) {
   const iron = 0x334b49;
   const oxidized = 0x45615c;
@@ -154,6 +161,14 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
   box(dx, 1.23, dz - .25, .35, .13, .38, 0x657064);
   box(dx + .07, 1.183, dz + .35, .37, .012, .27, 0xe2cea8);
   blocked.push([dx - .55, dx + .55, dz - .97, dz + .97]);
+
+  // Brackets anchor the signs to their bays without moving the piers or benches.
+  const hall = stationSigns.worldHall;
+  box(hall.x - .07, hall.y, hall.z, .10, hall.width * .3 + .06, hall.width + .06, brass);
+  for (const offset of [-.78, .78]) box(-4.66, hall.y, hall.z + offset, .56, .12, .12, iron);
+  const route = stationSigns.directory;
+  box(route.x + .08, route.y, route.z, .12, route.width * 448 / 768 + .08, route.width + .09, brass);
+  for (const offset of [-1.19, 1.19]) box(4.64, route.y - .52, route.z + offset, .58, .14, .14, iron);
 
   const clock = paint(256, 256, (ctx) => {
     const circle = (r, fill) => {

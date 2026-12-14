@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
-import { buildStation } from './station.js?v=53';
+import { buildStation, stationSigns } from './station.js?v=54';
 import { buildStreet, batchSolids } from './street.js?v=52';
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
@@ -96,11 +96,13 @@ export function buildArchitecture(scene) {
       ctx.lineTo(592, 116);
       ctx.stroke();
     }
-    return panel(art, x, y, z, width, rotation, target);
+    const mesh = panel(art, x, y, z, width, rotation, target);
+    mesh.name = title;
+    return mesh;
   }
 
   // Each board has one unlit canvas. The route diagram lists public destinations.
-  function directoryBoard(x, z, rotation, title, rows, width, accent) {
+  function directoryBoard(x, z, rotation, title, rows, width, accent, y = 2.05) {
     const art = document.createElement('canvas');
     art.width = 768;
     art.height = 448;
@@ -122,7 +124,7 @@ export function buildArchitecture(scene) {
       ctx.fillStyle = '#b0c9c7';
       ctx.fillText(note, 367, y, 375);
     });
-    panel(art, x, 2.05, z, width, rotation, 'index');
+    panel(art, x, y, z, width, rotation, 'index').name = title;
   }
 
   function wall(axis, at, start, end, height, windows) {
@@ -310,7 +312,7 @@ export function buildArchitecture(scene) {
       sign({ x, y: 4.17, z, rotation, title: space.name, english: space.english, marker: space.marker, target: id });
     }
     // Signs inside each room locate the original applications.
-    sign({ x: -4.72, y: 2.16, z: -19.97, width: 3.2, rotation: Math.PI / 2, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
+    sign({ ...stationSigns.worldHall, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
     sign({ x: 24.72, y: 2.7, z: -3.5, rotation: -Math.PI / 2, width: 5.1, title: '化学知识大厅', english: 'Chemistry Framework', marker: 'L0 · 03', arrow: true, target: 'cf' });
     sign({ x: 24.72, y: 2.7, z: 0.85, rotation: -Math.PI / 2, width: 3.3, title: '文献阅读室', english: 'CF Literature', marker: 'READING ROOM', arrow: true, target: 'literature' });
     // Public exhibits use the same catalog, order and scale as the reading room.
@@ -408,8 +410,9 @@ export function buildArchitecture(scene) {
     sign({ x, z, rotation, y: 4.15, width: 2.9, title: spaces.threshold.name,
       english: spaces.threshold.english, marker: 'L0 · 01', target: 'threshold' });
   }
-  directoryBoard(4.77, -17, -Math.PI / 2, '梦境线路   /   站点导览  →',
-    destinations.map(world => [world.title, world.name]), 4.6, '#ecbf78');
+  const routeBoard = stationSigns.directory;
+  directoryBoard(routeBoard.x, routeBoard.z, routeBoard.rotation, '梦境线路   /   站点导览  →',
+    destinations.map(world => [world.title, world.name]), routeBoard.width, '#ecbf78', routeBoard.y);
   directoryBoard(-18, -6.12, 0, '中界档案   /   探索记录  →', [
     ['原作', '《无条件内鬼》'], ['空间改编', '本馆公共阅读区'], ['跨世界扩展', '中界通行记录']
   ], 3.55, '#e3b88b');
