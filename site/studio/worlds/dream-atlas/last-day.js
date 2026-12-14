@@ -62,23 +62,54 @@
     }
     // Blue atmospheric perspective, high sun and a band of convective cloud.
     scene.fog.color.set('#c4dfef');scene.fog.density=.0073;
-    sun.position.set(-31,40,-26);sun.color.set('#fff0d1');sun.intensity=2.46;
-    fill.color.set('#f1f9ff');fill.groundColor.set('#b7b1ab');fill.intensity=1.93;
+    sun.position.set(-19,24,-44);sun.color.set('#fff0d1');sun.intensity=3.12;
+    fill.color.set('#f1f9ff');fill.groundColor.set('#b7b1ab');fill.intensity=1.68;
+    // Sample a continuous direction on the dome so that looking back or up has no seam.
+    const noiseTile=new Uint8Array(256*256);
+    let cloudSeed=417;
+    for(let i=0;i<noiseTile.length;i++){
+      cloudSeed=(Math.imul(cloudSeed,1664525)+1013904223)>>>0;
+      noiseTile[i]=cloudSeed>>>24;
+    }
+    const grain=new T.DataTexture(noiseTile,256,256,T.RedFormat);
+    grain.wrapS=grain.wrapT=T.RepeatWrapping;
+    grain.magFilter=grain.minFilter=T.LinearFilter;
+    grain.needsUpdate=true;
+    sky.material.uniforms.cloudNoise={value:grain};
     sky.material.fragmentShader=`
       varying vec3 direction;
-      float hash(vec2 p){vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
-      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+      uniform sampler2D cloudNoise;
+      float noise(vec2 p){
+        vec2 f=fract(p);
+        return texture2D(cloudNoise,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r;
+      }
+      float clouds(vec2 p){
+        mat2 r=mat2(1.68,1.24,-1.24,1.68);
+        float a=.52*noise(p);p=r*p+19.;
+        a+=.25*noise(p);p=r*p+7.;
+        a+=.13*noise(p);p=r*p;
+        a+=.064*noise(p);p=r*p;
+        return a+.036*noise(p)+.017*noise(r*p);
+      }
       void main(){
         vec3 d=normalize(direction);
-        float h=smoothstep(-.075,.49,d.y);
-        vec3 c=mix(vec3(1.,.923,.782),vec3(.048,.425,.945),pow(h,.43));
-        vec2 p=vec2(atan(d.x,-d.z)*4.8,d.y*8.);
-        float a=noise(p)+.47*noise(p*2.2)+.21*noise(p*5.2)+.098*noise(p*11.);
-        float f=smoothstep(.94,1.13,a)*smoothstep(.01,.19,d.y);
-        c=mix(c,mix(vec3(1.,.985,.93),vec3(.792,.88,.97),smoothstep(1.04,1.52,a)),f);
-        float l=max(0.,dot(d,normalize(vec3(-.31,.33,-1.))));
-        gl_FragColor=vec4(c+vec3(1.,.75,.36)*(.21*pow(l,16.)+.76*pow(l,290.)+.84*pow(l,2500.)),1.);
+        float h=max(d.y,0.);
+        vec3 light=normalize(vec3(-.43,.55,-1.));
+        float l=max(0.,dot(d,light));
+        vec3 c=mix(vec3(.90,.939,.995),vec3(.009,.29,.79),1.-exp(-6.1*h));
+        c=mix(c,vec3(.012,.185,.56),smoothstep(.4,1.,h)*.72);
+        vec2 p=d.xz/(h+.105);
+        float veil=clouds(p*vec2(1.73,5.3)+71.);
+        c=mix(c,vec3(.97,.978,1.),.21*smoothstep(.46,.76,veil));
+        vec2 uv=p*1.78+vec2(3.1,12.3);
+        float a=clouds(uv);
+        float depth=clouds(uv+vec2(-.076,-.15));
+        float cover=smoothstep(.523,.613,a)*smoothstep(.018,.13,h);
+        float edge=clamp(.57+3.4*(a-depth)-1.7*(a-.6),0.,1.);
+        vec3 cloud=mix(vec3(.705,.79,.889),vec3(1.,.994,.957),edge);
+        c=mix(c,cloud,cover);
+        c+=vec3(1.,.84,.58)*(.086*pow(l,9.)+.33*pow(l,95.)+.93*pow(l,1700.));
+        gl_FragColor=vec4(c,1.);
       }`;
     // The shadow mask follows the same bend and elevation as the asphalt.
     const shade=canvas(384,4096,(g,w,h)=>{
@@ -104,34 +135,75 @@
     road.material.color.set('#aea8a2');road.material.metalness=.025;road.material.roughness=.71;
     road.material.onBeforeCompile=shader=>{
       shader.uniforms.shadeMap={value:shade};
+      shader.uniforms.stone={value:grain};
       shader.vertexShader='attribute vec2 dapple;varying vec2 maskUv;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmaskUv=dapple;');
-      shader.fragmentShader='uniform sampler2D shadeMap;varying vec2 maskUv;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader='uniform sampler2D shadeMap,stone;varying vec2 maskUv;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 tint=texture2D(shadeMap,maskUv).rgb;
-        float wet=smoothstep(.46,.71,texture2D(shadeMap,maskUv*vec2(.95,1.7)).g);
-        float flash=exp(-55.*pow(abs(maskUv.x-.31-.043*sin(maskUv.y*93.)),2.));
-        outgoingLight=mix(outgoingLight*vec3(.82,.95,1.06),vec3(.42,.7,.92),.12*wet)*(.16+.84*tint);
-        outgoingLight+=vec3(.63,.394,.13)*flash*wet*tint.r*.65;
+        vec2 meters=maskUv*vec2(9.2,168.);
+        float grit=texture2D(stone,meters*.21).r;
+        float patches=texture2D(stone,meters*vec2(.0029,.0048)).r;
+        float wet=smoothstep(.54,.76,patches+.14*grit);
+        vec3 viewRay=normalize(vViewPosition);
+        float glancing=pow(1.-abs(dot(normal,viewRay)),3.);
+        vec3 puddle=mix(vec3(.08,.153,.123),vec3(.39,.69,.98),tint.r);
+        float flash=exp(-37.*pow(abs(maskUv.x-.36-.049*sin(maskUv.y*93.)),2.));
+        outgoingLight*=vec3(.93,.99,1.065)*(.22+.85*tint)*(.82+.35*grit);
+        outgoingLight=mix(outgoingLight,puddle,wet*(.12+.46*glancing));
+        outgoingLight+=vec3(.84,.59,.29)*flash*(.08+.68*wet)*tint.r;
         #include <opaque_fragment>`);
     };
-    // Small, folded leaf clusters break the silhouette at eye level.
-    const vertices=[];
-    for(let i=0;i<(low?18:39);i++){
-      const a=i*2.4,r=Math.sqrt(rand()),x=r*Math.cos(a),z=r*Math.sin(a),y=rand()*1.35-.66;
-      const dx=.235*Math.sin(a),dz=.235*Math.cos(a);
-      vertices.push(x-dx,y,z-dz,x+dz*.55,y+.14,z-dx*.55,x+dx,y+.04,z+dz,
-        x-dx,y,z-dz,x+dx,y+.04,z+dz,x-dz*.55,y-.08,z+dx*.55);
+    // Cutout sprays grow along forked twigs. Independent seed keeps the street layout stable.
+    let bud=719;
+    const next=()=>((bud=Math.imul(bud,1664525)+1013904223>>>0)/4294967296);
+    const leaves=canvas(512,512,g=>{
+      for(let i=0;i<42;i++){
+        const a=i*2.4,r=Math.sqrt(next())*201,x=256+r*Math.cos(a),y=256+r*Math.sin(a);
+        g.strokeStyle='#746d56';g.lineWidth=1.4;
+        g.beginPath();g.moveTo(256,256);g.quadraticCurveTo(x,256+(y-256)*.42,x,y);g.stroke();
+        for(let j=0;j<39;j++){
+          const u=x+(next()-.5)*94,v=y+(next()-.5)*86;
+          const k=Math.floor(122+next()*95+35*(1-v/512));
+          g.fillStyle='rgb('+k+','+k+','+(k*.88)+')';
+          g.beginPath();g.ellipse(u,v,6+next()*11,4+next()*4,a+next()*2,0,tau);g.fill();
+        }
+      }
+    });
+    const foliage=new T.MeshBasicMaterial({map:leaves,side:T.DoubleSide,alphaTest:.44});
+    const barkMap=canvas(256,512,(g,w,h)=>{
+      g.fillStyle='#baa895';g.fillRect(0,0,w,h);
+      for(let i=0;i<1600;i++){
+        g.fillStyle=['#82746491','#4b423840','#eee2bc99','#685c4f8a'][i%4];
+        const r=i<140?18:3;
+        g.beginPath();g.ellipse(next()*w,next()*h,1+next()*r,next()*r*2.6,.12*next(),0,tau);g.fill();
+      }
+    });
+    const bark=new T.MeshLambertMaterial({map:barkMap});
+    const limb=new T.CylinderGeometry(.63,1,1,low?6:10);
+    function branch(a,b,r){
+      const v=new T.Vector3(...b).sub(new T.Vector3(...a));
+      add(limb,'#c7b9a6',(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,v.length()+r*.44,r,bark,v.normalize());
     }
-    const spray=new T.BufferGeometry();
-    spray.setAttribute('position',new T.Float32BufferAttribute(vertices,3));spray.computeVertexNormals();
     function tree(x,z,h,autumn){
-      const y=height(x,z),lean=-Math.sign(x)*.78;
-      const hues=autumn?['#cf893c','#ecb643','#cc6641','#edcf71']:['#39694a','#628b39','#769b43','#a5b94e','#46805c'];
-      line([x,y,z],[x+lean,y+h*.63,z+.3],.214,'#615445');
-      for(let j=0;j<10;j++){
-        const a=j*2.4,x1=x+lean*1.55+Math.cos(a)*2.04,z1=z+Math.sin(a)*2.24,y1=y+h*(.68+rand()*.32);
-        line([x+lean*.72,y+h*.44,z+.14],[x1,y1,z1],.079,'#66513a');
-        add(leaf,pick(hues),x1,y1,z1,1.55,1.18,1.58,lit,[.2,a,.1]);
-        for(let k=0;k<3;k++)add(spray,pick(hues),x1+Math.sin(k*2)*.86,y1+.76-k*.62,z1+Math.cos(k*2)*.97,1.68,1.24,1.64,basic,[.46,a+k,.32]);
+      const y=height(x,z),lean=-Math.sign(x)*(.38+next()*.78);
+      const fork=[x+lean*.56,y+h*.35,z+next()*.35];
+      branch([x,y-.09,z],fork,.32);
+      const hues=autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#154739','#376430','#719734','#bfce4b'];
+      for(let j=0;j<5;j++){
+        const a=j*2.4+next()*.47;
+        const elbow=[x+lean+Math.cos(a)*1.04,y+h*(.47+next()*.14),z+Math.sin(a)*1.14];
+        branch(fork,elbow,.164);
+        for(let k=-1;k<=1;k++){
+          const angle=a+k*.68,r=1.3+next()*2.08;
+          const tip=[x+lean*1.78+Math.cos(angle)*r,y+h*(.71+next()*.36),z+Math.sin(angle)*r];
+          branch(elbow,tip,.079);
+          for(let b=0;b<(low?4:7);b++){
+            const dy=next()*2.25-1.13,dx=next()*2.5-1.25;
+            const tone=Math.max(0,Math.min(3,Math.floor(1.3+dy*.94-dx*.5+next())));
+            const size=2.1+next()*1.59;
+            add(plane,hues[tone],tip[0]+dx,tip[1]+dy,tip[2]+next()*2.5-1.25,size,size*.88,1,foliage,
+              [next()*2.9,angle+b,angle]);
+          }
+        }
       }
     }
     // Keep trunk obstacles at the new planting positions.
@@ -152,7 +224,7 @@
     function flowers(x,y,z,r){
       for(let j=0;j<7;j++){
         const a=j*2.4,cx=x+r*Math.sin(a),cz=z+r*Math.cos(a),cy=y+rand()*.46;
-        add(spray,pick(['#4a783d','#5e8f56','#305a42']),cx,cy,cz,.53,.45,.44,basic,[0,a,0]);
+        add(plane,pick(['#4a783d','#5e8f56','#305a42']),cx,cy,cz,1.1,.92,1,foliage,[0,a,0]);
         add(leaf,pick(['#ffbdab','#f18795','#f6e1ec','#afabef']),cx+.15*Math.sin(a),cy+.19,cz+.14*Math.cos(a),.14,.12,.16,basic);
       }
     }
@@ -256,10 +328,33 @@
       for(const z of [-2.42,2.42])for(const [r,c] of [[.46,ink],[.23,'#abaea5']])
         add(round,c,3.47+s*(r>.3?1:1.05),height(0,-44+z)+.46,-44+z,r,.16,r,lit,[0,0,pi/2]);
     }
+    bus(ink,0,.35,3.82,2.07,.17,.12);
+    bus('#cbd8d2',0,2.29,3.84,1.8,.12,.045);
+    bus(ink,0,1.94,3.85,.043,.97,.04);
+    for(let j=0;j<4;j++)bus(ink,0,.63+j*.081,3.82,.84,.04,.06);
+    for(const s of [-1,1]){
+      bus(ink,s*1.1,2.46,3.63,.41,.046,.09);
+      bus(ink,s*1.26,2.29,3.64,.15,.31,.095);
+      bus('#f09d37',s*.73,.94,3.81,.26,.085,.072,basic);
+      line([3.47+s*.14,height(0,-40)+1.49,-40.08],
+        [3.47+s*.79,height(0,-40)+1.72,-40.08],.017,ink);
+    }
     sign(3.47,height(0,-40.17)+2.65,-40.13,0,1.56,.28,'02  ·  山 麓','#233b45');
     // Wooden pier with a landing that can be reached without opening the fields portal.
     box(wood,-3,pier-.26,-123.84,9.24,.49,16.36);
-    for(let i=0;i<62;i++)box(i%3?'#c38b61':'#b57e5e',-3,pier+.009,-115.81-i*.265,9.24,.075,.253);
+    const timber=canvas(1024,96,(g,w,h)=>{
+      g.fillStyle='#dfc1a1';g.fillRect(0,0,w,h);
+      for(let i=0;i<460;i++){
+        const x=next()*w,y=next()*h;
+        g.strokeStyle=i%3?'#64331c33':'#fff5dc70';
+        g.beginPath();g.moveTo(x-220,y);g.bezierCurveTo(x-55,y-4,x+130,y+5,x+280,y);g.stroke();
+      }
+      for(const x of [18,340,684,1006])for(const y of [17,78]){
+        g.fillStyle='#473528';g.beginPath();g.arc(x,y,3,0,tau);g.fill();
+      }
+    });
+    const deck=new T.MeshLambertMaterial({map:timber});
+    for(let i=0;i<62;i++)box(i%3?'#c59269':'#b3815d',-3,pier+.009,-115.81-i*.265,9.24,.075,.253,deck);
     for(const x of [-7.48,1.47]){
       for(let i=0;i<=6;i++)box(wood,x,pier+.13,-116-i*2.64,.19,1.62,.19);
       box(ink,x,pier+.8,-124,.085,.075,16.22);
@@ -284,7 +379,7 @@
           float a=sin(p.x*2.3+sin(p.z*12.+time)*3.+time)+sin(p.z*27.+p.x*2.+sin(p.x*6.)-time);
           float b=sin(p.z*51.+sin(p.x*11.+time)+a);
           float shine=pow(max(0.,dot(normalize(vec3(v.x+.058*a,.02,v.z)),normalize(vec3(-.28,.02,-1.)))),48.);
-          vec3 c=mix(vec3(.024,.39,.51),vec3(.19,.64,.82),smoothstep(.01,.62,1.-abs(v.y)));
+          vec3 c=mix(vec3(.012,.28,.43),vec3(.035,.436,.65),smoothstep(.01,.62,1.-abs(v.y)));
           c+=.043*a+.046*b+shine*vec3(.94,.82,.6)*smoothstep(.42,1.39,b+.43*a);
           c=mix(c,vec3(.11,.38,.48),.56*exp(-.37*abs(p.x+3.))*(1.-smoothstep(0.,5.,-132.-p.z)));
           gl_FragColor=vec4(c,1.);
