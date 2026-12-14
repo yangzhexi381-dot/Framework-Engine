@@ -86,7 +86,7 @@ async function run() {
       return document.documentElement.scrollWidth === innerWidth && first.offsetTop === second.offsetTop;
     }), 'on mobile, the first world cards share a row without horizontal overflow');
     await galleryPhone.locator('#world-cards a[href$="world=night"]').click();
-    await galleryPhone.waitForURL('**/dream-atlas/index.html?world=night');
+    await galleryPhone.waitForURL('**/dream-atlas/index.html?world=night', { waitUntil: 'commit' });
     await galleryPhone.close();
     await page.getByRole('link', { name: '世界大厅' }).click();
     await visible(page, '#enter-two');
