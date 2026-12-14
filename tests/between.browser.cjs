@@ -546,9 +546,75 @@ async function archivePossibilities(browser){
     console.log('SF: physical dossier, favorites, shared backup, revisit and no-WebGL reading passed.');
   }finally{await context.close();}
 }
+async function stationSignVisibility(browser){
+  const board='梦境线路   /   站点导览  →';
+  for(const viewport of [{width:390,height:690},{width:740,height:390}]){
+    const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,ignoreHTTPSErrors:true});
+    try{
+      const page=await context.newPage();
+      for(const {name,pose} of [
+        {name:'世界大厅',pose:[-1.25,-19.26,-Math.PI/2]},
+        {name:board,pose:[.14,-16.55,Math.PI/2]}
+      ]){
+        await page.addInitScript(({pose,name})=>{
+          if(new URLSearchParams(location.search).get('sign-check')!==name)return;
+          history.replaceState({between:{id:'station',pose}},'','#space=station');
+        },{pose,name});
+        const url=new URL(target);url.searchParams.set('sign-check',name);
+        await page.goto(url.href);
+        const canvas=page.locator('#spatial-viewer canvas');
+        await canvas.waitFor();
+        const result=await page.evaluate(async ({name,pose})=>{
+          const {Scene,Vector3,Raycaster}=await import('./between/vendor/three.module.min.js');
+          let scene,camera;
+          const original=Scene.prototype.onBeforeRender;
+          Scene.prototype.onBeforeRender=function(renderer,current,view){
+            if(current.getObjectByName(name)){scene=current;camera=view;}
+            return original.apply(this,arguments);
+          };
+          const surface=document.querySelector('#spatial-viewer canvas');
+          for(const type of ['keydown','keyup'])surface.dispatchEvent(new KeyboardEvent(type,{code:'KeyQ'}));
+          try{
+            for(let t=0;!scene&&t<100;t++)await new Promise(requestAnimationFrame);
+          }finally{Scene.prototype.onBeforeRender=original;}
+          if(!scene||!camera)return {error:'No 3D sign'};
+          const sign=scene.getObjectByName(name), {width,height}=sign.geometry.parameters;
+          const aim=sign.getWorldPosition(new Vector3());
+          const ray=new Raycaster();
+          const hits=[],opaque=[];
+          scene.traverseVisible(object=>{
+            if(object!==sign&&object.isMesh&&!object.material?.transparent)opaque.push(object);
+          });
+          // Check straight on and from both typical diagonal approaches.
+          for(const offset of [-1,0,1]){
+            const eye=new Vector3(pose[0],1.65,pose[1]+offset);
+            for(const u of [-.45,0,.45])for(const v of [-.42,0,.42]){
+              const point=sign.localToWorld(new Vector3(u*width,v*height,0));
+              const delta=point.clone().sub(eye);
+              ray.set(eye,delta.clone().normalize());ray.far=delta.length()-.015;
+              const blocker=ray.intersectObjects(opaque,false)[0];
+              if(blocker)hits.push([offset,u,v,blocker.object.name||blocker.object.type]);
+            }
+          }
+          const ndc=aim.project(camera);
+          return {hits,x:(ndc.x+1)/2,y:(1-ndc.y)/2};
+        },{name,pose});
+        assert.deepEqual(result.hits,[],JSON.stringify(result));
+        assert.ok(result.x>0&&result.x<1&&result.y>0&&result.y<1, name+' fits onscreen');
+        const bounds=await canvas.boundingBox();
+        await canvas.tap({position:{x:bounds.width*result.x,y:bounds.height*result.y}});
+        if(name===board)await page.locator('#index-heading').waitFor();
+        else await page.waitForURL('**/studio/');
+      }
+    }finally{await context.close();}
+  }
+  console.log('Station signs: full faces clear from three approaches and tappable in both phone orientations.');
+}
+
 (async () => {
   const browser = await chromium.launch(launch);
   try {
+    if(process.env.FE_SIGNS_ONLY){await stationSignVisibility(browser);return;}
     if(process.env.FE_ZERO_ONLY){await platformZero(browser);return;}
     if(process.env.FE_SF_ONLY){await archivePossibilities(browser);return;}
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
@@ -564,6 +630,7 @@ async function archivePossibilities(browser){
       await page.getByRole('link', { name: '进入梦境群落' }).waitFor();
       await page.locator('#chemistry').getByRole('link', { name: 'CF Literature' }).waitFor();
     });
+    await stationSignVisibility(browser);
     await platformZero(browser);
     await archivePossibilities(browser);
     console.log('The Between: desktop walk and return, archive import and resume, touch and landscape, no WebGL and no JS passed.');
