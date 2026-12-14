@@ -3,6 +3,7 @@ import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
 import { buildStation, stationSigns } from './station.js?v=54';
+import { buildInstitute } from './institute.js?v=1';
 import { buildStreet, batchSolids } from './street.js?v=52';
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
@@ -324,6 +325,8 @@ export function buildArchitecture(scene) {
       marker: work.id, target: work.id
     }));
   }
+
+  buildInstitute({scene,box,shape,material,blocked});
 
   const zeroGroup = new THREE.Group();
   zeroGroup.name = 'Platform Zero';

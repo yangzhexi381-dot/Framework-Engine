@@ -546,6 +546,70 @@ async function archivePossibilities(browser){
     console.log('SF: physical dossier, favorites, shared backup, revisit and no-WebGL reading passed.');
   }finally{await context.close();}
 }
+async function instituteExhibits(browser){
+  for(const viewport of [{width:390,height:690},{width:740,height:390}]){
+    await monitor(browser,{viewport,hasTouch:true,isMobile:true},async page=>{
+      const url=new URL('#space=institute',target);
+      await page.goto(url.href);
+      const canvas=page.locator('#spatial-viewer canvas');
+      await canvas.waitFor();
+      const state=await page.evaluate(async()=>{
+        const {Scene,Vector3,Raycaster}=await import('./between/vendor/three.module.min.js');
+        return await new Promise(resolve=>{
+          const method=Scene.prototype.onBeforeRender;
+          const timeout=setTimeout(()=>{Scene.prototype.onBeforeRender=method;resolve({error:'no frame'});},15000);
+          Scene.prototype.onBeforeRender=function(renderer,scene,camera){
+            const exhibit=scene.getObjectByName('Institute · exhibit architecture');
+            if(!exhibit)return method.apply(this,arguments);
+            clearTimeout(timeout);Scene.prototype.onBeforeRender=method;
+            scene.updateMatrixWorld(true);camera.updateMatrixWorld();
+            const children={};
+            exhibit.traverseVisible(object=>{if(object.name)children[object.name]=(children[object.name]??0)+1;});
+            const obs=[];
+            const eye=camera.getWorldPosition(new Vector3());
+            for(const name of ['化学知识大厅','文献阅读室']){
+              const sign=scene.getObjectByName(name);
+              if(!sign){obs.push('missing '+name);continue;}
+              const point=sign.getWorldPosition(new Vector3());
+              const direction=point.clone().sub(eye);
+              const ray=new Raycaster(eye,direction.clone().normalize(),0,direction.length()-.015);
+              const opaque=[];
+              scene.traverseVisible(o=>{if(o!==sign&&o.isMesh&&!o.material?.transparent)opaque.push(o);});
+              if(ray.intersectObjects(opaque,false).length)obs.push(name);
+            }
+            // Also protect the broad north-wall index from the new case, all across its face.
+            const directory=scene.getObjectByName('研究所   /   馆藏索引  →');
+            if(!directory)obs.push('missing institute index');
+            else {
+              const newOpaque=[];
+              exhibit.traverseVisible(o=>{if(o.isMesh&&!o.material?.transparent)newOpaque.push(o);});
+              const {width,height}=directory.geometry.parameters;
+              for(const x of [15,18.65,22.5])for(const u of [-.46,0,.46])for(const v of [-.44,0,.44]){
+                const from=new Vector3(x,1.65,-2);
+                const pt=directory.localToWorld(new Vector3(width*u,height*v,0)),delta=pt.clone().sub(from);
+                const ray=new Raycaster(from,delta.clone().normalize(),0,delta.length()-.015);
+                if(ray.intersectObjects(newOpaque,false).length)obs.push('institute directory occluded');
+              }
+            }
+            const links=Array.from(document.querySelectorAll('#location-actions a'),a=>a.getAttribute('href'));
+            resolve({children,obs,links});
+            return method.apply(this,arguments);
+          };
+          const canvas=document.querySelector('#spatial-viewer canvas');
+          for(const type of ['keydown','keyup'])canvas.dispatchEvent(new KeyboardEvent(type,{code:'KeyQ'}));
+        });
+      });
+      assert.deepEqual(state.obs,[],JSON.stringify(state));
+      assert.equal(state.children['Institute · fluorescent beaker'],2);
+      assert.equal(state.children['Institute · capped sample tube'],7);
+      assert.equal(state.children['Institute · pipette'],1);
+      assert.equal(state.links.length,2);
+      assert.ok(state.links.every(Boolean));
+    });
+  }
+  console.log('Institute exhibits present, original two application links present and their 3D signs unobstructed on phone layouts.');
+}
+
 async function platformZeroWayfinding(browser){
   for(const viewport of [{width:390,height:690},{width:740,height:390}]){
     const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,ignoreHTTPSErrors:true});
@@ -698,6 +762,7 @@ async function stationSignVisibility(browser){
   const browser = await chromium.launch(launch);
   try {
     if(process.env.FE_SIGNS_ONLY){await stationSignVisibility(browser);return;}
+    if(process.env.FE_INSTITUTE_ONLY){await instituteExhibits(browser);return;}
     if(process.env.FE_ZERO_GUIDE_ONLY){await platformZeroWayfinding(browser);return;}
     if(process.env.FE_ZERO_ONLY){await platformZero(browser);return;}
     if(process.env.FE_SF_ONLY){await archivePossibilities(browser);return;}
@@ -717,6 +782,7 @@ async function stationSignVisibility(browser){
     await stationSignVisibility(browser);
     await platformZero(browser);
     await platformZeroWayfinding(browser);
+    await instituteExhibits(browser);
     await archivePossibilities(browser);
     console.log('The Between: desktop walk and return, archive import and resume, touch and landscape, no WebGL and no JS passed.');
   } finally {
