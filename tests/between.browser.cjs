@@ -546,6 +546,89 @@ async function archivePossibilities(browser){
     console.log('SF: physical dossier, favorites, shared backup, revisit and no-WebGL reading passed.');
   }finally{await context.close();}
 }
+async function platformZeroWayfinding(browser){
+  for(const viewport of [{width:390,height:690},{width:740,height:390}]){
+    const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,ignoreHTTPSErrors:true});
+    try{
+      const page=await context.newPage();
+      const url=new URL(target);
+      url.search=new URLSearchParams({'emergence-debug':1,seed:'zero-proof',window:2});
+      url.hash='space=station'; // Use the same URL and spawn as a first-time visitor.
+      await page.goto(url.href);
+      const canvas=page.locator('#spatial-viewer canvas');
+      await canvas.waitFor();
+      const measure=()=>page.evaluate(async()=>{
+        const {Scene,Vector3,Raycaster}=await import('./between/vendor/three.module.min.js');
+        const node=document.querySelector('#spatial-viewer canvas');
+        return await new Promise(resolve=>{
+          const old=Scene.prototype.onBeforeRender;
+          const timer=setTimeout(()=>{Scene.prototype.onBeforeRender=old;resolve({error:'no frame'});},15000);
+          Scene.prototype.onBeforeRender=function(renderer,scene,camera){
+            const route=scene.getObjectByName('Platform Zero approach');
+            if(route){
+              clearTimeout(timer);Scene.prototype.onBeforeRender=old;
+              const sign=route.getObjectByName('第零站台 ↱');
+              scene.updateMatrixWorld(true);camera.updateMatrixWorld();
+              const {width,height}=sign.geometry.parameters;
+              const eye=camera.getWorldPosition(new Vector3());
+              const blockers=[];const clipped=[];
+              const opaque=[];
+              scene.traverseVisible(o=>{if(o!==sign&&o.isMesh&&!o.material?.transparent)opaque.push(o);});
+              const ray=new Raycaster();
+              for(const u of [-.48,0,.48])for(const v of [-.46,0,.46]){
+                const pt=sign.localToWorld(new Vector3(u*width,v*height,0)),delta=pt.clone().sub(eye);
+                ray.set(eye,delta.clone().normalize());ray.far=delta.length()-.012;
+                if(ray.intersectObjects(opaque,false).length)blockers.push([u,v]);
+                const ndc=pt.project(camera);
+                if(Math.abs(ndc.x)>=1||Math.abs(ndc.y)>=1)clipped.push([u,v,ndc.x,ndc.y]);
+              }
+              resolve({visible:route.visible,blockers,clipped});
+            }
+            return old.apply(this,arguments);
+          };
+          for(const type of ['keydown','keyup'])node.dispatchEvent(new KeyboardEvent(type,{code:'KeyQ'}));
+        });
+      });
+      assert.deepEqual(await measure(),{visible:true,blockers:[],clipped:[]});
+      assert.match(await page.locator('#location-description').textContent(),/在 01 站台前右转/);
+      if(viewport.width>viewport.height){
+        // Verify the actual centre-aisle route from the public entry, not a seeded pose.
+        await page.evaluate(async()=>{
+          const {Scene}=await import('./between/vendor/three.module.min.js');
+          const node=document.querySelector('#spatial-viewer canvas'),old=Scene.prototype.onBeforeRender;
+          window.feTurnVerified=false;
+          Scene.prototype.onBeforeRender=function(renderer,scene,camera){
+            if(scene.getObjectByName('Platform Zero approach')&&camera.position.z<=-19.2){
+              node.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+              window.feTurnVerified=true;
+              Scene.prototype.onBeforeRender=old;
+            }
+            return old.apply(this,arguments);
+          };
+        });
+        await canvas.focus();
+        await page.keyboard.down('KeyW');
+        try{await page.waitForFunction(()=>window.feTurnVerified,null,{timeout:45000});}
+        finally{await page.keyboard.up('KeyW');}
+        await page.keyboard.down('KeyD');
+        try{await assertRoute(page,'zero');}
+        finally{await page.keyboard.up('KeyD');}
+        await page.keyboard.down('KeyA');
+        try{await assertRoute(page,'station');}
+        finally{await page.keyboard.up('KeyA');}
+        await page.goto(url.href);
+        await canvas.waitFor();
+      }
+      await openHud(page);
+      await page.getByText('侧线记录与设置',{exact:true}).click();
+      await page.getByRole('button',{name:'关闭世界异常',exact:true}).click();
+      assert.equal((await measure()).visible,false);
+      assert.doesNotMatch(await page.locator('#location-description').textContent(),/第零站台/);
+    }finally{await context.close();}
+  }
+  console.log('Platform Zero wayfinding: clear from phone spawn, physical walking/return, hidden when disabled.');
+}
+
 async function stationSignVisibility(browser){
   const board='梦境线路   /   站点导览  →';
   for(const viewport of [{width:390,height:690},{width:740,height:390}]){
@@ -615,6 +698,7 @@ async function stationSignVisibility(browser){
   const browser = await chromium.launch(launch);
   try {
     if(process.env.FE_SIGNS_ONLY){await stationSignVisibility(browser);return;}
+    if(process.env.FE_ZERO_GUIDE_ONLY){await platformZeroWayfinding(browser);return;}
     if(process.env.FE_ZERO_ONLY){await platformZero(browser);return;}
     if(process.env.FE_SF_ONLY){await archivePossibilities(browser);return;}
     await monitor(browser, { viewport: { width: 1360, height: 960 } }, desktop);
@@ -632,6 +716,7 @@ async function stationSignVisibility(browser){
     });
     await stationSignVisibility(browser);
     await platformZero(browser);
+    await platformZeroWayfinding(browser);
     await archivePossibilities(browser);
     console.log('The Between: desktop walk and return, archive import and resume, touch and landscape, no WebGL and no JS passed.');
   } finally {
