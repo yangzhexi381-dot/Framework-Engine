@@ -105,7 +105,7 @@ async function desktop(page) {
   await page.keyboard.up('KeyS');
   await openHud(page);
   await page.locator('#movement-hint.faded').waitFor();
-  await page.getByRole('button', { name: '操作提示' }).click();
+  await page.getByRole('button', { name: 'Controls' }).click();
   assert.equal(await hud(page).getAttribute('open'), null);
   assert.equal(await page.locator('#movement-hint.faded').count(), 0);
   const index = page.locator('#index');
@@ -238,7 +238,7 @@ async function journal(page) {
 
 async function touch(page) {
   await page.locator('[data-state="ready"]').waitFor();
-  const stick = page.getByRole('button', { name: '移动摇杆' });
+  const stick = page.getByRole('button', { name: 'Movement stick' });
   await stick.waitFor();
   const before = await page.evaluate(() => history.state.between.pose[1]);
   await stick.scrollIntoViewIfNeeded();
@@ -300,9 +300,9 @@ async function touch(page) {
   await assertRoute(page, 'station');
   await page.setViewportSize({ width: 844, height: 390 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  assert.equal(await page.getByRole('button', { name: '低画质' }).getAttribute('aria-pressed'), 'true');
-  await page.getByRole('button', { name: '低画质' }).tap();
-  assert.equal(await page.getByRole('button', { name: '低画质' }).getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.getByRole('button', { name: 'Low Quality' }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Low Quality' }).tap();
+  assert.equal(await page.getByRole('button', { name: 'Low Quality' }).getAttribute('aria-pressed'), 'false');
 }
 
 async function nativeArchive(page) {
@@ -654,7 +654,7 @@ async function platformZeroWayfinding(browser){
         });
       });
       assert.deepEqual(await measure(),{visible:true,blockers:[],clipped:[]});
-      assert.match(await page.locator('#location-description').textContent(),/在 01 站台前右转/);
+      assert.match(await page.locator('#location-description').textContent(),/turn right before the transfer/);
       if(viewport.width>viewport.height){
         // Verify the actual centre-aisle route from the public entry, not a seeded pose.
         await page.evaluate(async()=>{
