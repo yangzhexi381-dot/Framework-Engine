@@ -24,6 +24,11 @@
       Object.assign(p,{x:seat.x,z:seat.z,y:height(seat.x,seat.z),pitch:-.035,yaw:seat.yaw,vx:0,vz:0});
     }};
   }
+  // Cap the added pixel load on tablets without reducing the original quality.
+  function pixelRatio(width,height,dpr,quality,original){
+    const [limit,budget]=quality==='low'?[1.25,820000]:quality==='high'?[2.25,4200000]:[1.75,2200000];
+    return Math.max(original,Math.min(Math.max(1,dpr),limit,Math.sqrt(budget/(width*height))));
+  }
   function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots}){
     blocks.push(...fixtures);
     const pi=Math.PI,tau=2*pi,low=(quality.vegetation??1)<.65;
@@ -187,7 +192,8 @@
       const y=height(x,z),lean=-Math.sign(x)*(.38+next()*.78);
       const fork=[x+lean*.56,y+h*.35,z+next()*.35];
       branch([x,y-.09,z],fork,.32);
-      const hues=autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#154739','#376430','#719734','#bfce4b'];
+      const blossom=z===26||z===22||z===-31||z===-36;
+      const hues=blossom?['#ad6275','#ef9bb4','#ffd3df','#fff2ed']:autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#154739','#376430','#719734','#bfce4b'];
       for(let j=0;j<5;j++){
         const a=j*2.4+next()*.47;
         const elbow=[x+lean+Math.cos(a)*1.04,y+h*(.47+next()*.14),z+Math.sin(a)*1.14];
@@ -376,11 +382,17 @@
       fragmentShader:`varying vec3 p;uniform float time;
         void main(){
           vec3 v=normalize(p-cameraPosition);
-          float a=sin(p.x*2.3+sin(p.z*12.+time)*3.+time)+sin(p.z*27.+p.x*2.+sin(p.x*6.)-time);
-          float b=sin(p.z*51.+sin(p.x*11.+time)+a);
+          // Attenuate ripples smaller than a screen pixel at grazing angles.
+          float footprint=fwidth(p.z);
+          float a=sin(p.z*3.+sin(p.x*1.3+time)*1.4+time)*(1.-smoothstep(.25,1.,footprint));
+          a+=sin(p.z*13.+p.x*2.+sin(p.x*6.)-time)*(1.-smoothstep(.07,.23,footprint));
+          float b=sin(p.z*33.+sin(p.x*11.+time)+a)*(1.-smoothstep(.03,.1,footprint));
           float shine=pow(max(0.,dot(normalize(vec3(v.x+.058*a,.02,v.z)),normalize(vec3(-.28,.02,-1.)))),48.);
           vec3 c=mix(vec3(.012,.28,.43),vec3(.035,.436,.65),smoothstep(.01,.62,1.-abs(v.y)));
-          c+=.043*a+.046*b+shine*vec3(.94,.82,.6)*smoothstep(.42,1.39,b+.43*a);
+          c+=.018*a+.03*b+shine*vec3(.83,.73,.56)*(.09+smoothstep(.49,1.23,b+.47*a));
+          float span=abs(p.z+149.);
+          float arch=abs(mod(p.x+.18*a+3.6,7.2)-3.6);
+          c*=1.-.36*smoothstep(2.65,3.45,arch)*exp(-.16*span);
           c=mix(c,vec3(.11,.38,.48),.56*exp(-.37*abs(p.x+3.))*(1.-smoothstep(0.,5.,-132.-p.z)));
           gl_FragColor=vec4(c,1.);
         }`
@@ -451,13 +463,108 @@
       const m=new T.Mesh(oval,film);root.add(m);m.scale.setScalar(.083+rand()*.18);
       bubbles.push({m,x:rand()*8-4,z:30-i*6.72,phase:rand()*tau});
     }
-    for(const {geo,mat,items} of batches.values()){
-      const mesh=new T.InstancedMesh(geo,mat,items.length);
-      items.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)});
-      mesh.computeBoundingSphere();root.add(mesh);
+    // Extend the old viaduct into grass headlands. The tram reverses behind the ridge.
+    for(const s of [-1,1]){
+      for(let j=0;j<5;j++){
+        const x=s*(59+j*9),z=-149+Math.sin(j*2)*4,h=11+j*1.15;
+        add(oval,'#849da0',x,pier-4,z,13,h,14);
+        add(oval,j%2?'#97bb69':'#81ac68',x,pier-2.6,z,12.9,h,13.9);
+        for(let n=0;n<7;n++){
+          const X=x+(next()-.5)*10,Z=z+(next()-.5)*8,Y=pier+h-3.6;
+          line([X,Y-1,Z],[X,Y+2,Z],.12,wood);
+          add(oval,n%2?'#407761':'#699359',X,Y+2,Z,1.33,1.94,1.23);
+        }
+      }
+    }
+    for(const s of [-1,1]){
+      box(ink,0,pier+2.31,-149+s*.56,96,.1,.09);
+      box('#55606e',0,pier+3,-149+s*.96,96,.052,.054);
+      for(let x=-46;x<=46;x+=2)box(ink,x,pier+2.62,-149+s*.96,.043,.78,.05);
+    }
+    for(let x=-45;x<=45;x+=9){
+      line([x,pier+2,-149.89],[x,pier+6.32,-149.89],.047,ink);
+      box(ink,x,pier+6,-149,.068,.072,2.13);
+      if(x<45)for(let j=0;j<4;j++){
+        const point=i=>[x+2.25*i,pier+5.97-.24*Math.sin(i*pi/4),-149];
+        line(point(j),point(j+1),.018,ink);
+      }
+    }
+    // A striped beacon sits on its own breakwater, to the right of the pier.
+    const beacon=25,reef=-143;
+    for(let i=0;i<27;i++){
+      const a=i*2.4,r=1.29*Math.sqrt(i);
+      add(leaf,i%2?'#72848c':'#a4b1ae',beacon+r*Math.cos(a),pier-.33,reef+r*.68*Math.sin(a),1.85,1.93-r*.12,1.72);
+    }
+    for(let i=0;i<5;i++){
+      const r=2.1-.19*i;
+      add(new T.CylinderGeometry(r-.19,r,2.12,24),i%2?'#cd5742':'#fff5dc',beacon,pier+1.84+i*2.11,reef,1,1,1);
+      box(ink,beacon,pier+1.95+i*2.11,reef+r-.09,.39,.72,.16);
+    }
+    add(round,ink,beacon,pier+11.41,reef,1.84,.24,1.84);
+    add(round,'#fff3ac',beacon,pier+12.38,reef,1.09,1.74,1.09,basic);
+    for(let i=0;i<10;i++)add(rod,ink,beacon+1.12*Math.cos(i*tau/10),pier+12.38,reef+1.12*Math.sin(i*tau/10),.05,1.8,.05);
+    add(new T.ConeGeometry(1.65,1.64,24),'#bd4937',beacon,pier+14,reef,1,1,1);
+    add(rod,ink,beacon,pier+15,reef,.055,1.6,.055);
+    // Separate moving meshes keep all windows, bogies and doors in one coordinate frame.
+    const tram=new T.Group();root.add(tram);
+    function flush(parent){
+      for(const {geo,mat,items} of batches.values()){
+        const mesh=new T.InstancedMesh(geo,mat,items.length);
+        items.forEach(([matrix,c],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,c)});
+        mesh.computeBoundingSphere();parent.add(mesh);
+      }
+      batches.clear();
+    }
+    flush(root);
+    for(const center of [-4.55,4.55]){
+      box('#267a73',center,1.34,0,8.89,2.07,1.68);
+      box('#fff3cf',center,1.74,0,8.93,1.23,1.71);
+      box('#5b707e',center,2.43,0,8.94,.18,1.78);
+      box('#9caeb4',center,2.61,0,3.7,.25,1.29);
+      for(const s of [-1,1]){
+        box(ink,center+3*s,.23,0,1.47,.41,1.36);
+        box('#254257',center+4.48*s,1.74,0,.04,.91,1.48);
+        for(let j=-3;j<=3;j++){
+          const x=center+j*1.215;
+          if(Math.abs(j)===2)box('#42887a',x,1.31,s*.864,1.09,1.91,.041);
+          box('#23405a',x,1.76,s*.89,.97,.89,.036);
+          box('#95cddb',x,2.05,s*.914,.94,.22,.019);
+        }
+        box('#f7c461',center,.95,s*.86,8.9,.091,.038);
+      }
+      line([center,2.72,0],[center+.91,3.16,0],.039,ink);
+      line([center+.91,3.16,0],[center,3.59,0],.039,ink);
+    }
+    flush(tram);
+    const wings=new T.InstancedMesh(plane,new T.MeshBasicMaterial({side:T.DoubleSide,color:'#425e76'}),28);
+    wings.frustumCulled=false;root.add(wings);
+    const petals=new T.InstancedMesh(plane,new T.MeshBasicMaterial({side:T.DoubleSide,color:'#ffdbdc'}),low?55:130);
+    petals.frustumCulled=false;root.add(petals);
+    function breeze(u){
+      tram.position.set(69*Math.sin(u*.082-.23),pier+2.36,-149);
+      for(let i=0;i<7;i++){
+        const a=u*.165+i*.16,x=17*Math.sin(a)-9+i*1.67,y=8.5+Math.sin(i*4.6)+Math.cos(a)*2.6,z=-152+Math.cos(a)*10-i;
+        for(let j=0;j<4;j++){
+          const side=j<2?-1:1,tip=j%2,flap=.36+.38*Math.sin(u*4.3+i);
+          obj.position.set(x+side*(.17+tip*.29),y+.17*Math.sin(flap)+tip*.049,z+tip*.055);
+          obj.rotation.set(.94,0,side*(flap-tip*.73));
+          obj.scale.set(tip ? .29 : .39,tip ? .065 : .115,1);
+          obj.updateMatrix();wings.setMatrixAt(i*4+j,obj.matrix);
+        }
+      }
+      wings.instanceMatrix.needsUpdate=true;
+      for(let i=0;i<petals.count;i++){
+        const a=i*7.23+u*.73,fall=(u*.115+i*.618)%1;
+        const z=(i%2?24:-34)+11*Math.cos(i*3.7)+fall*3;
+        obj.position.set(4.6*Math.sin(i*1.67)+1.45*Math.sin(a),height(0,z)+6*(1-fall),z);
+        obj.rotation.set(a,i,a*.4);obj.scale.set(.074,.039,1);
+        obj.updateMatrix();petals.setMatrixAt(i,obj.matrix);
+      }
+      petals.instanceMatrix.needsUpdate=true;
     }
     function update(time){
       const u=still?0:time;t.value=u;
+      breeze(u);
       for(const {m,x,z,phase} of bubbles){
         m.position.set(x+1.47*Math.sin(phase+u*.41),height(x,z)+2.38+1.14*Math.cos(phase+u*.55),z+.91*Math.sin(phase+u*.33));
       }
@@ -465,5 +572,5 @@
     update(0);
     return {update,interaction,blocked};
   }
-  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,build});
+  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,pixelRatio,build});
 })();

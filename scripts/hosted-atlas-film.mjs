@@ -7,7 +7,7 @@ const filmGrade = `
         if(film>0.){
           vec3 base=texture2D(image,point).rgb;
           // Suppress subpixel foliage shimmer only at high-contrast edges.
-          if(film>1.5&&radius<=.01){
+          if((film>1.5||cityEdges)&&radius<=.01){
             vec2 delta=texel*.56;
             vec3 nw=texture2D(image,point-delta).rgb;
             vec3 se=texture2D(image,point+delta).rgb;
@@ -42,7 +42,7 @@ const filmGrade = `
           // Stable spatial dither, not time-dependent noise.
           c.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*.0025*film;
         }
-`;
+`.replace(/^ +/gm,"");
 
 function filmRuntime() {
   const feFilmMode = new URLSearchParams(location.search).get('art');
@@ -268,8 +268,8 @@ export function hostedAtlasFilm(source) {
   patch('return feDreamSchool(r,t),o(),{spawn:{x:.95', 'return feFilmBatch(r,t,feSchoolDesk),feFilmBatch(r,t,feSchoolSeat),feDreamSchool(r,t),o(),{spawn:{x:.95');
   // Bounded film finishing in the built-in offscreen depth pass. Never blur
   // during play, and keep the original direct draw on low quality or mobile.
-  patch('farPlane:{value:360}},vertexShader:', 'farPlane:{value:360},film:{value:0},shadowTint:{value:new Cu.Vector3(1,1,1)},lightTint:{value:new Cu.Vector3(1,1,1)}},vertexShader:');
-  patch('uniform float focus,strength,farPlane;', 'uniform float focus,strength,farPlane,film; uniform vec3 shadowTint,lightTint;');
+  patch('farPlane:{value:360}},vertexShader:', 'farPlane:{value:360},film:{value:0},cityEdges:{value:false},shadowTint:{value:new Cu.Vector3(1,1,1)},lightTint:{value:new Cu.Vector3(1,1,1)}},vertexShader:');
+  patch('uniform float focus,strength,farPlane;', 'uniform float focus,strength,farPlane,film; uniform bool cityEdges; uniform vec3 shadowTint,lightTint;');
   patch('vec4 c=texture2D(image,point)*.24;', 'vec4 c=texture2D(image,point);if(radius>.01){c*=.24;');
   patch('gl_FragColor=c;\n        #include <tonemapping_fragment>', '}'+filmGrade+'\n        gl_FragColor=c;\n        #include <tonemapping_fragment>');
   patch('function Fg(){hn&&Number(we("aperture").value)>0?(Ra.uniforms.focus.value=Number(we("focus").value),Ra.uniforms.strength.value=Number(we("aperture").value),Ra.uniforms.farPlane.value=St.far,Ft.setRenderTarget(us),Ft.render(cs,St),Ft.setRenderTarget(null),Ft.render(ff,mf)):Ft.render(cs,St)}',
@@ -279,6 +279,7 @@ export function hostedAtlasFilm(source) {
       if(!grade&&!aperture){Ft.render(cs,St);feFilmDraws=Ft.info.render.calls;feFilmTriangles=Ft.info.render.triangles;return}
       const tint=feFilmTints[xt]||feFilmTints.train;
       Ra.uniforms.film.value=grade?(valleyActive()&&["departure","fields","train"].includes(xt)?2:1):0;
+      Ra.uniforms.cityEdges.value=xt==="city"&&!!$e.pixelRatio;
       Ra.uniforms.shadowTint.value.set(...tint[0]);Ra.uniforms.lightTint.value.set(...tint[1]);
       Ra.uniforms.focus.value=Number(we("focus").value);Ra.uniforms.strength.value=aperture;
       Ra.uniforms.farPlane.value=St.far;
