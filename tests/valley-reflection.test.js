@@ -52,3 +52,14 @@ test('water reflects pitch, caches still views and restores renderer state',()=>
   assert.equal(renderer.shadowMap.autoUpdate,true);
   dispose();assert.equal(disposed,true);
 });
+
+test('the overlook rises smoothly without displacing the lake, gates or station road',()=>{
+  const rise=window.atlasValley.rise;
+  assert.ok(rise(23,32)>4);
+  for(const [x,z] of [[0,42],[-14,-110],[23,16],[23,-17],[62,4],[0,31]]){
+    assert.equal(rise(x,z),0);
+  }
+  for(let z=14;z<53;z+=.25){
+    assert.ok(Math.abs(rise(23,z+.25)-rise(23,z))<.11);
+  }
+});
