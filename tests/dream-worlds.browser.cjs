@@ -135,9 +135,10 @@ async function run() {
 
     await page.getByRole('link', { name: '进入梦境群落' }).click();
     await page.locator('#departures summary').click();
-    await page.getByRole('link', { name: '进入永光列车' }).click();
+    await page.getByRole('link', { name: 'Board Lightbound', exact: true }).click();
+    await page.waitForURL('**/dream-atlas/lightbound.html?world=train');
     await page.locator('#start:enabled').click({ timeout: 60000 });
-    await world(page, '永光列车');
+    await world(page, 'Lightbound');
     await page.locator('#station-toggle').click();
     assert.equal(await page.locator('#station-list button').count(), 8);
     await page.locator('#station-close').click();
