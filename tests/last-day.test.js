@@ -37,12 +37,15 @@ test('hosted film installs the coast once and keeps the depth fallback',()=>{
 test('002 scales dense displays by quality and limits additional pixels on large screens',()=>{
   const {pixelRatio}=window.lastDay;
   for(const [quality,base,target] of [['low',.85,1.25],['medium',1.15,1.75],['high',1.65,2.25]]){
-    assert.equal(pixelRatio(393,736,3,quality,base),target);
-    assert.equal(pixelRatio(736,393,3,quality,base),target);
+    assert.equal(pixelRatio(393,736,3,quality,base,true),target);
+    assert.equal(pixelRatio(736,393,3,quality,base,true),target);
     assert.equal(pixelRatio(3840,2160,3,quality,base),base);
     assert.equal(pixelRatio(960,540,1,quality,Math.min(base,1)),1);
   }
-  assert.ok(pixelRatio(1200,900,2,'medium',1.15)**2*1200*900<=2200001);
+  assert.equal(pixelRatio(390,844,2,'low',.85),2);
+  assert.equal(pixelRatio(844,390,2,'low',.85),2);
+  assert.ok(pixelRatio(1200,900,2,'medium',1.15)**2*1200*900<=2400001);
+  assert.ok(pixelRatio(1200,900,2,'medium',1.15,true)**2*1200*900<=2200001);
   const html=hostedAtlas(source);
   assert.ok(html.includes('$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'));
   assert.ok(html.includes('cityEdges.value=xt==="city"&&!!$e.pixelRatio'));
