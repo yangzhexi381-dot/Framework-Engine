@@ -373,9 +373,15 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       piece(rock,s<0?'#87a642':'#eef5ff',x,h*.71,z,3.69,h*.33,4.3);
     }
     for(let j=0;j<50;j++){
-      const x=-10+random()*70,z=-56-random()*10,h=9+9*random()+6*Math.sin(x*.21);
+      const x=-10+random()*70,z=-56-random()*10,h=6+5*random()+3*Math.sin(x*.21)+(x>32?8:0);
       piece(rock,'#58696a',x,0,z,7,h,6);
-      piece(rock,x>38?'#edf5ff':'#658349',x,h*.71,z,6.3,h*.34,5.35);
+      piece(rock,x>32?'#edf5ff':'#658349',x,h*.81,z,6.3,h*.21,5.35);
+      // Forest silhouettes break up the skyline above the exposed rock.
+      for(let k=-2;k<=2;k++){
+        const X=x+1.33*k;
+        grove.tree(X,h*(.96-.04*k*k),z,4+4*Math.abs(Math.cos(j*17+k)), 'fir',
+          X>32?'#ecf6ff':X>24?'#e97626':'#426b50');
+      }
     }
     const fall=new r.Mesh(new r.PlaneGeometry(4,15),new r.ShaderMaterial({
       uniforms:{time:clock},transparent:true,depthWrite:false,side:r.DoubleSide,
@@ -401,15 +407,18 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     for(let j=0;j<(low?94:151);j++){
       const x=-8+random()*65,z=-52-random()*7;
       if(Math.abs(x-19)<3.6)continue;
-      plant(x,z,4+random()*10,x<12?0:x<25?1:x<36?2:3);
+      plant(x,z,7+random()*12,x<14?0:x<24?1:x<32?2:3);
     }
     for(let j=0;j<58;j++){
       const s=j%2?1:-1,z=16-random()*55,x=23+s*(28+random()*5);
       if(Math.abs(z+20)<4||Math.abs(z+12)<4||z>4&&s>0)continue;
       plant(x,z,4+random()*5,s<0?(z< -25?1:0):(z< -25?2:3));
     }
-    for(const [x,z,zone] of [[7,19,0],[11,24,0],[35,20,2],[38,16,2],[44,12,3],[3,13,0],[45,-4,3]]){
+    for(const [x,z,zone] of [[7,19,0],[11,24,0],[35,14,2],[38,12,2],[39,18,3],[3,13,0],[45,-4,3]]){
       plant(x,z,6+random()*2.5,zone);
+    }
+    for(const [x,z,h] of [[39,11,12],[42,10,10],[44,7,14],[46,4,11],[48,2,14],[49,-4,10]]){
+      plant(x,z,h,3);
     }
     flush(parent);
     const train=new r.Group();parent.add(train);
@@ -424,7 +433,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         box(iron,x+s*1.78,.2,0,1.16,.41,1.42);
       }
     }
-    flush(train);
+    flush(train);train.layers.set(1);train.children.forEach(m=>m.layers.set(1));
     const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     return time=>train.position.set(23+(still?0:15.8*Math.sin(time*.218)),5.5,-20);
   }
@@ -495,7 +504,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         if(active!==moving){moving=active;resize();}
       },
       pixelRatio(w,h,dpr,quality,base){
-        return window.lastDay.pixelRatio(w,h,dpr,quality,base,moving);
+        return window.lastDay?.pixelRatio(w,h,dpr,quality,base,moving)??base;
       }
     };
   }
@@ -693,7 +702,7 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       mirror.rotation.set(-camera.rotation.x,camera.rotation.y,0,'YXZ');
       mirror.projectionMatrix.copy(camera.projectionMatrix);
       mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
-      // Layer 1 contains close grass and flowers, below the useful reflection resolution.
+      // Leave close grass and the moving train out of the cached landscape.
       mirror.layers.disable(1);
       const previous=renderer.getRenderTarget(),shadows=renderer.shadowMap.autoUpdate;
       water.visible=false;renderer.shadowMap.autoUpdate=false;
