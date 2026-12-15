@@ -50,3 +50,6 @@ details[open] summary::after { content:" −"; }
   .station-title { padding-inline:8px; }
   .station-title p { font-size:.55rem; }
 }
+
+/* The station, not a UI card, is the main subject. */
+:root { --glass:#22352de8; --ink:#f3ecda; --gold:#ecd49b; }

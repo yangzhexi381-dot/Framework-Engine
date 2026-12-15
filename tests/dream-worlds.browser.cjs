@@ -75,16 +75,44 @@ async function run() {
     assert.equal(await page.locator('#departures').getAttribute('open'), null);
     await page.locator('#departures summary').click();
     assert.equal(await page.locator('#rail-stops a').last().getAttribute('href'), '../../?world=two-seventeen');
-    const galleryPhone = await context.newPage();
-    await galleryPhone.setViewportSize({ width: 360, height: 760 });
+    const touchStation = await browser.newContext({
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+      ignoreHTTPSErrors: Boolean(process.env.FE_BROWSER_PROXY),
+    });
+    const galleryPhone = await touchStation.newPage();
+    monitor(galleryPhone);
+    const artRequest = galleryPhone.waitForResponse(r => /\/platform-art\.js\?v=/.test(r.url()) && r.ok());
     await galleryPhone.goto(atlas + 'gallery.html');
-    await galleryPhone.locator('#gateway-start').click();
-    await galleryPhone.getByRole('button', { name: '向前', exact: true }).waitFor();
+    await artRequest;
+    await galleryPhone.locator('#gateway-start').tap();
+    const right = galleryPhone.getByRole('button', { name: '向右', exact: true });
+    const pad = await right.boundingBox();
+    assert.ok(pad);
     assert.ok(await galleryPhone.evaluate(() => document.documentElement.scrollWidth === innerWidth));
-    await galleryPhone.locator('#departures summary').click();
-    await galleryPhone.getByRole('link', { name: '透明之夜', exact: true }).click();
-    await galleryPhone.waitForURL('**/dream-atlas/index.html?world=night', { waitUntil: 'commit' });
-    await galleryPhone.close();
+    const cdp = await touchStation.newCDPSession(galleryPhone);
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart', touchPoints: [{ x: pad.x + pad.width / 2, y: pad.y + pad.height / 2 }],
+    });
+    try {
+      await galleryPhone.getByRole('link', { name: '登上永光列车', exact: true }).waitFor({ timeout: 12000 });
+    } finally {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    }
+    await galleryPhone.getByRole('link', { name: '登上永光列车', exact: true }).tap();
+    await galleryPhone.waitForURL('**/dream-atlas/index.html?world=train', { waitUntil: 'commit' });
+    await touchStation.close();
+    const fallback = await context.newPage();
+    await fallback.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function(type, ...args) {
+        return type === 'webgl2' ? null : original.call(this, type, ...args);
+      };
+    });
+    await fallback.goto(atlas + 'gallery.html');
+    assert.ok(await fallback.locator('#departures').evaluate(details => details.open));
+    await fallback.getByRole('link', { name: '透明之夜', exact: true }).click();
+    await fallback.waitForURL('**/dream-atlas/index.html?world=night', { waitUntil: 'commit' });
+    await fallback.close();
     await page.getByRole('link', { name: '世界大厅', exact: true }).click();
     await visible(page, '#enter-two');
 
