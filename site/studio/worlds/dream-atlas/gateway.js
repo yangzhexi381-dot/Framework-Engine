@@ -5,7 +5,7 @@ const routes = [
   ['stairs',-6,-5,0x77969e],['night',6,-5,0x6a709c],
   ['school',-6,-15,0xb09563],['departure',6,-15,0x647f83],
   ['last-summer',-6,-25,0x90ac62],['two-seventeen',6,-25,0x597c91],
-  ['train',0,-30,0x385b55],
+  ['train',6.9,16.2,0x84c4aa],
 ];
 const ground = (x,z) => .23*Math.sin(z*.18) + .045*Math.cos(x*.32)*Math.sin(z*.14);
 const q = id => document.getElementById(id);
@@ -21,7 +21,7 @@ export function mountGateway(canvas, worlds) {
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.shadowMap.enabled=false;
   const scene=new T.Scene();scene.fog=new T.FogExp2(0xb9d7d9,.013);
-  const camera=new T.PerspectiveCamera(57,1,.08,245);
+  const camera=new T.PerspectiveCamera(59,1,.08,245);
   scene.add(new T.HemisphereLight(0xe5f3fe,0x77855b,2.35));
   const sun=new T.DirectionalLight(0xffecc8,2.25);sun.position.set(-12,20,8);scene.add(sun);
   const backdrop=new T.Mesh(new T.SphereGeometry(190,24,16),new T.ShaderMaterial({
@@ -59,7 +59,7 @@ export function mountGateway(canvas, worlds) {
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),top=p.getY(i)>0;
       const shape=(.39+.24*Math.sin(x*.052+r)+.17*Math.cos(x*.114+r*.42)+.1*Math.sin(x*.23))*r;
-      p.setY(i,top?Math.max(7,shape):-11);p.setZ(i,z+3*Math.cos(x*.09));
+      p.setY(i,top?Math.max(5,shape*.57):-11);p.setZ(i,z+3*Math.cos(x*.09));
     }
     ridge.computeVertexNormals();scene.add(new T.Mesh(ridge,new T.MeshBasicMaterial({color:c,side:T.DoubleSide})));
   }
@@ -89,42 +89,108 @@ export function mountGateway(canvas, worlds) {
     box(scene,x,y+h/2,z,1.9,h,2.15,masonry);
     const g=new T.Mesh(new T.ConeGeometry(1.55,1.12,4),i%3?roof:mat(0xb17555));g.rotation.y=Math.PI/4;g.position.set(x,y+h+.55,z);scene.add(g);
   }
+  // The playable area starts on a platform; track and carriage stay beyond its edge.
+  const stone=mat(0xaaa79a), post=mat(0x324947), cream=mat(0xf5db9a), iron=mat(0x69817f,{metalness:.48});
+  const baseH=.18;
+  const floorHeight=(x,z)=>z>=9.4&&z<=20.8&&x>=-3.8&&x<=8.9 ? baseH : ground(x,z);
+  box(scene,2.55,-.04,15.1,12.7,.44,11.4,stone);
+  box(scene,8.65,.197,15.1,.25,.035,11.4,cream);
+  for(let i=0;i<12;i++)box(scene,2.45,.183,9.65+i*.93,12.3,.012,.024,iron);
+  box(scene,10.65,-.07,0,3,.18,63,wood);
+  const sleepers=new T.InstancedMesh(unit,post,94);
+  temp.rotation.set(0,0,0);temp.scale.set(2.45,.12,.18);
+  for(let i=0;i<sleepers.count;i++){
+    temp.position.set(10.65,.035,-30+i*.66);temp.updateMatrix();sleepers.setMatrixAt(i,temp.matrix);
+  }
+  scene.add(sleepers);
+  for(const x of [9.98,11.31])box(scene,x,.16,0,.095,.16,62,iron);
+  for(const z of [10.7,14.7,19]){
+    for(const x of [3.65,8.04])box(scene,x,1.95,z,.12,3.55,.13,post);
+    box(scene,5.84,3.72,z,4.65,.13,.16,post);
+  }
+  for(const dir of [-1,1]){
+    const canopy=box(scene,5.85+dir*1.2,3.87,14.85,2.51,.13,9.55,roof);
+    canopy.rotation.z=-dir*.18;
+  }
+  for(const z of [12.15,18.45]){
+    box(scene,7.55,.72,z,.66,.12,2.12,wood);
+    box(scene,7.84,1.04,z,.13,.49,2.12,wood);
+    for(const dz of [-.74,.74])box(scene,7.55,.45,z+dz,.47,.44,.1,post);
+  }
+  const ticket=tex(600,200,(ctx,W,H)=>{
+    ctx.fillStyle='#284747';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#dbbd79';ctx.lineWidth=5;ctx.strokeRect(11,11,W-22,H-22);
+    ctx.textAlign='center';ctx.fillStyle='#fff1cd';ctx.font='64px sans-serif';ctx.fillText('山谷候车台',W/2,90);
+    ctx.font='30px sans-serif';ctx.fillText('永光列车  ·  01',W/2,151);
+  });
+  const board=new T.Mesh(new T.PlaneGeometry(3.05,1.02),new T.MeshBasicMaterial({map:ticket,side:T.DoubleSide}));
+  board.position.set(5.81,2.92,19.04);scene.add(board);
+  const trainBody=mat(0x34534d), trainBand=mat(0xe7cc87), lit=mat(0xddc58e,{emissive:0xe4b763,emissiveIntensity:.19});
+  box(scene,11.06,1.46,14.9,2.25,2.35,10.8,trainBody);
+  box(scene,11.06,2.69,14.9,2.35,.24,10.9,post);
+  box(scene,9.919,1.34,14.9,.035,.09,10.5,trainBand);
+  for(const z of [10.6,12.1,13.6,15.8,17.4,18.9])box(scene,9.92,1.99,z,.035,.63,1.02,lit);
+
+  const blank=new T.DataTexture(new Uint8Array([225,235,221,255]),1,1);
+  blank.needsUpdate=true;
+  const loader=new T.TextureLoader();
   const gates=[];
   for(const [id,x,z,color] of routes){
     const w=worlds.find(o=>o.id===id);if(!w)continue;
-    const g=new T.Group();g.position.set(x,ground(x,z),z);
-    g.rotation.y=id==='train'?0:x<0?1.12:-1.12;
-    const shade=mat(color),glass=mat(color,{emissive:color,emissiveIntensity:.19});
-    box(g,0,.06,0,3.8,.15,2.6,masonry);
-    for(const s of [-1,1]){
-      box(g,s*1.49,1.52,0,.35,3.05,.58,masonry);
-      box(g,s*1.49,2.9,.08,.47,.26,.66,trim);
-      box(g,s*1.18,1.17,.1,.1,1.75,.2,shade);
-    }
-    box(g,0,3.01,0,3.34,.44,.59,shade);
-    box(g,0,3.3,-.09,3.66,.16,.87,trim);
-    box(g,0,.55,-.3,2.52,.73,.14,glass);
-    box(g,0,.87,-.26,2.54,.09,.2,trim);
+    const g=new T.Group();g.position.set(x,floorHeight(x,z),z);
+    g.rotation.y=id==='train'?-Math.PI*.5:x<0?1.12:-1.12;
+    const tint=new T.Color(color).lerp(new T.Color(0xe0ffe8),.32);
+    const membrane=new T.ShaderMaterial({
+      transparent:true,depthWrite:false,side:T.DoubleSide,
+      uniforms:{image:{value:blank},tint:{value:tint},hasImage:{value:0}},
+      vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec2 p;uniform vec3 tint;uniform sampler2D image;uniform float hasImage;
+        void main(){
+          vec2 uv=p*2.-1.;
+          float r=length(vec2(uv.x*(1.+.16*sin(7.*p.y)),uv.y*.96));
+          float edge=1.-smoothstep(.90,1.,r);
+          float rim=smoothstep(.69,.93,r)*(1.-smoothstep(.94,1.,r));
+          float vein=pow(.5+.5*sin(39.*p.y+4.*sin(p.x*9.)),13.)*.11;
+          vec2 refractUv=vec2(p.x*.67+.165+.027*sin(p.y*17.),p.y*.94+.03);
+          vec3 view=texture2D(image,refractUv).rgb;
+          vec3 shade=mix(tint*.87+.13,view*.63+tint*.37,hasImage*.66);
+          shade=mix(shade,vec3(.95,1.,.95),rim*.66+vein);
+          float opacity=edge*(.29+rim*.44+vein+hasImage*.08);
+          gl_FragColor=vec4(shade,opacity);
+          #include <colorspace_fragment>
+        }`
+    });
+    const portal=new T.Mesh(new T.PlaneGeometry(2.85,3.02),membrane);
+    portal.position.set(0,1.59,.09);
+    portal.userData.world=w;g.add(portal);pick.push(portal);
+    if(w.cover)loader.load(w.cover, texture=>{
+      texture.colorSpace=T.SRGBColorSpace;
+      membrane.uniforms.image.value=texture;membrane.uniforms.hasImage.value=1;invalidate();
+    },undefined,()=>{});
     const labelTexture=tex(640,182,(ctx,W,H)=>{
-      ctx.fillStyle='#23362f';ctx.fillRect(0,0,W,H);
+      ctx.fillStyle='#28423e';ctx.fillRect(0,0,W,H);
       ctx.strokeStyle='#e5d09c';ctx.lineWidth=5;ctx.strokeRect(12,10,W-24,H-20);
       ctx.fillStyle='#fff1cb';ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.font='600 67px sans-serif';ctx.fillText(w.title,W/2,73,W-60);
       ctx.font='27px sans-serif';ctx.fillText(w.name,W/2,132,W-50);
     });
     const sign=new T.Mesh(new T.PlaneGeometry(2.53,.72),new T.MeshBasicMaterial({map:labelTexture,side:T.DoubleSide}));
-    sign.position.set(0,2.44,.34);g.add(sign);
-    const hit=new T.Mesh(new T.BoxGeometry(3.35,3.2,1.4),new T.MeshBasicMaterial({visible:false}));hit.position.y=1.63;hit.userData.world=w;g.add(hit);pick.push(hit);
+    sign.scale.set(.76,.76,1);sign.position.set(0,3.37,.12);g.add(sign);
     gates.push({w,x,z});scene.add(g);
   }
   const start=q('gateway-start'), status=q('gateway-status'), view=q('gateway-view'), walk=q('gateway-walk'), enter=q('gateway-enter');
   let active=false,yaw=0,pitch=-.10,x=0,z=14,near=null,drag=null,last=0,dirty=true;
+  let previewFrame=0;
+  function invalidate(){
+    dirty=true;
+    if(!active&&!previewFrame)previewFrame=requestAnimationFrame(ms=>{previewFrame=0;if(!active)tick(ms);});
+  }
   const pressed=new Set();const speed=4.65;
   const controls=new Map([['KeyW','forward'],['ArrowUp','forward'],['KeyA','left'],['ArrowLeft','left'],['KeyS','back'],['ArrowDown','back'],['KeyD','right'],['ArrowRight','right']]);
   function reset(){ x=0;z=14;yaw=0;pitch=-.10;pressed.clear();dirty=true; }
   function closest(){let best=3.65, result=null;for(const g of gates){const d=Math.hypot(g.x-x,g.z-z);if(d<best){best=d;result=g.w;}}return result;}
   function tick(ms){
     const dt=Math.min(.13,(ms-(last||ms))/1000);last=ms;
+    if(canvas.hidden)return;
     if(active && !dirty && !pressed.size){requestAnimationFrame(tick);return;}
     if(active){
       const f=Number(pressed.has('forward'))-Number(pressed.has('back'));
@@ -133,10 +199,9 @@ export function mountGateway(canvas, worlds) {
       z=T.MathUtils.clamp(z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*amount,-28,18);
       const next=closest();
       if(next!==near){near=next;enter.hidden=!near;if(near){enter.href=near.launch;enter.textContent=near.id==='train'?'登上永光列车':'进入「'+near.title+'」';}}
-      camera.position.set(x,ground(x,z)+1.66,z);camera.rotation.set(pitch,yaw,0,'YXZ');
+      camera.position.set(x,floorHeight(x,z)+1.66,z);camera.rotation.set(pitch,yaw,0,'YXZ');
     }else{
-      const r=camera.aspect<.9 ? 1.25 : 1;
-      camera.position.set(0,6.5,26*r);camera.lookAt(0,2,-10);
+      camera.position.set(-1.8,4.3,25.5);camera.lookAt(camera.aspect<.8?3.2:2.7,1.9,4);
     }
     backdrop.position.copy(camera.position);
     renderer.render(scene,camera);dirty=false;
@@ -144,13 +209,13 @@ export function mountGateway(canvas, worlds) {
   }
   function resize(){
     const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.4,900/w,625/h));
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.35,1050/w,730/h));
     renderer.setSize(w,h,false);dirty=true;camera.aspect=w/h;camera.updateProjectionMatrix();
-    if(!active)requestAnimationFrame(tick);
+    invalidate();
   }
   new ResizeObserver(resize).observe(view);resize();
-  canvas.hidden=false;start.hidden=false;status.textContent='山间入口 · 向前是梦境门，山路尽头是永光列车。';
-  start.onclick=()=>{reset();active=true;start.hidden=true;walk.hidden=false;view.classList.add('is-walking');last=0;canvas.focus();requestAnimationFrame(tick);status.textContent='在门前可进入对应的梦境。按 E 或点门。';};
+  canvas.hidden=false;start.hidden=false;status.textContent='沿站台向前是梦境入口，右侧停着永光列车。';
+  start.onclick=()=>{reset();active=true;start.hidden=true;walk.hidden=false;view.classList.add('is-walking');last=0;canvas.focus();requestAnimationFrame(tick);status.textContent='拖动转身 · 靠近光幕，点入口或按 E';};
   q('gateway-reset').onclick=()=>{reset();canvas.focus();};
   canvas.addEventListener('blur',()=>pressed.clear());
   canvas.addEventListener('keydown',e=>{
@@ -178,7 +243,7 @@ export function mountGateway(canvas, worlds) {
     const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);
     const hit=ray.intersectObjects(pick,false)[0];
-    if(hit&&hit.distance<8)location.assign(hit.object.userData.world.launch);
+    if(hit&&hit.distance<8&&hit.uv&&Math.hypot(hit.uv.x*2-1,hit.uv.y*2-1)<.96)location.assign(hit.object.userData.world.launch);
   });
   window.addEventListener('blur',()=>pressed.clear());
 }
