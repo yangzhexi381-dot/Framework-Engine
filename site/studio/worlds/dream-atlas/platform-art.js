@@ -1,4 +1,4 @@
-// FE / Dream Atlas: procedural architectural set. No reference photos are shipped.
+// FE / Dream Atlas: procedural architectural set.
 export function buildPlatform(T, scene, routes, tex, box, mat) {
   const palette={concrete:0xb7b6a8, coping:0xc4c2ae, steel:0x43534f, enamel:0x344e46,
     tile:0xcfcbad, wood:0x947059, ballast:0x625f56, rust:0x6e5547, brass:0xc7a558};
@@ -14,7 +14,7 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
     ctx.putImageData(pix,0,0);
   };
   const paving=tex(512,512,(ctx,w,h)=>{
-    noise(ctx,w,h,[167,163,146],38);
+    noise(ctx,w,h,[201,199,184],38);
     for(let j=0;j<4;j++)for(let i=-1;i<4;i++){
       const x=i*128+(j%2)*64,y=j*128;
       ctx.fillStyle=`rgba(${rng()<.48?'78,75,66':'239,227,197'},${.05+rng()*.13})`;
@@ -38,7 +38,7 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   function repeating(map,x,y){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(x,y);map.anisotropy=4;return map;}
   const concrete=mat(palette.concrete),coping=mat(palette.coping), steel=mat(palette.steel,{metalness:.35});
   const enamel=mat(palette.enamel), wood=mat(palette.wood), rust=mat(palette.rust), brass=mat(palette.brass);
-  const floor=mat(0xe5dfcf,{map:repeating(paving,3,17)});
+  const floor=mat(0xfff7ed,{map:repeating(paving,3,17)});
   const trackbed=mat(0xffffff,{map:repeating(gravel,1,15)});
   const benchSteel=mat(0x343d37), rail=mat(0x92918b,{metalness:.48,roughness:.58});
   const glow=mat(0xffe3ad,{emissive:0xffcc70,emissiveIntensity:.52});
