@@ -188,10 +188,13 @@ async function run() {
           atlasDev.move(door.x, door.z);
           atlasDev.station(id);
         }, id);
-        await page.getByRole('button', { name: new RegExp('下车 · ' + label) }).click();
+        // Assert route commit, followed by the real runtime checks below.
+        // The navigated world streams scene assets after the door is activated.
+        await page.getByRole('button', { name: new RegExp('下车 · ' + label) }).click({ noWaitAfter: true });
         await page.waitForURL(url => url.pathname.endsWith('/studio/') &&
           url.searchParams.get('world') === id &&
-          url.searchParams.get('arrival') === (id === 'two-seventeen' ? 'lightbound' : null));
+          url.searchParams.get('arrival') === (id === 'two-seventeen' ? 'lightbound' : null),
+        { waitUntil: 'commit', timeout: 90000 });
         await page.waitForFunction(() => !document.querySelector('#stage-ui')?.inert &&
           document.querySelector('#stage-status')?.hidden, null, { timeout: 90000 });
         const city = page.frameLocator('#viewport iframe');
