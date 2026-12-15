@@ -78,7 +78,7 @@ export function mountGateway(canvas, worlds) {
   const grass=new T.InstancedMesh(new T.ConeGeometry(.07,.5,3),mat(0x839b51),1400);
   const temp=new T.Object3D();let count=0;
   for(let i=0;i<1700&&count<1400;i++){
-    const x=(rand()-.5)*21,z=20-rand()*54;if(Math.abs(x)<2.8||routes.some(([,gx,gz])=>Math.abs(x-gx)<2&&Math.abs(z-gz)<1.9))continue;
+    const x=(rand()-.5)*21,z=20-rand()*54;if((x>=-3.8&&x<=8.9&&z>=9.4&&z<=20.8)||Math.abs(x)<2.8||routes.some(([,gx,gz])=>Math.abs(x-gx)<2&&Math.abs(z-gz)<1.9))continue;
     const size=.32+rand()*.88;
     temp.position.set(x,ground(x,z)+.12*size,z);temp.rotation.set(.16,rand()*6,.13);temp.scale.set(1,size,1);temp.updateMatrix();
     grass.setMatrixAt(count,temp.matrix);grass.setColorAt(count++,new T.Color([0xd1d782,0x9da955,0xf5df9a,0xc8cb74][i%4]));
