@@ -10,7 +10,7 @@ const stops = [
 const visible = (page, id) => page.locator(id).waitFor({ timeout: 60000 });
 
 async function launch(page, id, local = false) {
-  await page.goto(atlas + 'index.html?world=' + id + (local ? '&dev=1' : ''));
+  await page.goto(atlas + 'index.html?world=' + id + (local ? '&dev=1' : ''), { waitUntil: 'commit', timeout: 60000 });
   await page.locator('#start:enabled').click({ timeout: 60000 });
   await visible(page, '#hud');
   assert.equal(await page.locator('#fault').isVisible(), false);
