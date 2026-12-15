@@ -123,46 +123,7 @@ function filmRuntime() {
     mesh.computeBoundingSphere();scene.add(mesh);
   }
   function feFilmRail(r,scene){
-    if(!feFilm())return;
-    const shadows=[], light=[], upper=[], panels=[], spread=[], metal=[], pockets=[], slips=[];
-    // Curved roof reads as the shell of a carriage, not a rectangular tunnel.
-    // A cross-section curtain with longitudinal spacing and vertex colors acts
-    // as softly bounced light without creating dozens of dynamic light sources.
-    const pos=[],colors=[],idx=[];
-    const colorsAt=['#8f8b70','#c8b693','#e2cfac','#e1cba5','#e2cfac','#c8b693','#8f8b70'];
-    for(let j=0;j<=7;j++)for(let k=0;k<=24;k++){
-      const turn=k/24*Math.PI;
-      pos.push(-1.634*Math.cos(turn),2.18+.43*Math.sin(turn),-17.49+j*(34.98/7));
-      const c=new r.Color(colorsAt[Math.round(k/4)]);
-      c.multiplyScalar(.92+.075*Math.sin(j*1.6+k*.24));colors.push(c.r,c.g,c.b);
-      const a=j*25+k;if(j&&k)idx.push(a,a-25,a-26,a,a-26,a-1);
-    }
-    const shell=new r.BufferGeometry();shell.setAttribute('position',new r.Float32BufferAttribute(pos,3));
-    shell.setAttribute('color',new r.Float32BufferAttribute(colors,3));shell.setIndex(idx);shell.computeVertexNormals();
-    scene.add(new r.Mesh(shell,new r.MeshStandardMaterial({vertexColors:true,side:r.DoubleSide,roughness:.72})));
-    for(const side of [-1,1])for(let j=0;j<12;j++){
-      const z=-15.95+j*2.9;
-      if(side===1&&(j===4||j===8))continue;
-      shadows.push([side*1.04,.042,z,.99,1.17,-Math.PI/2,0,0]);
-      // Lower walnut wall panels, inset molding and soft warm upholstery highlights.
-      panels.push([side*1.551,.46,z,.035,.44,2.35,0,0,j%2?'#916e4c':'#856345']);
-      metal.push([side*1.488,.87,z,.022,.024,2.46,0,0,'#ba965e']);
-      upper.push([side*.79,2.501,z,.046,.026,1.98,0,0,'#eac79c']);
-      pockets.push([side*1.04,.68,z+.467,1,1,1,0,0,j%3?'#4d6a60':'#5f7260']);
-      if((j+side)%4===0)slips.push([side*1.04+.065,.757,z+.485,.207,.139,.007,0,.10,'#c9b390']);
-      spread.push([side*.83,.041,z+.28,1.45,1.1,-Math.PI/2,0,side*.21]);
-      if(j%3===0)light.push([side*1.48,1.56,z-.34,.012,.47,.052,0,0,'#d9b889']);
-    }
-    const glowMap=feFilmMask(r);
-    const shadow=new r.MeshBasicMaterial({map:glowMap,color:'#201b19',transparent:true,opacity:.57,depthWrite:false});
-    const wash=new r.MeshBasicMaterial({map:glowMap,color:'#e7ae69',transparent:true,opacity:.17,depthWrite:false,blending:r.AdditiveBlending});
-    feFilmQuads(r,scene,shadows,shadow);
-    feFilmQuads(r,scene,spread,wash);
-    feDreamInstances(r,scene,new r.BoxGeometry(),[...panels,...metal,...light],0xffffff);
-    feDreamInstances(r,scene,feFilmRound(r,.46,.19,.042,.022),pockets,0xffffff);
-    feDreamInstances(r,scene,new r.BoxGeometry(),slips,0xffffff);
-    const ribbon=feDreamInstances(r,scene,new r.BoxGeometry(),upper,0xffffff);
-    ribbon.material.emissive.set('#d7a271');ribbon.material.emissiveIntensity=.52;
+    window.feCraftRail?.(r,scene,{feFilmMask,feFilmQuads,feDreamInstances,feFilmRound});
   }
   function feFilmTree(r,type) {
     if(!feFilm())return type==='pine'?new r.ConeGeometry(1,1,9):new r.IcosahedronGeometry(1,1);
@@ -217,7 +178,7 @@ export function hostedAtlasFilm(source) {
     x.color.set('#73918a');x.roughness=.96;x.bumpMap=weave;x.bumpScale=.016;
     p.color.set('#aca791');f.color.set('#cbb894');g.color.set('#55483e');
     d.color.set('#bda688');M.color.set('#735849');v.color.set('#b79258');
-    w.color.setRGB(1.61,1.12,.65);
+    w.color.setRGB(1.28,.98,.68);
   }let z=[],Y=-4.35,j=1.24;`);
   patch('D(e,.98,.075,.13,k,1.25,A+.41,x)',`D(e,.98,.075,.13,k,1.25,A+.41,x),feFilm()&&(D(e,.72,.28,.14,k,1.20,A+.39,x).rotation.x=-.09,D(e,.65,.64,.042,k,.86,A+.446,_).rotation.x=.08)`);
   patch('feDreamRail(r,e);let ve=og', 'feFilm()?feFilmRail(r,e):feDreamRail(r,e);let ve=og');
@@ -294,5 +255,6 @@ export function hostedAtlasFilm(source) {
   patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,update:(dt,time)=>hall&&hall.update(time,Y),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
   patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
   patch('<script>/* Three.js','<script src="./floors.js?v=1"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./railcraft.js?v=1"></script><script>/* Three.js');
   return hostedLastDay(hostedNightCity(hostedValley(html)));
 }

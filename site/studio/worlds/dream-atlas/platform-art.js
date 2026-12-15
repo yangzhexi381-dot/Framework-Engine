@@ -126,7 +126,11 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   function roofPanel(x,z,w,d,m,base=4.53){
     const o=box(scene,x,base-(x+5.9)*.091,z,w,.067,d,m);o.rotation.z=-.091;
   }
-  roofPanel(-3.08,9.8,5.7,22.05,sheet);
+  roofPanel(-3.08,2.19,5.7,6.83,sheet);
+  roofPanel(-3.08,8.64,5.7,6.06,window);
+  roofPanel(-3.08,16.3,5.7,9.22,sheet);
+  for(const z of [5.61,11.67])roofPanel(-3.08,z,5.75,.072,steel);
+  for(const x of [-5.48,-4.28,-3.08,-1.88,-.68])roofPanel(x,8.64,.048,6.08,steel);
   roofPanel(2.75,2.45,5.85,7.31,sheet);
   roofPanel(2.75,8.95,5.85,5.72,window);
   roofPanel(2.75,16.88,5.85,10.12,sheet);
@@ -221,6 +225,26 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   sign('Valley Platform','DREAM ATLAS  /  PLATFORM 01',2.68,.59,-3.83,3.01,15.02);
   sign('01  Lightbound →','BOARDING',2.65,.55,2.5,2.97,15.02);
   sign('Dream Gates ↑','DREAM ATLAS',2.24,.53,-.7,2.93,4.86);
+  // A two-sided station clock establishes the canopy's scale without crossing the walking plane.
+  const clockX=-2.55,clockY=2.67,clockZ=7.75,clockR=.31;
+  box(scene,clockX,3.589,clockZ,.061,1.24,.071,steel);
+  const clockRim=new T.Mesh(new T.CylinderGeometry(clockR+.03,clockR+.03,.13,40),brass);
+  clockRim.rotation.x=Math.PI/2;clockRim.position.set(clockX,clockY,clockZ);scene.add(clockRim);
+  const dial=tex(512,512,(c,W,H)=>{
+    const r=W/2; c.translate(r,r); c.fillStyle='#e9ddbe';
+    c.beginPath();c.arc(0,0,r-4,0,Math.PI*2);c.fill();
+    c.strokeStyle='#394036';c.lineCap='round';
+    for(let j=0;j<60;j++){
+      const a=j*Math.PI/30,b=j%5?211:197;
+      c.lineWidth=j%5?2:6;c.beginPath();c.moveTo(b*Math.sin(a),-b*Math.cos(a));c.lineTo(227*Math.sin(a),-227*Math.cos(a));c.stroke();
+    }
+    for(const [x,y,width] of [[-78,-65,17],[65,-156,10]]){c.lineWidth=width;c.beginPath();c.moveTo(0,0);c.lineTo(x,y);c.stroke();}
+    c.fillStyle='#9c543a';c.beginPath();c.arc(0,0,12,0,Math.PI*2);c.fill();
+  });
+  for(const side of [-1,1]){
+    const face=new T.Mesh(new T.CircleGeometry(clockR,40),new T.MeshBasicMaterial({map:dial}));
+    face.position.set(clockX,clockY,clockZ+side*.068);face.rotation.y=side<0?Math.PI:0;scene.add(face);
+  }
   // Train skin: glazing with divided panes, doors, vents and underframe.
   const car=mat(0x3c5b51,{metalness:.27,roughness:.57}), skirt=mat(0x38453d), deep=mat(0x32443d);
   const glazing=face(10.0,.72,8.829,1.97,14.48,-Math.PI/2,(c,W,H)=>{

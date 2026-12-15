@@ -1,6 +1,7 @@
 import { hostedAtlasFilm } from './hosted-atlas-film.mjs';
 import { hostedAtlasArt } from './hosted-atlas-art.mjs';
 import { hostedAtlasMaterials } from './hosted-atlas-materials.mjs';
+import { hostedCoastalArt } from './hosted-coastal-art.mjs';
 import { hostedNightArrival } from './hosted-night-arrival.mjs';
 import { studioStops } from '../site/studio/worlds/dream-atlas/catalog.js';
 
@@ -52,7 +53,7 @@ const dragHooks = {
 };
 export const hostedWorlds = Object.keys(dragHooks);
 export function hostedWorld(id, source) {
-  const html = id === 'dream-atlas' ? hostedAtlas(source) : id === 'two-seventeen' ? hostedNightArrival(source) : source;
+  const html = id === 'dream-atlas' ? hostedAtlas(source) : id === 'two-seventeen' ? hostedNightArrival(source) : hostedCoastalArt(source);
   const [pointer, anchor, delta] = dragHooks[id];
   if (html.split(anchor).length !== 2) throw new Error('Camera hook changed: ' + id);
   const sign = `(${pointer}.pointerType==="touch" && window.feReverseTouch ? -1 : 1)`;
