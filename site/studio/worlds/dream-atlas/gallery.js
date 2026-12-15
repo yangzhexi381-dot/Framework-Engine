@@ -6,12 +6,16 @@ for (const id of railStops) {
   const stop = document.createElement('li');
   const link = document.createElement('a');
   link.href = world.launch;
-  link.textContent = world.title;
+  link.textContent = world.name;
   stop.append(link);
   stops.append(stop);
 }
 document.querySelector('#road-branches').textContent = roadBranches.map(branch =>
-  branch.label + ' · ' + branch.between.map(id => findDream(id).title).join(' ↔ ')).join(' / ');
+  'Lakeside Road · ' + branch.between.map(id => findDream(id).name).join(' ↔ ')).join(' / ');
+
+const trainLink = document.querySelector('.train-link');
+const replay = new URLSearchParams(location.search).get('emergence-replay');
+if (replay) trainLink.href += '&emergence-replay=' + encodeURIComponent(replay);
 
 const canvas = document.querySelector('#gateway-canvas');
 const status = document.querySelector('#gateway-status');
@@ -20,15 +24,15 @@ function fallback() {
   document.querySelector('#gateway-start').hidden = true;
   document.querySelector('#gateway-walk').hidden = true;
   document.querySelector('#gateway-enter').hidden = true;
-  status.textContent = '此设备暂时无法显示 3D。可以用站牌直接进入梦境。';
+  status.textContent = '3D is unavailable on this device. Choose a destination from Departures.';
   document.querySelector('#gateway').classList.add('gateway-fallback');
   document.querySelector('#departures').open = true;
 }
 canvas.addEventListener('webglcontextlost', fallback, { once: true });
 try {
   if (!canvas.getContext('webgl2', { alpha: false, antialias: true })) throw new Error('WebGL 2 unavailable');
-  const { mountGateway } = await import('./gateway.js?v=grove1');
-  mountGateway(canvas, [...worlds, ...railStops.map(findDream).filter(world => !world.category)]);
+  const { mountGateway } = await import('./gateway.js?v=valley-route1');
+  mountGateway(canvas, [...worlds.map(world => world.id === 'train' ? { ...world, launch: trainLink.getAttribute('href') } : world), ...railStops.map(findDream).filter(world => !world.category)]);
 } catch {
   fallback();
 }

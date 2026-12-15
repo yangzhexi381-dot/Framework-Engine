@@ -218,9 +218,9 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
     box(scene,6.74,3.40,z,.47,.054,.085,steel);
     box(scene,6.51,3.37,z,.21,.093,.13,glow);
   }
-  sign('山谷候车台','VALLEY HALT  /  永光列车 01',2.68,.59,-3.83,3.01,15.02);
-  sign('01　永光列车 →','EVERLIGHT EXPRESS',2.65,.55,2.5,2.97,15.02);
-  sign('梦境线路　↑','DREAM ATLAS',2.24,.53,-.7,2.93,4.86);
+  sign('Valley Platform','DREAM ATLAS  /  PLATFORM 01',2.68,.59,-3.83,3.01,15.02);
+  sign('01  Lightbound →','BOARDING',2.65,.55,2.5,2.97,15.02);
+  sign('Dream Gates ↑','DREAM ATLAS',2.24,.53,-.7,2.93,4.86);
   // Train skin: glazing with divided panes, doors, vents and underframe.
   const car=mat(0x3c5b51,{metalness:.27,roughness:.57}), skirt=mat(0x38453d), deep=mat(0x32443d);
   const glazing=face(10.0,.72,8.829,1.97,14.48,-Math.PI/2,(c,W,H)=>{

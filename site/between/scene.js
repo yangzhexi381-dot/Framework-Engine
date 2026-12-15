@@ -1,8 +1,8 @@
 import { stickVector } from './joystick.js';
 import { lookAngles } from './look.js';
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js?v=59';
-import { contains, passage } from './network.js?v=55';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=valley-route1';
+import { contains, passage } from './network.js?v=valley-route1';
 
 const movementKeys = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'
@@ -11,7 +11,7 @@ const movementKeys = new Set([
 export function createScene({ host, stick, low, sky, invertTouch, anomaly, archiveAnomaly, onPose, onEnter, onTarget, onLost }) {
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', '第一人称探索空间');
+  canvas.setAttribute('aria-label', 'First-person exploration');
   canvas.setAttribute('aria-describedby', 'movement-hint');
   const context = canvas.getContext('webgl2', { antialias: !low, powerPreference: 'low-power' });
   if (!context) throw new Error('WebGL 2 unavailable');

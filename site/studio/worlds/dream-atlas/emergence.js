@@ -61,7 +61,7 @@ function carriage(THREE,scene){
   scene.userData.undelivered=display;
   display.userData.setLines=lines=>{
     ctx.fillStyle='#233735';ctx.fillRect(0,0,640,160);
-    ctx.fillStyle='#b6d0bb';ctx.font='24px sans-serif';ctx.fillText('永光列车 · 侧线广播',28,36);
+    ctx.fillStyle='#b6d0bb';ctx.font='24px sans-serif';ctx.fillText(document.documentElement.lang === 'en' ? 'Lightbound · Siding Broadcast' : '永光列车 · 侧线广播',28,36);
     ctx.fillStyle='#fff0bc';ctx.font='36px sans-serif';
     lines.forEach((line,i)=>ctx.fillText(line,28,86+i*49,580));
     map.needsUpdate=true;

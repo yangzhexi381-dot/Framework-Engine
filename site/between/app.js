@@ -1,4 +1,4 @@
-import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=55';
+import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=valley-route1';
 
 import { createBrowserEmergence } from '../emergence/browser.js?v=2';
 import { archivePossibility } from '../emergence/engine.js?v=2';
@@ -92,42 +92,42 @@ const eventRoom = () => id === 'zero';
 function anomalyPanel(){
   const details=document.createElement('details');
   const summary=document.createElement('summary');
-  summary.textContent='侧线记录与设置';
+  summary.textContent='Siding Records and Settings';
   details.append(summary);
   const button=(label,action)=>{
     const element=document.createElement('button');
     element.type='button';element.textContent=label;element.onclick=action;
     details.append(element);return element;
   };
-  button(emergence.enabled()?'关闭世界异常':'开启世界异常',()=>{emergence.toggle();scene?.refresh();updatePanel(id);});
+  button(emergence.enabled()?'Disable Anomalies':'Enable Anomalies',()=>{emergence.toggle();scene?.refresh();updatePanel(id);});
   for(const record of emergence.records().slice(0,8)){
     if(record.snapshot.area==='archive')continue; // SF owns narrative records.
     if(record.snapshot.world==='train'){
       const link=document.createElement('a');
-      link.href='./studio/worlds/dream-atlas/index.html?world=train&emergence-replay='+encodeURIComponent(record.id);
-      link.textContent='重访 · 永光列车侧线广播';
+      link.href='./studio/worlds/dream-atlas/gallery.html?emergence-replay='+encodeURIComponent(record.id);
+      link.textContent='Revisit the Lightbound Siding Broadcast';
       details.append(link,document.createElement('br'));
       continue;
     }
     if(record.snapshot.world==='fields'){
       const link=document.createElement('a');
       link.href='./studio/worlds/dream-atlas/index.html?world=fields&emergence-replay='+encodeURIComponent(record.id);
-      link.textContent='重访 · 原野湖面星图';
+      link.textContent='Revisit the Lakeside Star Map';
       details.append(link,document.createElement('br'));
       continue;
     }
-    button('重放 · 第零站台 · '+new Date(record.createdAt).toISOString().slice(0,16).replace('T',' ')+' UTC',()=>{
+    button('Replay Platform Zero · '+new Date(record.createdAt).toISOString().slice(0,16).replace('T',' ')+' UTC',()=>{
       emergence.replay(record.id);scene?.refresh();updatePanel(id);
     }).disabled=!emergence.enabled();
   }
-  if(emergence.records().length)button('导出异常记录 JSON',()=>downloadLedger(emergence));
-  const label=document.createElement('label');label.textContent='导入侧线记录 JSON ';
+  if(emergence.records().length)button('Export Records (JSON)',()=>downloadLedger(emergence));
+  const label=document.createElement('label');label.textContent='Import Siding Records (JSON) ';
   const input=document.createElement('input');input.type='file';input.accept='.json,application/json';
   const status=document.createElement('span');status.setAttribute('role','status');
   input.onchange=async()=>{
     try{const file=input.files[0];if(!file)return;if(file.size>262144)throw Error();
       emergence.import(await file.text());updatePanel(id);
-    }catch{status.textContent='无法读取记录，原记录未修改。';}
+    }catch{status.textContent='Could not read the file. Existing records were not changed.';}
   };
   label.append(input);details.append(label,status);return details;
 }
@@ -242,7 +242,7 @@ const touchToggle = byId('touch-pitch');
 let inverted = stored('touchPitch') === 'reverse';
 function showPitch() {
   touchToggle.setAttribute('aria-pressed', String(inverted));
-  touchToggle.textContent = inverted ? '上滑低头' : '上滑抬头';
+  touchToggle.textContent = inverted ? 'Swipe up to look down' : 'Swipe up to look up';
 }
 showPitch();
 touchToggle.addEventListener('click', () => {
@@ -259,7 +259,7 @@ function appHref(space) {
 
 function updateLocationDescription(room) {
   byId('location-description').textContent = room === 'station' && eventActive()
-    ? spaces.station.description + ' 第零站台现已开放：沿钟下地面的浅光向前，在 01 站台前右转。'
+    ? spaces.station.description + ' Platform Zero is open. Follow the floor lights under the clock and turn right before the transfer.'
     : spaces[room].description;
 }
 
@@ -282,14 +282,15 @@ function updatePanel(room, floor = 0) {
     if (edge.mode === 'walk') {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = `前往${target.name}`;
+      const stationLabels = { west: 'Station West', threshold: 'The Threshold' };
+      button.textContent = room === 'station' ? 'Go to ' + (stationLabels[edge.to] ?? target.english) : `前往${target.name}`;
       button.addEventListener('click', () => moveTo(edge.to));
       return button;
     }
     const href = appHref(target);
     if (!href) return null;
     const link = document.createElement('a');
-    link.textContent = target.name;
+    link.textContent = room === 'station' && edge.to === 'worlds' ? 'World Hall' : target.name;
     link.href = href;
     destinationLink(link, target.app ?? edge.to);
     return link;
@@ -307,7 +308,7 @@ function updatePanel(room, floor = 0) {
   }
   if (room === 'archive' || room === 'station') {
     const button = document.createElement('button');
-    button.textContent = room === 'archive' ? '查看探索档案' : '梦境站点与世界导览';
+    button.textContent = room === 'archive' ? '查看探索档案' : 'Dream Atlas Route Map';
     button.onclick = () => room === 'archive' ? openArchive('journal') : showDirectory(room);
     actions.push(button);
   }
@@ -528,7 +529,7 @@ function bindIndex() {
 }
 
 function renderMap() {
-  const short = { threshold: '大厅', station: '车站', institute: '研究所', archive: '档案馆', west: '站西街' };
+  const short = { threshold: '大厅', station: 'Station', institute: '研究所', archive: '档案馆', west: '站西街' };
   const width = 68;
   const depth = 36;
   const minX = -41;
@@ -608,7 +609,7 @@ function display(state, message = '') {
   status.textContent = message;
   sceneToggle.hidden = false;
   sceneToggle.disabled = state === 'loading';
-  sceneToggle.textContent = ready ? '关闭三维' : '开启三维';
+  sceneToggle.textContent = ready ? 'Turn Off 3D' : 'Turn On 3D';
 }
 
 function stopScene(state, message) {
@@ -620,9 +621,9 @@ function stopScene(state, message) {
 async function startScene() {
   if (scene || loading || document.body.dataset.mode === 'index' || inArchive()) return;
   loading = true;
-  display('loading', '正在打开中界……');
+  display('loading', 'Opening the Between…');
   try {
-    const { createScene } = await import('./scene.js?v=59');
+    const { createScene } = await import('./scene.js?v=valley-route1');
     scene = createScene({
       sky: climate.value,
       host, stick, low, anomaly:()=>emergence.active(), archiveAnomaly:()=>sfEmergence.active(), invertTouch: () => inverted,
@@ -666,14 +667,14 @@ async function startScene() {
         }
       },
       onLost() {
-        stopScene('unavailable', '三维画面已中断。可继续使用地图，也可重新开启三维。');
+        stopScene('unavailable', '3D view was interrupted. Use the map or restart 3D.');
       }
     });
     scene.position(id, pose);
     scene.setPaused(document.body.dataset.mode === 'index' || archive.open);
     display('ready');
   } catch {
-    stopScene('unavailable', '当前浏览器无法打开三维。请使用地图或直接访问应用。');
+    stopScene('unavailable', '3D is unavailable. Use the map or open a destination directly.');
   } finally {
     loading = false;
   }
@@ -682,7 +683,7 @@ async function startScene() {
 sceneToggle.addEventListener('click', () => {
   if (scene) {
     remember('view', 'off');
-    stopScene('off', '三维已关闭。使用地图选择空间。');
+    stopScene('off', '3D is off. Use the map to choose a destination.');
   } else {
     remember('view', 'on');
     startScene();
@@ -719,5 +720,5 @@ restore();
 canStartScene = true;
 hud.hidden = false;
 sceneToggle.hidden = false;
-if (stored('view') === 'off') display('off', '三维已关闭。使用地图选择空间。');
+if (stored('view') === 'off') display('off', '3D is off. Use the map to choose a destination.');
 else startScene();

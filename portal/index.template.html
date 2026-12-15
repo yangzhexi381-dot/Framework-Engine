@@ -9,51 +9,51 @@
   <title>The Between｜Framework Engine</title>
   <link rel="stylesheet" href="./portal.css?v=7">
   <link rel="stylesheet" href="./between/between.css?v=6.3">
-  <script type="module" src="./between/app.js?v=6.10"></script>
+  <script type="module" src="./between/app.js?v=valley-route1"></script>
   <noscript><style>#index {display:block;position:relative;height:auto;overflow:visible} .between {display:none} body {overflow:auto}</style></noscript>
 </head>
 <body>
   <main id="main">
     <h1 class="visually-hidden">Framework Engine</h1>
-    <section class="between" aria-label="探索中界">
+    <section class="between" aria-label="Explore the Between">
       <div id="spatial-viewer" data-state="pending">
         <div id="scene-host"></div>
         <p id="scene-status" role="status"></p>
         <div class="touch-controls" hidden>
-          <button class="touch-stick" type="button" aria-label="移动摇杆" aria-describedby="stick-help">
+          <button class="touch-stick" type="button" aria-label="Movement stick" aria-describedby="stick-help">
             <i aria-hidden="true" style="--turn:0deg">▲</i><i aria-hidden="true" style="--turn:90deg">▲</i>
             <i aria-hidden="true" style="--turn:180deg">▲</i><i aria-hidden="true" style="--turn:270deg">▲</i>
             <span></span>
           </button>
         </div>
         <p class="movement-hint" id="movement-hint" hidden>
-          <span class="keyboard-hint">WASD / 方向键移动 · 拖动视角 · Q / E 转向</span>
-          <span class="touch-hint" id="stick-help">上推朝视线前进 · 左右平移 · 拖动画面转向</span>
+          <span class="keyboard-hint">Move with WASD or arrow keys · Drag to look · Turn with Q / E</span>
+          <span class="touch-hint" id="stick-help">Push up to move forward · Move sideways with the stick · Drag to look</span>
         </p>
       </div>
       <p class="intro-title" id="intro-title" hidden lang="en">The Between</p>
 
-      <nav class="spatial-controls" aria-label="空间控制">
-        <a id="open-index" href="#index">中界导航终端</a>
+      <nav class="spatial-controls" aria-label="Exploration Controls">
+        <a id="open-index" href="#index">Navigation Terminal</a>
         <details class="spatial-hud" id="spatial-hud" hidden>
-          <summary aria-label="当前位置与设置">
+          <summary aria-label="Location and Settings">
             <span id="viewer-level">L0</span>
-            <strong id="viewer-room">中界大厅</strong>
+            <strong id="viewer-room">The Threshold</strong>
           </summary>
-          <aside class="space-panel" aria-label="空间导航">
+          <aside class="space-panel" aria-label="Space Navigation">
             <p class="location-english" id="location-english" lang="en">The Threshold</p>
-            <h2 id="location-title">中界大厅</h2>
+            <h2 id="location-title">The Threshold</h2>
             <p id="location-description"></p>
             <div id="location-actions"></div>
             <div class="viewer-controls">
-              <select id="street-sky" aria-label="中界光景" hidden>
-                <option value="blue">暮蓝时分</option>
-                <option value="sun">雨后晴日</option>
+              <select id="street-sky" aria-label="Lighting" hidden>
+                <option value="blue">Blue Hour</option>
+                <option value="sun">After the Rain</option>
               </select>
-              <button type="button" id="touch-pitch" title="切换触屏上下方向" hidden>上滑抬头</button>
-              <button type="button" id="quality-toggle" aria-pressed="false" hidden>低画质</button>
-              <button type="button" id="scene-toggle" hidden>关闭三维</button>
-              <button type="button" id="movement-help" hidden>操作提示</button>
+              <button type="button" id="touch-pitch" title="Reverse vertical touch look" hidden>Swipe up to look up</button>
+              <button type="button" id="quality-toggle" aria-pressed="false" hidden>Low Quality</button>
+              <button type="button" id="scene-toggle" hidden>Turn Off 3D</button>
+              <button type="button" id="movement-help" hidden>Controls</button>
             </div>
           </aside>
         </details>

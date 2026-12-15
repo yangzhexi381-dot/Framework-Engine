@@ -35,6 +35,11 @@ test('static build preserves the demo route and local module graph without publi
       assert.ok((await stat(path.join(output, 'studio/worlds', world, 'index.html'))).isFile());
       assert.ok((await stat(path.join(output, 'media', world + '.webp'))).isFile());
     }
+    const valley = await readFile(path.join(output, 'studio/worlds/dream-atlas/gallery.html'), 'utf8');
+    const train = await readFile(path.join(output, 'studio/worlds/dream-atlas/lightbound.html'), 'utf8');
+    assert.match(valley, /href=".\/lightbound\.html\?world=train"/);
+    assert.match(train, /<html lang="en">/);
+    assert.doesNotMatch(train.split('<script>/* Three.js MIT License')[0], /\p{Script=Han}/u);
     const atlasPath = path.join('studio/worlds/dream-atlas', 'index.html');
     const atlas = await readFile(path.join(output, atlasPath), 'utf8');
     const atlasOriginal = await readFile(path.join(projectRoot, 'site', atlasPath), 'utf8');

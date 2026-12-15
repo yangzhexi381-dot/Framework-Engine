@@ -119,3 +119,10 @@ test('the atrium spiral retains its rise, landing, and impassable core', async (
   }
   assert.equal(last, 3.52);
 });
+
+test('Central Station hands off to Valley Platform before Lightbound', () => {
+  assert.deepEqual(outgoing('station').filter(edge => ['train', 'valley'].includes(edge.to)).map(edge => edge.to), ['valley']);
+  assert.match(spaces.valley.href, /gallery\.html$/);
+  assert.ok(outgoing('valley').some(edge => edge.to === 'train'));
+  assert.ok(outgoing('valley').some(edge => edge.to === 'station'));
+});

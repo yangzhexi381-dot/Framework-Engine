@@ -2,6 +2,7 @@ import { hostedWorld, hostedWorlds } from './hosted-atlas.mjs';
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadPortal } from './portal-registry.mjs';
+import { englishLightbound } from './lightbound-english.mjs';
 import { writeHostedStory } from './hosted-story.mjs';
 import { fileURLToPath } from 'node:url';
 
@@ -44,7 +45,11 @@ async function build(output) {
     await copyAppTree(path.join(projectRoot, 'site'), staging);
     for (const id of hostedWorlds) {
       const entry = path.join(staging, 'studio/worlds', id, 'index.html');
-      await writeFile(entry, hostedWorld(id, await readFile(entry, 'utf8')));
+      const hosted = hostedWorld(id, await readFile(entry, 'utf8'));
+      await writeFile(entry, hosted);
+      if (id === 'dream-atlas') {
+        await writeFile(path.join(staging, 'studio/worlds/dream-atlas/lightbound.html'), englishLightbound(hosted));
+      }
     }
     for (const notice of [
       'between/vendor/LICENSE-three.txt',

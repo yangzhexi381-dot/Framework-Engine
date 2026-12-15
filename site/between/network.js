@@ -16,9 +16,13 @@ export const spaces = {
   },
   station: {
     marker: 'L0 · 02',
-    name: '中央车站', english: 'The Station', layer: 'L0', kind: 'space',
+    name: 'Central Station', english: 'Transit Concourse', layer: 'L0', kind: 'space',
     floor: [-5, 5, -22, -9], arrival: [0, -12, 0], color: '#355b5c',
-    description: '在站台登上永光列车，或前往世界大厅。'
+    description: 'Continue to Valley Platform to board Lightbound.'
+  },
+  valley: {
+    name: 'Valley Platform', english: 'Valley Platform', layer: 'L∞', kind: 'platform',
+    description: 'Board Lightbound or walk to the dream gates.', href: atlasRoot + 'gallery.html'
   },
   zero: {
     marker: 'L0 · 00', name: '第零站台', english: 'Platform Zero', layer: 'L0', kind: 'space', anomaly: true,
@@ -103,7 +107,9 @@ export const edges = [
     connection('threshold', id, 'walk', 'continuous', 'threshold', { gate }),
     connection(id, 'threshold', 'walk', 'continuous', id, { gate })
   ]),
-  connection('station', 'train', 'train', 'existing-world', 'station'),
+  connection('station', 'valley', 'transfer', 'existing-world', 'station'),
+  connection('valley', 'train', 'train', 'existing-world', 'station'),
+  connection('valley', 'station', 'transfer', 'existing-world', 'station'),
   ...destinations.flatMap(({ id }) => [
     connection('train', id, 'train', 'disembark', 'station'),
     connection(id, 'train', 'train', 'reboard', 'station')

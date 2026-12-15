@@ -1,5 +1,5 @@
 import { plantGrove } from './grove.js?v=grove1';
-import { buildPlatform } from './platform-art.js?v=grove1';
+import { buildPlatform } from './platform-art.js?v=valley-route1';
 import * as T from '../../../between/vendor/three.module.min.js';
 
 const routes = [
@@ -190,8 +190,8 @@ export function mountGateway(canvas, worlds) {
       ctx.fillStyle='#28423e';ctx.fillRect(0,0,W,H);
       ctx.strokeStyle='#e5d09c';ctx.lineWidth=5;ctx.strokeRect(12,10,W-24,H-20);
       ctx.fillStyle='#fff1cb';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.font='600 67px sans-serif';ctx.fillText(w.title,W/2,73,W-60);
-      ctx.font='27px sans-serif';ctx.fillText(w.name,W/2,132,W-50);
+      ctx.font='600 67px sans-serif';ctx.fillText(w.name,W/2,73,W-60);
+      ctx.font='27px sans-serif';ctx.fillText(w.id === 'train' ? 'BOARDING' : 'DREAM GATE',W/2,132,W-50);
     });
     const sign=new T.Mesh(new T.PlaneGeometry(1.32,.376),new T.MeshBasicMaterial({map:labelTexture,side:T.DoubleSide}));
     sign.position.set(-1.22,.88,.42);g.add(sign);
@@ -226,7 +226,7 @@ export function mountGateway(canvas, worlds) {
       x=T.MathUtils.clamp(x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*amount,-7.85,7.85);
       z=T.MathUtils.clamp(z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*amount,-28,18);
       const next=closest();
-      if(next!==near){near=next;enter.hidden=!near;if(near){enter.href=near.launch;enter.textContent=near.id==='train'?'登上永光列车':'进入「'+near.title+'」';}}
+      if(next!==near){near=next;enter.hidden=!near;if(near){enter.href=near.launch;enter.textContent=near.id==='train'?'Board Lightbound':'Enter '+near.name;}}
       camera.position.set(x,floorHeight(x,z)+1.66,z);camera.rotation.set(pitch,yaw,0,'YXZ');
     }else{
       const portrait=camera.aspect<.75;
@@ -245,8 +245,8 @@ export function mountGateway(canvas, worlds) {
     invalidate();
   }
   new ResizeObserver(resize).observe(view);resize();
-  canvas.hidden=false;start.hidden=false;status.textContent='沿站台向前是梦境入口，右侧停着永光列车。';
-  start.onclick=()=>{reset();active=true;start.hidden=true;walk.hidden=false;view.classList.add('is-walking');last=0;canvas.focus();requestAnimationFrame(tick);status.textContent='拖动转身 · 身后有画展，靠近光幕可进入';};
+  canvas.hidden=false;start.hidden=false;status.textContent='Dream gates are ahead. Lightbound is on your right.';
+  start.onclick=()=>{reset();active=true;start.hidden=true;walk.hidden=false;view.classList.add('is-walking');last=0;canvas.focus();requestAnimationFrame(tick);status.textContent='Drag to look around. The exhibition is behind you. Approach a gate to enter.';};
   q('gateway-reset').onclick=()=>{reset();canvas.focus();};
   canvas.addEventListener('blur',()=>pressed.clear());
   canvas.addEventListener('keydown',e=>{
