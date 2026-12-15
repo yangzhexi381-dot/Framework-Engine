@@ -76,14 +76,20 @@ async function run() {
     await page.locator('#departures summary').click();
     assert.equal(await page.locator('#rail-stops a').last().getAttribute('href'), '../../?world=two-seventeen');
     const touchStation = await browser.newContext({
-      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
       ignoreHTTPSErrors: Boolean(process.env.FE_BROWSER_PROXY),
     });
     const galleryPhone = await touchStation.newPage();
     monitor(galleryPhone);
     const artRequest = galleryPhone.waitForResponse(r => /\/platform-art\.js\?v=/.test(r.url()) && r.ok());
+    const prints = new Set();
+    galleryPhone.on('response', response => {
+      if (response.ok() && response.url().includes('/dream-atlas/prints/')) prints.add(response.url());
+    });
     await galleryPhone.goto(atlas + 'gallery.html');
     await artRequest;
+    await galleryPhone.locator('#gateway-start').waitFor();
+    assert.deepEqual(await galleryPhone.locator('#gateway-canvas').evaluate(c => [c.width, c.height]), [780, 1688]);
     await galleryPhone.locator('#gateway-start').tap();
     const right = galleryPhone.getByRole('button', { name: '向右', exact: true });
     const pad = await right.boundingBox();
@@ -98,6 +104,7 @@ async function run() {
     } finally {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
+    assert.equal(prints.size, 8);
     await galleryPhone.getByRole('link', { name: '登上永光列车', exact: true }).tap();
     await galleryPhone.waitForURL('**/dream-atlas/index.html?world=train', { waitUntil: 'commit' });
     await touchStation.close();

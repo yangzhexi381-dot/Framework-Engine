@@ -1,4 +1,5 @@
-import { buildPlatform } from './platform-art.js?v=hillside1';
+import { plantGrove } from './grove.js?v=grove1';
+import { buildPlatform } from './platform-art.js?v=grove1';
 import * as T from '../../../between/vendor/three.module.min.js';
 
 const routes = [
@@ -20,11 +21,20 @@ function tex(w,h,paint){
 export function mountGateway(canvas, worlds) {
   const renderer=new T.WebGLRenderer({canvas,context:canvas.getContext('webgl2'),antialias:true});
   renderer.outputColorSpace=T.SRGBColorSpace;
-  renderer.shadowMap.enabled=false;
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
+  renderer.shadowMap.needsUpdate=true;
   const scene=new T.Scene();scene.fog=new T.FogExp2(0xbdc9d2,.0068);
   const camera=new T.PerspectiveCamera(59,1,.08,245);
-  scene.add(new T.HemisphereLight(0xe0ecf5,0x897d65,1.66));
-  const sun=new T.DirectionalLight(0xffe0a8,2.00);sun.position.set(-26,12,-9);scene.add(sun);
+  scene.add(new T.HemisphereLight(0xc6dbff,0xbba795,2.05));
+  const sun=new T.DirectionalLight(0xffeed0,3.12);sun.position.set(-17,32,-21);
+  sun.target.position.set(0,0,-6);scene.add(sun,sun.target);
+  sun.castShadow=true;
+  Object.assign(sun.shadow.camera,{left:-32,right:32,top:24,bottom:-24,near:.5,far:85});
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.mapSize.set(2048,2048);
+  sun.shadow.normalBias=.035;sun.shadow.bias=-.00023;
   const backdrop=new T.Mesh(new T.SphereGeometry(190,24,16),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -36,7 +46,7 @@ export function mountGateway(canvas, worlds) {
         vec3 v=normalize(d);float h=max(v.y,0.0);
         vec3 sun=normalize(vec3(-.78,.14,-.6));
         float sundot=max(dot(v,sun),0.);
-        vec3 c=mix(vec3(.79,.83,.83),vec3(.21,.43,.64),pow(h,.48));
+        vec3 c=mix(vec3(.82,.93,.99),vec3(.095,.42,.83),pow(h,.48));
         c=mix(c,vec3(.99,.73,.53),pow(sundot,7.)*exp(-h*4.)*.56);
         vec2 p=v.xz/(max(.045,v.y)+.17);
         float main=fb(p*1.44+vec2(5.5,1.8));
@@ -44,9 +54,9 @@ export function mountGateway(canvas, worlds) {
         float f=main*.71+wisps*.29;
         float cloud=smoothstep(.465,.666,f)*smoothstep(.007,.11,h);
         float edge=clamp((f-fb(p*1.44+vec2(5.61,1.89))*.71-wisps*.29)*6.+.45,0.,1.);
-        vec3 low=mix(vec3(.48,.57,.64),vec3(.88,.71,.63),pow(sundot,2.)*.74);
-        vec3 light=mix(vec3(.96,.93,.86),vec3(1.,.82,.62),pow(sundot,2.)*.55);
-        c=mix(c,mix(low,light,edge),cloud*.91);
+        vec3 low=mix(vec3(.52,.68,.87),vec3(.88,.71,.63),pow(sundot,2.)*.74);
+        vec3 light=mix(vec3(1.,.99,.95),vec3(1.,.82,.62),pow(sundot,2.)*.55);
+        c=mix(c,mix(low,light,edge),cloud*.99);
         c+=vec3(1.,.73,.43)*(.075*pow(sundot,22.)+.42*smoothstep(.9994,.9998,sundot));
         gl_FragColor=vec4(c,1.);
       }`
@@ -78,19 +88,28 @@ export function mountGateway(canvas, worlds) {
   const valleyFloor=new T.Mesh(new T.PlaneGeometry(358,298),mat(0x819282));
   valleyFloor.rotation.x=-Math.PI/2;valleyFloor.position.set(0,-18.5,-39);scene.add(valleyFloor);
   // Layered sculpted ridges and the valley's water and city below the tracks.
-  for(const [k,z,w,h,c] of [[0,-134,318,40,0x879aab],[1,-112,302,33,0x738891],[2,-89,286,28,0x647d78],[3,-68,260,22,0x5e754f]]){
-    const geo=new T.PlaneGeometry(w,40,85,8),p=geo.attributes.position,cc=[];
+  const forest=tex(1024,512,(ctx,w,h)=>{
+    ctx.fillStyle='#edece6';ctx.fillRect(0,0,w,h);
+    for(let i=0;i<24000;i++){
+      const x=rand()*w,y=rand()*h,s=1+rand()*5;
+      ctx.fillStyle=i%2?'#25475642':'#ffffd68a';
+      ctx.beginPath();ctx.moveTo(x,y-s);ctx.lineTo(x+s*.7,y+s);ctx.lineTo(x-s*.7,y+s);ctx.fill();
+    }
+  });
+  forest.wrapS=forest.wrapT=T.RepeatWrapping;forest.repeat.set(4,3);
+  for(const [k,z,w,h,c] of [[0,-134,318,40,0x879aab],[1,-112,302,33,0x738891],[2,-89,286,28,0x54858b],[3,-68,260,22,0x498468]]){
+    const geo=new T.PlaneGeometry(w,40,320,38),p=geo.attributes.position,cc=[];
     const base=new T.Color(c),warm=new T.Color(0x9b9b74);
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),v=(p.getY(i)+20)/40;
-      const rid=.38+.21*Math.sin(x*.049+k*1.35)+.15*Math.cos(x*.093+k*.97)+.095*Math.sin(x*.151+k*2.65)+.03*Math.sin(x*.411);
+      const rid=.38+.21*Math.sin(x*.049+k*1.35)+.15*Math.cos(x*.093+k*.97)+.095*Math.sin(x*.151+k*2.65)+.03*Math.sin(x*.411)+.013*Math.sin(x*1.28+k)+.012*rand();
       const y=Math.pow(v,1.8)*(h*rid*1.65+31)-31;
       p.setXYZ(i,x,y,z+(1-v)*13+9*Math.sin(x*.029+k*.67)+2.5*Math.cos(x*.17));
-      const color=base.clone().lerp(warm,(.10+.09*Math.sin(x*.21+k))*v).multiplyScalar(.82+.18*v+.11*Math.sin(x*.12+v*.8));
+      const color=base.clone().lerp(warm,(.10+.09*Math.sin(x*.21+k))*v).multiplyScalar(.69+.28*v+.15*Math.sin(x*.24+v*8)+.07*Math.cos(x*.91-v*4)+.18*rand());
       cc.push(color.r,color.g,color.b);
     }
     geo.computeVertexNormals();geo.setAttribute('color',new T.Float32BufferAttribute(cc,3));
-    scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
+    scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:forest,vertexColors:true,side:T.DoubleSide})));
   }
   const streamPts=[[-60,-41],[-45,-42],[-31,-47],[-20,-50],[-11,-50],[4,-54],[27,-58],[54,-60]];
   const verts=[];
@@ -118,27 +137,14 @@ export function mountGateway(canvas, worlds) {
   }
   fillInstances(unit,mat(0xffffff),walls);
   fillInstances(new T.ConeGeometry(1,1,4),mat(0xffffff),roofs);
-  const trunks=[],crowns=[],shrubs=[];
-  for(let i=0;i<115;i++){
-    const dir=i%3===0?1:-1,z=28-rand()*94,x=dir*(8.5+Math.pow(rand(),1.55)*49)+(dir>0?5:0);
-    const y=groundHeight(x,z),r=.46+rand()*1.23;
-    trunks.push([x,y+r*.85,z,.13*r,1.73*r,.15*r,rand(),0x70614a]);
-    for(let j=0;j<6;j++){
-      const a=j*2.391,off=(j%3)*r*.30;
-      const rr=r*(.55+.2*rand());
-      crowns.push([x+Math.cos(a)*off,y+r*(1.55+j*.19),z+Math.sin(a)*off,rr,rr*(.83+j*.045),rr,rand()*6,[0x517345,0x617c4c,0x628254,0x728548,0x859361][(i+j)%5]]);
-    }
-  }
-  for(let i=0;i<510;i++){
-    const z=23-rand()*65,x=(rand()>.56?-1:1)*(8.3+rand()*24);
-    if(x>8&&x<12.5)continue;
-    const s=.08+rand()*.43;
-    shrubs.push([x,groundHeight(x,z)+s*.3,z,s*1.24,s*.77,s,rand()*6,[0x7f8d51,0x526c48,0x818654,0xa29b67][i%4]]);
-  }
-  fillInstances(new T.CylinderGeometry(.7,1,1,6),mat(0xffffff),trunks);
-  fillInstances(new T.IcosahedronGeometry(1,1),mat(0xffffff),crowns);
-  fillInstances(new T.IcosahedronGeometry(1,0),mat(0xffffff),shrubs);
   const surface=buildPlatform(T,scene,routes,tex,box,mat);
+  scene.traverse(o=>{
+    if(o.isMesh && o.material.isMeshStandardMaterial){
+      o.receiveShadow=true;
+      o.castShadow=!o.material.transparent && o.geometry===unit && o.scale.z<20;
+    }
+  });
+  plantGrove(T,scene,tex,groundHeight,box,mat,invalidate);
   const floorHeight=(x,z)=>surface(x,z)??groundHeight(x,z);
   const blank=new T.DataTexture(new Uint8Array([225,235,221,255]),1,1);
   blank.needsUpdate=true;
@@ -156,9 +162,11 @@ export function mountGateway(canvas, worlds) {
       fragmentShader:`varying vec2 p;uniform vec3 tint;uniform sampler2D image;uniform float hasImage;
         void main(){
           vec2 uv=p*2.-1.;
-          float r=length(vec2(uv.x*(1.+.16*sin(7.*p.y)),uv.y*.96));
-          float edge=1.-smoothstep(.90,1.,r);
-          float rim=smoothstep(.69,.93,r)*(1.-smoothstep(.94,1.,r));
+          // A luminous arch with a soft foot at platform level.
+          float r=max(length(vec2(uv.x*1.19,max(0.,uv.y-.21)*1.29)),-uv.y);
+          r+=.009*sin(uv.y*17.+uv.x*2.);
+          float edge=1.-smoothstep(.94,1.,r);
+          float rim=smoothstep(.84,.93,r)*(1.-smoothstep(.94,1.,r));
           float waves=sin(23.*p.y+5.*sin(p.x*7.))+sin(51.*p.x-11.*p.y)*.34;
           float vein=pow(max(0.,waves*.67),5.)*.13;
           float droplets=pow(max(0.,sin(64.*p.y+6.*sin(21.*p.x))*sin(53.*p.x)),17.)*.11;
@@ -166,7 +174,7 @@ export function mountGateway(canvas, worlds) {
           vec3 view=texture2D(image,refractUv).rgb;
           vec3 shade=mix(tint*.71+.11,view*.82+tint*.18,hasImage*.80);
           shade=mix(shade,mix(tint,vec3(.93,.99,1.),.67),rim*.52+vein+droplets);
-          float opacity=edge*(.24+rim*.36+vein+droplets+hasImage*.24);
+          float opacity=edge*(.24+rim*.59+vein+droplets+hasImage*.38);
           gl_FragColor=vec4(shade,opacity);
           #include <colorspace_fragment>
         }`
@@ -191,7 +199,7 @@ export function mountGateway(canvas, worlds) {
     gates.push({w,x,z});scene.add(g);
   }
   const start=q('gateway-start'), status=q('gateway-status'), view=q('gateway-view'), walk=q('gateway-walk'), enter=q('gateway-enter');
-  let active=false,yaw=0,pitch=-.10,x=0,z=14,near=null,drag=null,last=0,dirty=true;
+  let active=false,yaw=0,pitch=-.035,x=0,z=14,near=null,drag=null,last=0,dirty=true;
   let previewFrame=0;
   function invalidate(){
     dirty=true;
@@ -199,11 +207,18 @@ export function mountGateway(canvas, worlds) {
   }
   const pressed=new Set();const speed=4.65;
   const controls=new Map([['KeyW','forward'],['ArrowUp','forward'],['KeyA','left'],['ArrowLeft','left'],['KeyS','back'],['ArrowDown','back'],['KeyD','right'],['ArrowRight','right']]);
-  function reset(){ x=0;z=14;yaw=0;pitch=-.10;pressed.clear();dirty=true; }
+  function reset(){ x=0;z=14;yaw=0;pitch=-.035;pressed.clear();dirty=true; }
   function closest(){let best=3.65, result=null;for(const g of gates){const d=Math.hypot(g.x-x,g.z-z);if(d<best){best=d;result=g.w;}}return result;}
+  let fullRatio=1,moving=false;
   function tick(ms){
-    const dt=Math.min(.13,(ms-(last||ms))/1000);last=ms;
+    const dt=Math.min(.20,(ms-(last||ms))/1000);last=ms;
     if(canvas.hidden)return;
+    const motion=active && (pressed.size>0 || !!drag);
+    if(moving!==motion){
+      moving=motion;
+      renderer.setPixelRatio(moving?Math.min(fullRatio,1,Math.sqrt(480000/(view.clientWidth*view.clientHeight))):fullRatio);
+      dirty=true;
+    }
     if(active && !dirty && !pressed.size){requestAnimationFrame(tick);return;}
     if(active){
       const f=Number(pressed.has('forward'))-Number(pressed.has('back'));
@@ -215,8 +230,8 @@ export function mountGateway(canvas, worlds) {
       camera.position.set(x,floorHeight(x,z)+1.66,z);camera.rotation.set(pitch,yaw,0,'YXZ');
     }else{
       const portrait=camera.aspect<.75;
-      camera.position.set(portrait?-.75:3.2,portrait?2.85:3.18,27.8);
-      camera.lookAt(portrait?-4.45:-1.9,2.7,5.5);
+      camera.position.set(portrait?1.6:3.2,2.28,portrait?-2.6:2.1);
+      camera.lookAt(portrait?-2.7:-3.8,portrait?4.4:2.85,-17);
     }
     backdrop.position.copy(camera.position);
     renderer.render(scene,camera);dirty=false;
@@ -224,13 +239,14 @@ export function mountGateway(canvas, worlds) {
   }
   function resize(){
     const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.35,1050/w,730/h));
+    fullRatio=Math.min(devicePixelRatio,2.5,Math.sqrt(2600000/(w*h)),2560/Math.max(w,h));
+    moving=false;renderer.setPixelRatio(fullRatio);
     renderer.setSize(w,h,false);dirty=true;camera.aspect=w/h;camera.fov=camera.aspect<.75?70:59;camera.updateProjectionMatrix();
     invalidate();
   }
   new ResizeObserver(resize).observe(view);resize();
   canvas.hidden=false;start.hidden=false;status.textContent='沿站台向前是梦境入口，右侧停着永光列车。';
-  start.onclick=()=>{reset();active=true;start.hidden=true;walk.hidden=false;view.classList.add('is-walking');last=0;canvas.focus();requestAnimationFrame(tick);status.textContent='拖动转身 · 靠近光幕，点入口或按 E';};
+  start.onclick=()=>{reset();active=true;start.hidden=true;walk.hidden=false;view.classList.add('is-walking');last=0;canvas.focus();requestAnimationFrame(tick);status.textContent='拖动转身 · 身后有画展，靠近光幕可进入';};
   q('gateway-reset').onclick=()=>{reset();canvas.focus();};
   canvas.addEventListener('blur',()=>pressed.clear());
   canvas.addEventListener('keydown',e=>{
@@ -258,7 +274,7 @@ export function mountGateway(canvas, worlds) {
     const r=canvas.getBoundingClientRect(),ray=new T.Raycaster();
     ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);
     const hit=ray.intersectObjects(pick,false)[0];
-    if(hit&&hit.distance<8&&hit.uv&&Math.hypot(hit.uv.x*2-1,hit.uv.y*2-1)<.96)location.assign(hit.object.userData.world.launch);
+    if(hit&&hit.distance<8&&hit.uv&&Math.hypot((hit.uv.x*2-1)*1.19,Math.max(0,hit.uv.y*2-1.21)*1.29)<.96)location.assign(hit.object.userData.world.launch);
   });
   window.addEventListener('blur',()=>pressed.clear());
 }
