@@ -22,14 +22,14 @@ export function hostedLastDay(html){
   hook('Ue(U*6.32,-111.5,.55,15)','Ue(U*6.32,day?-108.8:-111.5,.55,day?12:15)');
   city=city.replaceAll('de(-118,52,','de(day?-116:-118,52,');
   hook('function Oe(U,B){','const coast=day&&day.build(r,e,c,t,{road:Pe,sky:y,sun:h,fill:l,axis:f,blocks:o,lots:L});function Oe(U,B){coast?.update?.(B);');
-  hook('return{height:p,update:Oe','return{pixelRatio:coast?.ratio,dayMotion:coast?.motion,blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
+  hook('return{height:p,update:Oe','return{pixelRatio:coast?.ratio,resolutionMotion:coast?.motion,blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
   const ratio='Math.min(devicePixelRatio||1,Ca.ratio)';
   if(html.split(ratio).length!==2)throw Error('Atlas resolution hook changed');
   // Hysteresis keeps brief pauses from repeatedly reallocating the drawing buffer.
   const draw='function Fg(){';
   if(html.split(draw).length!==2)throw Error('Last Day draw hook changed');
   return (html.slice(0,start)+city+html.slice(end))
-    .replace(draw,draw+'$e?.dayMotion?.(Ie,hn||En,Ug);')
+    .replace(draw,draw+'$e?.resolutionMotion?.(Ie,hn||En,Ug);')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
     .replace('<script src="./night-haven.js','<script src="./last-day.js?v=4"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')

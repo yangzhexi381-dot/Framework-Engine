@@ -51,5 +51,9 @@ export function hostedNightCity(html){
     '<script src="./night-haven.js?v=1"> </script><script src="./night-quay.js?v=haven1"> </script><script src="./night-observatory.js?v=2"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-avenue.js?v=1"> </script><script src="./night-city.js?v=haven1">');
   patch('nightCity?.updateLight(C)','nightCity?.updateLight(C,he,R,y)');
   patch('pitch:Ie.pitch,worldState:', 'pitch:Ie.pitch,...(xt==="night"&&Ie.seated),worldState:');
+  // Share the drawing-buffer resize with Last Day; keep older art modes untouched.
+  patch('<script src="./night-sky.js?v=sidereal2">','<script src="./night-resolution.js?v=1"> </script><script src="./night-sky.js?v=sidereal2">');
+  patch('return{spawn:{x:.1,z:12.6,yaw:0}',
+    'return{...nightCity&&window.atlasNightResolution?.create(),spawn:{x:.1,z:12.6,yaw:0}');
   return html;
 }
