@@ -1,49 +1,49 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#182a2a">
-  <title>梦境群落 · 山谷候车台</title>
-  <link rel="stylesheet" href="./gallery.css?v=grove1">
-  <script type="module" src="./gallery.js?v=grove1"></script>
+  <title>Dream Atlas · Valley Platform</title>
+  <link rel="stylesheet" href="./gallery.css?v=valley-route1">
+  <script type="module" src="./gallery.js?v=valley-route1"></script>
 </head>
 <body>
   <main id="gateway" aria-labelledby="page-title">
     <div id="gateway-view">
-      <canvas id="gateway-canvas" aria-label="可行走的山谷候车台" tabindex="0" hidden></canvas>
+      <canvas id="gateway-canvas" aria-label="Walkable Valley Platform" tabindex="0" hidden></canvas>
     </div>
     <header>
-      <div class="station-title"><p>梦境群落 · DREAM ATLAS</p><h1 id="page-title">山谷候车台</h1></div>
-      <nav aria-label="站台导航">
-        <a href="../../">世界大厅</a>
-        <a href="../../../#space=station">中央车站</a>
+      <div class="station-title"><p>DREAM ATLAS</p><h1 id="page-title">Valley Platform</h1></div>
+      <nav aria-label="Platform Navigation">
+        <a href="../../">World Hall</a>
+        <a href="../../../#space=station">Central Station</a>
       </nav>
     </header>
     <details id="departures">
-      <summary>站牌</summary>
+      <summary>Departures</summary>
       <div class="departures-body">
-        <p>可步行到入口，也可从站牌直达。</p>
-        <a class="train-link" href="./index.html?world=train">进入永光列车</a>
-        <ol id="rail-stops" aria-label="沿线站点"></ol>
+        <p>Walk to a gate or choose a destination from the board.</p>
+        <a class="train-link" href="./lightbound.html?world=train">Board Lightbound</a>
+        <ol id="rail-stops" aria-label="Stops along the line"></ol>
         <p id="road-branches"></p>
       </div>
     </details>
     <div class="station-action">
-      <p id="gateway-status" role="status">正在打开候车台。</p>
-      <button id="gateway-start" type="button" hidden>踏上站台</button>
-      <a id="gateway-enter" hidden>进入梦境</a>
+      <p id="gateway-status" role="status">Opening Valley Platform…</p>
+      <button id="gateway-start" type="button" hidden>Step onto the Platform</button>
+      <a id="gateway-enter" hidden>Enter Dream</a>
     </div>
     <div id="gateway-walk" hidden>
-      <div class="gateway-dpad" aria-label="行走方向">
-        <button data-move="forward" type="button" aria-label="向前">↑</button>
-        <button data-move="left" type="button" aria-label="向左">←</button>
-        <button data-move="back" type="button" aria-label="向后">↓</button>
-        <button data-move="right" type="button" aria-label="向右">→</button>
+      <div class="gateway-dpad" aria-label="Movement Directions">
+        <button data-move="forward" type="button" aria-label="Move Forward">↑</button>
+        <button data-move="left" type="button" aria-label="Move Left">←</button>
+        <button data-move="back" type="button" aria-label="Move Back">↓</button>
+        <button data-move="right" type="button" aria-label="Move Right">→</button>
       </div>
-      <button id="gateway-reset" type="button">回到站台</button>
+      <button id="gateway-reset" type="button">Reset Position</button>
     </div>
-    <noscript><p class="no-script">3D 需要 JavaScript。仍可<a href="./index.html?world=train">进入永光列车</a>。</p></noscript>
+    <noscript><p class="no-script">3D requires JavaScript. You can still <a href="./lightbound.html?world=train">Board Lightbound</a>。</p></noscript>
   </main>
 </body>
 </html>

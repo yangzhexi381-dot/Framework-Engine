@@ -247,7 +247,7 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
     shape(unit, milk, x, 2.38, -24.28).scale.set(.114, .114, .04);
   }
   box(0, 2.72, -21.82, 4.3, 1.28, .18, iron);
-  sign({ x: 0, y: 2.72, z: -21.71, width: 4.15, title: '永光列车',
-    english: 'Lightbound', marker: 'PLATFORM 01', target: 'train', station: true });
-  sign({ x: -2.65, y: 2.69, z: -12.9, width: 1.86, title: '候车厅', english: 'Waiting Hall', station: true });
+  sign({ x: 0, y: 2.72, z: -21.71, width: 4.15, title: 'Valley Platform',
+    english: 'Transfer to Lightbound', marker: 'PLATFORM TRANSFER', target: 'valley', station: true });
+  sign({ x: -2.65, y: 2.69, z: -12.9, width: 1.86, title: 'Waiting Hall', english: 'Central Station', station: true });
 }

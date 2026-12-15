@@ -10,7 +10,7 @@ const stops = [
 const visible = (page, id) => page.locator(id).waitFor({ timeout: 60000 });
 
 async function launch(page, id, local = false) {
-  await page.goto(atlas + 'index.html?world=' + id + (local ? '&dev=1' : ''));
+  await page.goto(atlas + 'index.html?world=' + id + (local ? '&dev=1' : ''), { waitUntil: 'commit', timeout: 60000 });
   await page.locator('#start:enabled').click({ timeout: 60000 });
   await visible(page, '#hud');
   assert.equal(await page.locator('#fault').isVisible(), false);
@@ -86,12 +86,17 @@ async function run() {
     galleryPhone.on('response', response => {
       if (response.ok() && response.url().includes('/dream-atlas/prints/')) prints.add(response.url());
     });
-    await galleryPhone.goto(atlas + 'gallery.html');
+    await galleryPhone.goto(new URL('#space=station', base).href);
+    const stationHud = galleryPhone.locator('#spatial-hud');
+    await stationHud.locator(':scope > summary').tap({ timeout: 60000 });
+    assert.doesNotMatch(await stationHud.innerText(), /\p{Script=Han}/u);
+    await stationHud.getByRole('link', { name: 'Valley Platform', exact: true }).tap();
+    await galleryPhone.waitForURL('**/dream-atlas/gallery.html');
     await artRequest;
     await galleryPhone.locator('#gateway-start').waitFor();
     assert.deepEqual(await galleryPhone.locator('#gateway-canvas').evaluate(c => [c.width, c.height]), [780, 1688]);
     await galleryPhone.locator('#gateway-start').tap();
-    const right = galleryPhone.getByRole('button', { name: '向右', exact: true });
+    const right = galleryPhone.getByRole('button', { name: 'Move Right', exact: true });
     const pad = await right.boundingBox();
     assert.ok(pad);
     assert.ok(await galleryPhone.evaluate(() => document.documentElement.scrollWidth === innerWidth));
@@ -100,13 +105,18 @@ async function run() {
       type: 'touchStart', touchPoints: [{ x: pad.x + pad.width / 2, y: pad.y + pad.height / 2 }],
     });
     try {
-      await galleryPhone.getByRole('link', { name: '登上永光列车', exact: true }).waitFor({ timeout: 12000 });
+      await galleryPhone.getByRole('link', { name: 'Board Lightbound', exact: true }).waitFor({ timeout: 12000 });
     } finally {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     }
     assert.equal(prints.size, 8);
-    await galleryPhone.getByRole('link', { name: '登上永光列车', exact: true }).tap();
-    await galleryPhone.waitForURL('**/dream-atlas/index.html?world=train', { waitUntil: 'commit' });
+    await galleryPhone.getByRole('link', { name: 'Board Lightbound', exact: true }).tap();
+    await galleryPhone.waitForURL('**/dream-atlas/lightbound.html?world=train');
+    assert.equal(await galleryPhone.locator('html').getAttribute('lang'), 'en');
+    await galleryPhone.locator('#start:enabled').tap();
+    await galleryPhone.locator('#hud').waitFor();
+    assert.equal(await galleryPhone.locator('#place').textContent(), 'Lightbound');
+    assert.doesNotMatch(await galleryPhone.locator('#hud').innerText(), /\p{Script=Han}/u);
     await touchStation.close();
     const fallback = await context.newPage();
     await fallback.addInitScript(() => {
@@ -117,17 +127,18 @@ async function run() {
     });
     await fallback.goto(atlas + 'gallery.html');
     assert.ok(await fallback.locator('#departures').evaluate(details => details.open));
-    await fallback.getByRole('link', { name: '透明之夜', exact: true }).click();
+    await fallback.getByRole('link', { name: 'The Night Beyond', exact: true }).click();
     await fallback.waitForURL('**/dream-atlas/index.html?world=night', { waitUntil: 'commit' });
     await fallback.close();
-    await page.getByRole('link', { name: '世界大厅', exact: true }).click();
+    await page.getByRole('link', { name: 'World Hall', exact: true }).click();
     await visible(page, '#enter-two');
 
     await page.getByRole('link', { name: '进入梦境群落' }).click();
     await page.locator('#departures summary').click();
-    await page.getByRole('link', { name: '进入永光列车' }).click();
+    await page.getByRole('link', { name: 'Board Lightbound', exact: true }).click();
+    await page.waitForURL('**/dream-atlas/lightbound.html?world=train');
     await page.locator('#start:enabled').click({ timeout: 60000 });
-    await world(page, '永光列车');
+    await world(page, 'Lightbound');
     await page.locator('#station-toggle').click();
     assert.equal(await page.locator('#station-list button').count(), 8);
     await page.locator('#station-close').click();
@@ -177,10 +188,13 @@ async function run() {
           atlasDev.move(door.x, door.z);
           atlasDev.station(id);
         }, id);
-        await page.getByRole('button', { name: new RegExp('下车 · ' + label) }).click();
+        // Assert route commit, followed by the real runtime checks below.
+        // The navigated world streams scene assets after the door is activated.
+        await page.getByRole('button', { name: new RegExp('下车 · ' + label) }).click({ noWaitAfter: true });
         await page.waitForURL(url => url.pathname.endsWith('/studio/') &&
           url.searchParams.get('world') === id &&
-          url.searchParams.get('arrival') === (id === 'two-seventeen' ? 'lightbound' : null));
+          url.searchParams.get('arrival') === (id === 'two-seventeen' ? 'lightbound' : null),
+        { waitUntil: 'commit', timeout: 90000 });
         await page.waitForFunction(() => !document.querySelector('#stage-ui')?.inert &&
           document.querySelector('#stage-status')?.hidden, null, { timeout: 90000 });
         const city = page.frameLocator('#viewport iframe');

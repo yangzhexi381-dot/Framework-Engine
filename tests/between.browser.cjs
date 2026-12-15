@@ -69,7 +69,7 @@ async function walkWest(page) {
   await move('KeyS', 0, 1, -1.45);
   await move('KeyD', 1, -1, -20.2);
   await openHud(page);
-  assert.match(await action(page, '登上永光列车').getAttribute('href'), /dream-atlas\/index\.html\?world=train$/);
+  assert.match(await action(page, 'Valley Platform').getAttribute('href'), /dream-atlas\/gallery\.html$/);
   await hud(page).locator(':scope > summary').click();
   await canvas.focus();
   await move('KeyA', 1, 1, -16.13);
@@ -105,7 +105,7 @@ async function desktop(page) {
   await page.keyboard.up('KeyS');
   await openHud(page);
   await page.locator('#movement-hint.faded').waitFor();
-  await page.getByRole('button', { name: '操作提示' }).click();
+  await page.getByRole('button', { name: 'Controls' }).click();
   assert.equal(await hud(page).getAttribute('open'), null);
   assert.equal(await page.locator('#movement-hint.faded').count(), 0);
   const index = page.locator('#index');
@@ -146,17 +146,17 @@ async function desktop(page) {
   await page.goBack();
   await page.waitForURL('**/#index');
   assert.equal(await page.locator('#index-location').textContent(), '研究所');
-  await room(page, '中央车站').click();
+  await room(page, 'Central Station').click();
   await openHud(page);
-  assert.equal(await action(page, '世界大厅').getAttribute('href'), './studio/');
-  assert.equal(await action(page, '登上永光列车').getAttribute('href'),
-    './studio/worlds/dream-atlas/index.html?world=train');
-  await page.getByRole('button', { name: '关闭三维' }).click();
+  assert.equal(await action(page, 'World Hall').getAttribute('href'), './studio/');
+  assert.equal(await action(page, 'Valley Platform').getAttribute('href'),
+    './studio/worlds/dream-atlas/gallery.html');
+  await page.getByRole('button', { name: 'Turn Off 3D' }).click();
   assert.equal(await viewer.locator('canvas').count(), 0);
   await page.reload();
   await page.locator('[data-state="off"]').waitFor();
   await openHud(page);
-  await page.getByRole('button', { name: '开启三维' }).click();
+  await page.getByRole('button', { name: 'Turn On 3D' }).click();
   await page.locator('[data-state="ready"]').waitFor();
   assert.equal(await viewer.locator('canvas').count(), 1);
 }
@@ -201,9 +201,9 @@ async function archivePeers(page) {
 async function journal(page) {
   await page.locator('[data-state="ready"]').waitFor();
   await page.locator('#open-index').click();
-  await room(page, '中央车站').click();
+  await room(page, 'Central Station').click();
   await openHud(page);
-  await page.getByRole('button', { name: '梦境站点与世界导览' }).click();
+  await page.getByRole('button', { name: 'Dream Atlas Route Map' }).click();
   const fields = page.locator('.index-directory [data-world="fields"]');
   await fields.waitFor();
   assert.equal(await page.locator('[data-world="school"]').count(), 0);
@@ -238,7 +238,7 @@ async function journal(page) {
 
 async function touch(page) {
   await page.locator('[data-state="ready"]').waitFor();
-  const stick = page.getByRole('button', { name: '移动摇杆' });
+  const stick = page.getByRole('button', { name: 'Movement stick' });
   await stick.waitFor();
   const before = await page.evaluate(() => history.state.between.pose[1]);
   await stick.scrollIntoViewIfNeeded();
@@ -295,14 +295,14 @@ async function touch(page) {
   await page.waitForFunction(() => !document.querySelector('.touch-stick').dataset.direction);
   await cdp.detach();
   await page.locator('#open-index').tap();
-  await room(page, '中央车站').tap();
+  await room(page, 'Central Station').tap();
   await openHud(page);
   await assertRoute(page, 'station');
   await page.setViewportSize({ width: 844, height: 390 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  assert.equal(await page.getByRole('button', { name: '低画质' }).getAttribute('aria-pressed'), 'true');
-  await page.getByRole('button', { name: '低画质' }).tap();
-  assert.equal(await page.getByRole('button', { name: '低画质' }).getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.getByRole('button', { name: 'Low Quality' }).getAttribute('aria-pressed'), 'true');
+  await page.getByRole('button', { name: 'Low Quality' }).tap();
+  assert.equal(await page.getByRole('button', { name: 'Low Quality' }).getAttribute('aria-pressed'), 'false');
 }
 
 async function nativeArchive(page) {
@@ -489,8 +489,8 @@ async function platformZero(browser) {
     await assertRoute(page,'zero');
     await walk('KeyS','station');
     await openHud(page);
-    await page.getByText('侧线记录与设置',{exact:true}).click();
-    await page.getByRole('button',{name:'关闭世界异常',exact:true}).click();
+    await page.getByText('Siding Records and Settings',{exact:true}).click();
+    await page.getByRole('button',{name:'Disable Anomalies',exact:true}).click();
     assert.equal(await page.evaluate(()=>feEmergence.diagnostics().enabled),false);
     assert.deepEqual(failures,[]);
     console.log('Platform Zero: physical entry, ledger, reload, and physical return succeeded.');
@@ -631,7 +631,7 @@ async function platformZeroWayfinding(browser){
             const route=scene.getObjectByName('Platform Zero approach');
             if(route){
               clearTimeout(timer);Scene.prototype.onBeforeRender=old;
-              const sign=route.getObjectByName('第零站台 ↱');
+              const sign=route.getObjectByName('Platform Zero ↱');
               scene.updateMatrixWorld(true);camera.updateMatrixWorld();
               const {width,height}=sign.geometry.parameters;
               const eye=camera.getWorldPosition(new Vector3());
@@ -654,7 +654,7 @@ async function platformZeroWayfinding(browser){
         });
       });
       assert.deepEqual(await measure(),{visible:true,blockers:[],clipped:[]});
-      assert.match(await page.locator('#location-description').textContent(),/在 01 站台前右转/);
+      assert.match(await page.locator('#location-description').textContent(),/turn right before the transfer/);
       if(viewport.width>viewport.height){
         // Verify the actual centre-aisle route from the public entry, not a seeded pose.
         await page.evaluate(async()=>{
@@ -684,23 +684,23 @@ async function platformZeroWayfinding(browser){
         await canvas.waitFor();
       }
       await openHud(page);
-      await page.getByText('侧线记录与设置',{exact:true}).click();
-      await page.getByRole('button',{name:'关闭世界异常',exact:true}).click();
+      await page.getByText('Siding Records and Settings',{exact:true}).click();
+      await page.getByRole('button',{name:'Disable Anomalies',exact:true}).click();
       assert.equal((await measure()).visible,false);
-      assert.doesNotMatch(await page.locator('#location-description').textContent(),/第零站台/);
+      assert.doesNotMatch(await page.locator('#location-description').textContent(),/Platform Zero/);
     }finally{await context.close();}
   }
   console.log('Platform Zero wayfinding: clear from phone spawn, physical walking/return, hidden when disabled.');
 }
 
 async function stationSignVisibility(browser){
-  const board='梦境线路   /   站点导览  →';
+  const board='DREAM ATLAS  /  ROUTE MAP  →';
   for(const viewport of [{width:390,height:690},{width:740,height:390}]){
     const context=await browser.newContext({viewport,hasTouch:true,isMobile:true,ignoreHTTPSErrors:true});
     try{
       const page=await context.newPage();
       for(const {name,pose} of [
-        {name:'世界大厅',pose:[-1.25,-19.26,-Math.PI/2]},
+        {name:'World Hall',pose:[-1.25,-19.26,-Math.PI/2]},
         {name:board,pose:[.14,-16.55,Math.PI/2]}
       ]){
         await page.addInitScript(({pose,name})=>{

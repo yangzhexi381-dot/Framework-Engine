@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
-import { buildStation, stationSigns } from './station.js?v=54';
+import { buildStation, stationSigns } from './station.js?v=valley-route1';
 import { buildInstitute } from './institute.js?v=1';
 import { buildStreet, batchSolids } from './street.js?v=52';
 const white = 0xe1e3dc;
@@ -313,7 +313,7 @@ export function buildArchitecture(scene) {
       sign({ x, y: 4.17, z, rotation, title: space.name, english: space.english, marker: space.marker, target: id });
     }
     // Signs inside each room locate the original applications.
-    sign({ ...stationSigns.worldHall, title: '世界大厅', english: 'Worlds Between Studio', target: 'worlds' });
+    sign({ ...stationSigns.worldHall, title: 'World Hall', english: 'Worlds Between Studio', target: 'worlds' });
     sign({ x: 24.72, y: 2.7, z: -3.5, rotation: -Math.PI / 2, width: 5.1, title: '化学知识大厅', english: 'Chemistry Framework', marker: 'L0 · 03', arrow: true, target: 'cf' });
     sign({ x: 24.72, y: 2.7, z: 0.85, rotation: -Math.PI / 2, width: 3.3, title: '文献阅读室', english: 'CF Literature', marker: 'READING ROOM', arrow: true, target: 'literature' });
     // Public exhibits use the same catalog, order and scale as the reading room.
@@ -375,9 +375,9 @@ export function buildArchitecture(scene) {
     box(x,.87,-17.76,1.2,.29,.10,0x8d6b52);
   }
   blocked.push([11.33,16.1,-18.18,-17.6]);
-  sign({x:5.03,y:2.56,z:-19.45,rotation:-Math.PI/2,width:1.65,title:'第零站台',english:'PLATFORM 00',marker:'侧线',station:true});
-  sign({x:5.2,y:3.18,z:-19.45,rotation:Math.PI/2,width:1.57,title:'中央车站',english:'WAY BACK',station:true});
-  sign({x:16.87,y:2.31,z:-19.19,rotation:-Math.PI/2,width:2.2,title:'列车不在本站停靠',english:'NO STOP SCHEDULED',station:true});
+  sign({x:5.03,y:2.56,z:-19.45,rotation:-Math.PI/2,width:1.65,title:'Platform Zero',english:'Unscheduled track',marker:'SIDING',station:true});
+  sign({x:5.2,y:3.18,z:-19.45,rotation:Math.PI/2,width:1.57,title:'Central Station',english:'WAY BACK',station:true});
+  sign({x:16.87,y:2.31,z:-19.19,rotation:-Math.PI/2,width:2.2,title:'No Scheduled Stop',english:'Platform Zero',station:true});
   for(const object of scene.children.slice())if(!before.has(object))zeroGroup.add(object);
   // Hang the guide beneath the existing station clock, clear of the piers.
   // The thin floor inlays follow the centre aisle before turning into the gate.
@@ -385,8 +385,8 @@ export function buildArchitecture(scene) {
   zeroGuide.name = 'Platform Zero approach';
   zeroGuide.visible=false;
   scene.add(zeroGuide);
-  zeroGuide.add(sign({x:0,y:2.91,z:-17.028,width:2.16,title:'第零站台 ↱',
-    english:'01 站台前方右转',station:true}),
+  zeroGuide.add(sign({x:0,y:2.91,z:-17.028,width:2.16,title:'Platform Zero ↱',
+    english:'Turn right before the transfer',station:true}),
     box(0,2.91,-17.068,2.20,.69,.053,0x6c6753),
     box(-.23,3.36,-17.15,.031,.25,.039,0x334b49),
     box(.23,3.36,-17.15,.031,.25,.039,0x334b49));
@@ -429,12 +429,12 @@ export function buildArchitecture(scene) {
   spiral();
   doorwayLabels();
   for (const [x, z, rotation] of [[0, -9.29, Math.PI], [11.3, -2, Math.PI / 2], [-11.3, -2, -Math.PI / 2]]) {
-    sign({ x, z, rotation, y: 4.15, width: 2.9, title: spaces.threshold.name,
-      english: spaces.threshold.english, marker: 'L0 · 01', target: 'threshold' });
+    sign({ x, z, rotation, y: 4.15, width: 2.9, title: x === 0 ? 'The Threshold' : spaces.threshold.name,
+      english: x === 0 ? 'Main Hall' : spaces.threshold.english, marker: 'L0 · 01', target: 'threshold' });
   }
   const routeBoard = stationSigns.directory;
-  directoryBoard(routeBoard.x, routeBoard.z, routeBoard.rotation, '梦境线路   /   站点导览  →',
-    destinations.map(world => [world.title, world.name]), routeBoard.width, '#ecbf78', routeBoard.y);
+  directoryBoard(routeBoard.x, routeBoard.z, routeBoard.rotation, 'DREAM ATLAS  /  ROUTE MAP  →',
+    [['Valley Platform', 'Transfer and boarding'], ...destinations.map(world => [world.name, 'Lightbound stop'])], routeBoard.width, '#ecbf78', routeBoard.y);
   directoryBoard(-18, -6.12, 0, '中界档案   /   探索记录  →', [
     ['原作', '《无条件内鬼》'], ['空间改编', '本馆公共阅读区'], ['跨世界扩展', '中界通行记录']
   ], 3.55, '#e3b88b');
@@ -473,8 +473,8 @@ export function buildArchitecture(scene) {
   }
 
   buildStation({ box, shape, material, panel, sign, blocked, textures });
-  sign({ x: -4.58, y: 3.57, z: -15.5, rotation: Math.PI / 2, title: '站西街', english: 'Station West', target: 'west', width: 2.35, station: true });
-  sign({ x: -5.37, y: 3.57, z: -15.5, rotation: -Math.PI / 2, title: '中央车站', english: 'Central Station', target: 'station', width: 2.35, station: true });
+  sign({ x: -4.58, y: 3.57, z: -15.5, rotation: Math.PI / 2, title: 'Station West', english: 'West Exit', target: 'west', width: 2.35, station: true });
+  sign({ x: -5.37, y: 3.57, z: -15.5, rotation: -Math.PI / 2, title: 'Central Station', english: 'East Entrance', target: 'station', width: 2.35, station: true });
 
   // Reading and study tables leave a straight passage between the east wing doors.
   worktable(18.7, -5.25, 4, 1.1, white);
