@@ -53,5 +53,52 @@ export function hostedNightArrival(source) {
     document.body.dataset.feArrival='lightbound-east-quay';
   }
   $e(false);`);
+  // Shape wetness around the gutters and broken puddles rather than applying more glow.
+  hook('float patchyWet=mix(.12,.57,pools)*wet;', `
+      float gutters=(1.-smoothstep(.045,.46,abs(side-4.23)))*float(mainRoad);
+      float canopyShelter=smoothstep(5.18,6.82,side)*float(!road&&!lane);
+      float patchyWet=(mix(.075,.54,pools)+gutters*.14)*wet*(1.-canopyShelter*.59);`);
+  hook('mix(vec3(gray),r,1.28)', 'mix(vec3(gray),r,1.13)');
+  // One inhabited noodle shop in the foreground, rather than repeating the same detail everywhere.
+  const shop='function ge(P,C,B,S,U,q,te=50){';
+  hook(shop,shop+`const noodle=S.name==="LUCKY NOODLE";
+    const trim=noodle&&y(0x532f25), cloth=noodle&&y(0xd9b288), shade=noodle&&y(0x68453d);
+    const paper=noodle&&v(0xd8ad78,.39,"always"), inside=noodle&&v(0xa26d54,.18,"always");`);
+  const pane='P.box(tt,1.37,.037,ce-.12,2.5,.034,Z&&Pe!==Ve-1?se:Oe)';
+  hook(pane, `(()=>{${pane};
+    if(!noodle)return;
+    const ww=ce-.15;
+    // Deep surround, split short curtains, wood counter with a few bowls.
+    P.box(tt,.83,.062,ww,.085,.08,trim);
+    P.box(tt,1.22,.058,ww*.95,.63,.024,inside);
+    P.box(tt,1.52,.083,ww*.97,.078,.13,shade);
+    P.box(tt,2.50,.077,ww,.04,.049,trim);
+    for(let z=0;z<8;z++){
+      const bx=tt+(z/7-.5)*ww*.91;
+      P.box(bx,2.306+.03*Math.cos(z*.9),.074,ww*.106,.38+.05*Math.sin(z),.025,z%3?cloth:shade);
+    }
+    for(const k of [-1,1]){
+      P.box(tt+k*ww*.27,1.587,.103,.116,.057,.062,paper);
+      P.box(tt+k*ww*.26,1.29,.062,.035,.39,.039,trim);
+      P.box(tt+k*ww*.26,1.46,.085,.165,.041,.12,shade);
+    }
+  })()`);
+  const market='function Ue(){let S=re(7,10.5,-d/2),U=R[2];';
+  hook(market,market+`const shelves=y(0x566d6d,{roughness:.74}),labels=v(0x9fc3bb,.30,"always");`);
+  const shopGlass='S.box(tt,1.44,.05,1.32,2.24,.028,fe)';
+  hook(shopGlass, `(()=>{${shopGlass};
+    // Keep real doors/fittings behind the glazing; shallow backlit shelf accents
+    // are readable from the sidewalk without a second reflection buffer.
+    if(Pe===1)return;
+    S.box(tt,1.08,.067,1.12,1.05,.011,shelves);
+    for(let j=0;j<3;j++){
+      const sy=.72+j*.34;
+      S.box(tt,sy,.074,1.15,.033,.038,labels);
+      for(let k=0;k<6;k++){
+        const sx=tt+(k-2.5)*.17;
+        S.box(sx,sy+.10,.078,.085+.015*(k%2),.175+(k%3)*.016,.029,[Je,ke,ae,Ee][(k+j+Pe)%4]);
+      }
+    }
+  })()`);
   return source;
 }

@@ -63,10 +63,23 @@ test('static build preserves the demo route and local module graph without publi
     assert.equal(syntax.status, 0, syntax.stderr);
     assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 26000,
       'hosted mode stays compact without image downloads');
+    const craft = await readFile(path.join(output, 'studio/worlds/dream-atlas/railcraft.js'), 'utf8');
+    assert.match(atlas, /railcraft\.js\?v=1/);
+    assert.match(train, /railcraft\.js\?v=1/);
+    assert.match(craft, /window\.feCraftRail/);
+    assert.doesNotMatch(atlasOriginal, /railcraft\.js/);
+    const summerPath = 'studio/worlds/last-summer';
+    const summer = await readFile(path.join(output, summerPath, 'index.html'), 'utf8');
+    assert.match(summer, /float terrace=smoothstep/);
+    assert.match(summer, /const rows=Math.min\(5,Math.ceil\(Ke/);
+    assert.deepEqual(await readFile(path.join(output, summerPath, 'legacy.html')),
+      await readFile(path.join(projectRoot, 'site', summerPath, 'legacy.html')));
     const citySource = path.join('studio/worlds/two-seventeen', 'index.html');
     const cityHosted = await readFile(path.join(output, citySource), 'utf8');
     assert.match(cityHosted, /lightbound-east-quay/);
     assert.match(cityHosted, /RETURN PLATFORM/);
+    assert.match(cityHosted, /float canopyShelter/);
+    assert.match(cityHosted, /const noodle=S\.name/);
     const legacy = path.join('studio/worlds/two-seventeen', 'legacy.html');
     assert.deepEqual(await readFile(path.join(output, legacy)), await readFile(path.join(projectRoot, 'site', legacy)));
     for (const name of ['story.html']) {

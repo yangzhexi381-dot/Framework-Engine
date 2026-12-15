@@ -1,0 +1,69 @@
+// Keep world sources usable offline and concentrate the hosted pass on actual scene materials.
+export function hostedCoastalArt(html){
+  const patch=(before,after)=>{
+    if(html.split(before).length!==2)throw Error('Last Summer art hook changed: '+before);
+    html=html.replace(before,()=>after);
+  };
+  // Add the dry scrub and exposed strata to the existing GPU terrain material,
+  // only away from pavement and sand, without creating another render pass.
+  patch('diffuseColor.rgb*=1.0+(grains-.48)*${st}+(stains-.48)*.22;',`
+            diffuseColor.rgb*=1.0+(grains-.48)*\${st}+(stains-.48)*.22;
+            float terrace=smoothstep(3.2,13.,surfacePoint.y)*(1.-step(.6,\${Ot}));
+            float strata=sin(surfacePoint.y*1.8+surfacePoint.x*.06+stains*5.);
+            float scrub=texture2D(surfaceNoise,surfacePoint.xz*vec2(.055,.16)).r;
+            diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.11,.98,.83),terrace*smoothstep(.42,.68,scrub)*.63);
+            diffuseColor.rgb*=1.+terrace*(.14*strata*(stains*.85)+.21*(scrub-.56));`);
+  const wall='d(F,we+ne/2,bt,z,ne,M,tt.wall,0,"solid",!0)';
+  patch(wall,`(()=>{${wall};
+    // Limewashed elevations are expressed in the same instance batches as their houses.
+    if(B>1&&(U%3!==1||H>28)){
+      const bay=z*(.23+O(U+11)*.17), bx=F+(U%2?.19:-.19)*z;
+      const floor=we+Mt+.18, shade=U%2?0x537877:0xa9674d;
+      d(bx,floor,et-.41,bay,.14,.86,w(tt.trim,.90));
+      d(bx,floor+.04,et-.41,bay-.08,.034,.78,tt.trim);
+      for(let k=0;k<7;k++)d(bx+(k/6-.5)*(bay-.12),floor+.435,et-.815,.039,.68,.037,p,0,"metal");
+      d(bx,floor+.79,et-.815,bay,.058,.067,p,0,"metal");
+      for(const side of [-1,1])d(bx+side*(bay-.07)*.5,floor+.78,et-.41,.056,.055,.82,p,0,"metal");
+      if(U%4!==3){
+        const count=9,width=bay+.24;
+        for(let k=0;k<count;k++){
+          const px=bx+(k/8-.5)*(width-width/count);
+          f("box",px,floor+2.4,et-.43,width/count+.008,.045,.96,k%2?shade:0xe6d5ac,0,-.23,"solid",!0);
+          d(px,floor+2.248,et-.89,width/count+.008,.13,.032,k%2?shade:0xe6d5ac);
+        }
+      }
+    }
+    // The overlook faces the rear of the boulevard: cap the street-side rhythm
+    // with a quieter set of shaded sea-facing balconies and planting trays.
+    if(B>1&&H<42&&U%3!==2){
+      const x=F+(U%2?.13:-.16)*z, rear=et+M, y0=we+Mt+.11, bw=Math.min(3.3,z*.48);
+      d(x,y0,rear+.45,bw,.15,.91,w(tt.trim,.89));
+      d(x,y0+.69,rear+.906,bw,.062,.053,p,0,"metal");
+      for(let j=0;j<7;j++)d(x+(j/6-.5)*(bw-.09),y0+.37,rear+.906,.044,.65,.044,p,0,"metal");
+      for(const side of [-1,1]){
+        d(x+side*bw*.48,y0+.69,rear+.44,.056,.053,.91,p,0,"metal");
+        d(x+side*bw*.19,y0+.46,rear+.857,bw*.31,.22,.23,0xa46b52);
+        for(let q=0;q<4;q++)f("round",x+side*bw*.19+(q-1.5)*bw*.065,y0+.62+.028*(q%2),rear+.857,bw*.09,.23,.28,0x64845b);
+      }
+      if(U%4!==1){
+        const width=bw+.21, shade=U%2?0x597b79:0xb87356;
+        for(let j=0;j<9;j++){
+          const sx=x+(j-4)*width/9;
+          f("box",sx,y0+2.05,rear+.43,width/9+.01,.042,.89,j%2?shade:0xe1cbab,0,.225,"solid",!0);
+          d(sx,y0+1.905,rear+.865,width/9+.01,.13,.036,j%2?shade:0xe1cbab);
+        }
+      }
+    }
+    if(H>30&&Ke>.34){
+      // Exposed retaining rubble anchors hillside houses without adding collision.
+      const rows=Math.min(5,Math.ceil(Ke/.31));
+      for(let j=0;j<rows;j++)for(let k=0;k<10;k++){
+        const q=O(U*17+j*23+k*7);
+        d(F+(k/9-.5)*(z-.36),we-.41-j*.31,et-.124-(j%2)*.014,z*.095,.285,.135,
+          w(0xbcaf95,.79+.26*q));
+      }
+      d(F,we-.235,et-.123,z+.22,.115,.225,w(tt.trim,.85));
+    }
+  })()`);
+  return html;
+}
