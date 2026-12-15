@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+const window={}, location=new URL('https://example.test/FE/studio/worlds/passages.html');
+const document={currentScript:{src:new URL('passage-runtime.js',location)}};
+vm.runInNewContext(readFileSync(new URL('../site/studio/worlds/passage-runtime.js',import.meta.url),'utf8'),{window,location,document,URL,URLSearchParams});
+const a=window.fePassage;
+
+test('only the two requested bidirectional walking links, with correct hosted-base paths',()=>{
+  assert.equal(a.corridor('night').pathname,'/FE/studio/worlds/passage.html');
+  assert.equal(a.corridor('night').search,'?route=river&from=1');
+  assert.equal(a.world('last-summer').pathname,'/FE/studio/');
+  assert.equal(a.world('city').pathname,'/FE/studio/worlds/dream-atlas/index.html');
+  assert.equal(a.world('fields'),null);
+  assert.equal(a.world('constructor'),null);
+  assert.equal(a.arrival('last-summer','?passage-arrival=river'),null);
+  assert.equal(a.arrival('two-seventeen','?passage-arrival=river').z,-25.150000000000002);
+});
+
+test('a route requires walking through the marked approach, does not fire on a side entry or pause',()=>{
+  const go=[];
+  const p=a.endpoints.city;
+  const c=a.crossing('city',id=>go.push(id));
+  assert.equal(c(p.x,p.z-6.8,true),false);
+  for(let d=0;d<7;d+=.5)c(p.x+2,p.z-d,true);
+  c(p.x,p.z-1,true);c(p.x,p.z-3,false);
+  for(let d=3;d<=7;d+=.5)c(p.x,p.z-d,true);
+  assert.deepEqual(go,[]);
+  for(let d=1;d<=7;d+=.5)c(p.x,p.z-d,true);
+  assert.deepEqual(go,['city']);
+  for(let d=1;d<=7;d+=.5)c(p.x,p.z-d,true);
+  assert.deepEqual(go,['city']);
+});
+
+test('high-DPR phones sharpen at rest, with a movement budget and prior desktop quality retained',()=>{
+  assert.equal(a.density(390,844,3,'low',.8,false),2);
+  assert.equal(a.density(844,390,3,'low',.8,true),1.25);
+  assert.ok(a.density(1200,900,3,'balanced',1.05,false)**2*1200*900<=2400001);
+  assert.equal(a.density(3840,2160,1,'high',1,false),1);
+});

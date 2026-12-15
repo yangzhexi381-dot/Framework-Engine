@@ -1,6 +1,7 @@
 import { hostedAtlasFilm } from './hosted-atlas-film.mjs';
 import { hostedAtlasArt } from './hosted-atlas-art.mjs';
 import { hostedAtlasMaterials } from './hosted-atlas-materials.mjs';
+import { hostedPassages } from './hosted-passages.mjs';
 import { hostedCoastalArt } from './hosted-coastal-art.mjs';
 import { hostedNightArrival } from './hosted-night-arrival.mjs';
 import { studioStops } from '../site/studio/worlds/dream-atlas/catalog.js';
@@ -57,7 +58,7 @@ export function hostedWorld(id, source) {
   const [pointer, anchor, delta] = dragHooks[id];
   if (html.split(anchor).length !== 2) throw new Error('Camera hook changed: ' + id);
   const sign = `(${pointer}.pointerType==="touch" && window.feReverseTouch ? -1 : 1)`;
-  return html.replace(anchor, anchor.replace(delta, '(' + delta + ')*' + sign))
+  return hostedPassages(id,html).replace(anchor, anchor.replace(delta, '(' + delta + ')*' + sign))
     .replace('</head>', `<script>
       try { window.feReverseTouch = localStorage.getItem('fe-between-v1-touchPitch') === 'reverse'; } catch {}
     </script></head>`);

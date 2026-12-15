@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>梦境间的步道 · Framework Engine</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#181d27;color:#fff;font:15px system-ui}canvas{display:block;width:100vw;height:100dvh;touch-action:none}
+header,footer{position:fixed;z-index:1;background:#121c23dc;border:1px solid #cdd7c94a;border-radius:12px;padding:9px 14px}
+header{top:12px;left:12px;pointer-events:none}strong{display:block;font-size:clamp(16px,3vw,21px);margin-bottom:3px}
+footer{left:50%;bottom:15px;transform:translateX(-50%);text-align:center;max-width:92vw;min-width:210px}
+#move,#back{height:48px;min-width:106px;background:#e9d9ad;color:#293235;border:0;border-radius:9px;font:600 16px system-ui;touch-action:none;margin-top:7px}
+#move:focus-visible,#back:focus-visible,a:focus-visible{outline:3px solid #fff2a9}a{color:#fff6cb}small{display:block}body[data-walking] footer{opacity:.84}
+</style>
+<main><canvas id="view" aria-label="梦境间的三维步道"></canvas></main>
+<header><strong id="route">梦境步道</strong><span id="dest"></span></header>
+<footer><small id="hint">W / ↑ 向前 · 拖动环顾</small><button id="back" type="button" aria-label="按住沿步道退回">按住后退</button> <button id="move" type="button" aria-label="按住沿步道向前走">按住前进</button><small id="backup" hidden><a id="return">返回入口</a></small></footer>
+<script src="./passage-runtime.js?v=1"></script>
+<script type="module" src="./passage-scene.js?v=1"></script>
+</html>

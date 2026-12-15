@@ -1,5 +1,6 @@
 import { studioStops } from './worlds/dream-atlas/catalog.js?v=51';
 
+const crossing = new Map([['last-summer','coast'],['two-seventeen','river']]);
 const exit = document.getElementById('exit');
 const board = document.createElement('button');
 board.id = 'board-train';
@@ -37,6 +38,7 @@ function syncWorld() {
   if (world && !stage.hidden) { url.searchParams.set('world', world); hasMountedWorld = true; }
   else url.searchParams.delete('world');
   if (world !== 'two-seventeen' || stage.hidden) url.searchParams.delete('arrival');
+  if (stage.hidden || crossing.get(world)!==url.searchParams.get('passage-arrival')) url.searchParams.delete('passage-arrival');
   if (url.href !== location.href) history.replaceState(history.state, '', url);
 }
 if (viewport && stage) {
@@ -44,4 +46,13 @@ if (viewport && stage) {
   observer.observe(viewport, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
   observer.observe(stage, { attributes: true, attributeFilter: ['hidden'] });
   syncWorld();
+  // Only the active same-origin world can request its one named route.
+  addEventListener('message',event=>{
+    const frame=viewport.querySelector('iframe[src]');
+    if(!frame||stage.hidden||event.origin!==location.origin||event.source!==frame.contentWindow||event.data?.channel!=='fe-dream-passage')return;
+    const id=event.data.id, route=crossing.get(id);
+    const frameURL=new URL(frame.src,location.href);
+    if(!route||frameURL.origin!==location.origin||!frameURL.pathname.endsWith('/worlds/'+id+'/index.html'))return;
+    location.assign('./worlds/passage.html?route='+route+'&from=0');
+  });
 }
