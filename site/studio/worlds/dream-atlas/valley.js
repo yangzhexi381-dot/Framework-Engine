@@ -367,19 +367,27 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     lodge(52,-11,6.3,3.25,true);lodge(58,-17,5.8,4.19,true);
     // Crags flank the approaches. A summer cascade falls into the far cove.
     const rock=new r.IcosahedronGeometry(1,1);
+    // Keep shared vertices coincident while cutting ledges and gullies into the slopes.
+    const v=rock.attributes.position;
+    for(let i=0;i<v.count;i++){
+      const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
+      const ledge=.94+.12*Math.sin(7*x+3*y)*Math.cos(9*z-y)+.07*Math.sin(19*z+5*x);
+      v.setXYZ(i,x*ledge+.13*y,y*(.93+.08*Math.sin(8*x-7*z))-.08*x,z*ledge);
+    }
+    rock.computeVertexNormals();
     for(const s of [-1,1])for(let j=0;j<15;j++){
       const x=23+s*(32+random()*8),z=-24-random()*7,h=6+random()*6;
       piece(rock,s<0?'#727866':'#707985',x,0,z,4.1,h,4.7);
-      piece(rock,s<0?'#87a642':'#eef5ff',x,h*.71,z,3.69,h*.33,4.3);
+      piece(rock,s<0?'#87a642':'#eef5ff',x,h*.79,z,3.35,h*.24,3.9);
     }
     for(let j=0;j<50;j++){
       const x=-10+random()*70,z=-56-random()*10,h=6+5*random()+3*Math.sin(x*.21)+(x>32?8:0);
       piece(rock,'#58696a',x,0,z,7,h,6);
-      piece(rock,x>32?'#edf5ff':'#658349',x,h*.81,z,6.3,h*.21,5.35);
+      piece(rock,x>32?'#edf5ff':'#658349',x,h*.87,z,5.56,h*.15,4.95);
       // Forest silhouettes break up the skyline above the exposed rock.
       for(let k=-2;k<=2;k++){
         const X=x+1.33*k;
-        grove.tree(X,h*(.96-.04*k*k),z,4+4*Math.abs(Math.cos(j*17+k)), 'fir',
+        grove.tree(X,h*(.85-.04*k*k),z,4+4*Math.abs(Math.cos(j*17+k)), 'fir',
           X>32?'#ecf6ff':X>24?'#e97626':'#426b50');
       }
     }
@@ -407,7 +415,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     for(let j=0;j<(low?94:151);j++){
       const x=-8+random()*65,z=-52-random()*7;
       if(Math.abs(x-19)<3.6)continue;
-      plant(x,z,7+random()*12,x<14?0:x<24?1:x<32?2:3);
+      plant(x,z,7+random()*12,x<11?0:x<27?1:x<35?2:3);
     }
     for(let j=0;j<58;j++){
       const s=j%2?1:-1,z=16-random()*55,x=23+s*(28+random()*5);
@@ -419,6 +427,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     for(const [x,z,h] of [[39,11,12],[42,10,10],[44,7,14],[46,4,11],[48,2,14],[49,-4,10]]){
       plant(x,z,h,3);
+    }
+    for(let j=0;j<18;j++){
+      const x=j<7?11+j*.65:22+(j-7)*1.23;
+      plant(x,-51.3-random()*2,12+random()*7,x<27?1:2);
     }
     flush(parent);
     const train=new r.Group();parent.add(train);
