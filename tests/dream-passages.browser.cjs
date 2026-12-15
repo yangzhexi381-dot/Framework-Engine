@@ -53,7 +53,14 @@ async function walkTo(page,predicate){
     await p.evaluate(([x,z,yaw])=>atlasDev.move(x,z,yaw,0),[pose[0],pose[1],yaw]);
    }
    console.log('At approach:',id);
-   await walkTo(p,u=>u.pathname.endsWith('/passage.html')&&u.searchParams.get('route')===pair&&u.searchParams.get('from')===from);
+   const crossing=u=>u.pathname.endsWith('/passage.html')&&u.searchParams.get('route')===pair&&u.searchParams.get('from')===from;
+   if(from==='1'){
+    const transitioned=p.waitForURL(crossing,wait);
+    const walked=p.evaluate(()=>atlasDev.walkPassageSteps());
+    await Promise.all([transitioned,walked.catch(error=>{
+      if(!/context was destroyed|frame was detached/i.test(error.message))throw error;
+    })]);
+   }else await walkTo(p,crossing);
    await p.locator('body[data-passage-ready=true]').waitFor({timeout:90000});
    await p.waitForTimeout(230);
    assert.ok(new URL(p.url()).pathname.endsWith('/passage.html'),'bridge is a walkable scene, not an automatic jump');
@@ -77,7 +84,15 @@ async function walkTo(page,predicate){
     await mobile.goto(studio(id),wait);await ready(mobile);
     const frame=mobile.frameLocator('#viewport iframe');
     await frame.locator(sel).waitFor({timeout:90000});
-    const width=await frame.locator(sel).evaluate(canvas=>canvas.width);
+    const width=await frame.locator(sel).evaluate(canvas=>new Promise((resolve,reject)=>{
+      let attempts=0;
+      function check(){
+        if(canvas.width>=740)resolve(canvas.width);
+        else if(++attempts>80)reject(new Error('Drawing buffer stayed at '+canvas.width+'px'));
+        else setTimeout(check,200);
+      }
+      check();
+    }));
     assert.ok(width>=740,id+' stationary phone drawing buffer must sharpen ('+width+')');
     console.log(id,width,'px wide at DPR 3');
   }

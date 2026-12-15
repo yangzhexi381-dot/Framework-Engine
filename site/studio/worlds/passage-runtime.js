@@ -118,5 +118,5 @@
       batch.computeBoundingSphere();group.add(batch);
     }
   }
-  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,density,motion,crossing,build});
+  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,crossing,build});
 })();

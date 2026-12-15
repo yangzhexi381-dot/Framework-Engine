@@ -13,16 +13,19 @@ export function hostedPassages(id,html){
   }else patch('</head>','<script src="../passage-runtime.js?v=1"></script></head>');
   if(id==='dream-atlas'){
     patch('$e=Si[xt].build(Cu,cs,Ca),$e.solids', '$e=Si[xt].build(Cu,cs,Ca),$e.passage=window.fePassage.crossing(xt,()=>{ci();window.fePassage.leave(xt)}),$e.passage&&window.fePassage.build(Cu,cs,xt,$e.height),$e.solids');
-    // Late GPU frame budgets can request a resize even if DPR and viewport
-    // remain identical. Keep the existing render-target buffers in that case.
-    const legacyRatio='Math.min(devicePixelRatio||1,Ca.ratio)';
-    const ratio='$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+legacyRatio+')??'+legacyRatio;
-    patch('let r=innerWidth,e=innerHeight;if(Ft.setPixelRatio('+ratio+'),Ft.setSize(r,e,!1),',
-      'let r=innerWidth,e=innerHeight,next='+ratio+';if(Ft.getPixelRatio()===next&&Ft.domElement.width===Math.floor(r*next)&&Ft.domElement.height===Math.floor(e*next)&&St.aspect===r/e)return;if(Ft.setPixelRatio(next),Ft.setSize(r,e,!1),');
     patch('let n=$e.spawn;', 'let n=window.fePassage.arrival(xt)??$e.spawn;');
     patch('we("continue").hidden=!Lg(),Ig.has("dev")', 'we("continue").hidden=!Lg(),window.fePassage.arrival(Bl)&&pf(!1,Bl),Ig.has("dev")');
-    patch('Nn&&!we("stations").open&&Ie.move($e,a,t),',
-      'Nn&&!we("stations").open&&Ie.move($e,a,t),$e.passage?.(Ie.x,Ie.z,Nn&&!Ie.seated&&Ie.mode==="walk"&&!we("stations").open&&Math.abs(Ie.y-$e.height(Ie.x,Ie.z))<.35),');
+    patch('function Og(r){', `function feWalkFrame(a,t){
+      if(!Nn||En||hn||hi||we("stations").open)return;
+      Ie.move($e,a,t);
+      return $e.passage?.(Ie.x,Ie.z,!Ie.seated&&Ie.mode==="walk"&&Math.abs(Ie.y-$e.height(Ie.x,Ie.z))<.35);
+    }
+    function Og(r){`);
+    patch('Nn&&!we("stations").open&&Ie.move($e,a,t),','feWalkFrame(a,t),');
+    // The existing local-only debug registry can drive exact fixed steps
+    // against the same movement/collision function without waiting for SW GPU frames.
+    patch('places:()=>({portals:$e.portals',
+      'walkPassageSteps:()=>{for(let i=0;i<80;i++)if(feWalkFrame({forward:1,side:0},.05))return true;return false},places:()=>({portals:$e.portals');
   }else if(id==='last-summer'){
     patch('function kM(){','function kM(){const feMotion=window.fePassage.motion(),feCross=window.fePassage.crossing("last-summer");');
     patch('s.setPixelRatio(j),s.setSize(M,B,!1)', 's.setPixelRatio(window.fePassage.density(M,B,window.devicePixelRatio||1,_.quality,j,feMotion.active)),s.setSize(M,B,!1)');
