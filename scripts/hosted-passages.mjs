@@ -10,7 +10,7 @@ export function hostedPassages(id,html){
     // Honor the offline world's inline-only CSP in the hosted build as well.
     const runtime=readFileSync(new URL('../site/studio/worlds/passage-runtime.js',import.meta.url),'utf8');
     patch('</head>','<script>'+runtime+'</script></head>');
-  }else patch('</head>','<script src="../passage-runtime.js?v=3"></script></head>');
+  }else patch('</head>','<script src="../passage-runtime.js?v=4"></script></head>');
   if(id==='dream-atlas'){
     patch('$e=Si[xt].build(Cu,cs,Ca),$e.solids', '$e=Si[xt].build(Cu,cs,Ca),$e.passage=window.fePassage.crossing(xt,()=>{ci();window.fePassage.leave(xt)}),$e.passage&&window.fePassage.build(Cu,cs,xt,$e.height),$e.solids');
     patch('function Ug(){', 'let feLanding;function Ug(){');
@@ -44,11 +44,22 @@ export function hostedPassages(id,html){
       'window.fePassage.bindStick(Q,d,ct,Pt);');
     patch('Ot(0);\nwbsStart();', 'Ot(0);\nwindow.fePassage.build(Zu,t,"last-summer",Nt);\nwbsStart();\nif(!wbsEmbedded&&window.fePassage.arrival("last-summer"))D();');
   }else if(id==='two-seventeen'){
-    patch('function L1(){','function L1(){const feMotion=window.fePassage.motion(),feCross=window.fePassage.crossing("two-seventeen"),feLanding=window.fePassage.landing("two-seventeen", window.parent!==window?parent.location.search:location.search);');
+    patch('function wbsDispose() {','function wbsDispose() {feRemoveControls?.();');
+    patch("window.addEventListener('pagehide', () => { wbsDispose(); }, { once: true });",
+      "window.addEventListener('pagehide', event => { if(!event.persisted)wbsDispose(); });");
+    patch('function L1(){','function L1(){let feRemoveControls;const feMotion=window.fePassage.motion(),feCross=window.fePassage.crossing("two-seventeen"),feLanding=window.fePassage.landing("two-seventeen", window.parent!==window?parent.location.search:location.search);');
     patch('t.setPixelRatio(Math.min(K,Math.sqrt(He/(innerWidth*innerHeight))))', 't.setPixelRatio(feLanding.cap(window.fePassage.density(innerWidth,innerHeight,window.devicePixelRatio||1,X.quality,Math.min(K,Math.sqrt(He/(innerWidth*innerHeight))),feMotion.active),innerWidth,innerHeight))');
     patch('v.clear();let J=Qm', 'v.clear();window.fePassage.build(zl,n,"two-seventeen",()=>.1);let J=Qm');
+    patch('@media (pointer:coarse){body.playing', '@media (pointer:coarse),(any-pointer:coarse){body.playing');
     patch('  $e(false);\n  window.addEventListener(\'message\', wbsOnParentMessage);', `  const feArrived=window.fePassage.arrival("two-seventeen",parent.location.search);
   if(feArrived){wbsSetCamera({position:[feArrived.x,1.72,feArrived.z],rotation:[feArrived.yaw,0,0]});document.body.dataset.feArrival="river-footbridge";}
+  if(feArrived){
+    feRemoveControls=window.fePassage.riverControls(On,(x,y)=>{
+      ee.id="river";
+      us({pointerId:ee.id,clientX:x,clientY:y});
+    },()=>{ee.id=null;H.x=H.y=0;Ke("thumb").style.transform="";},
+    (dx,dy)=>{pt-=dx*.00485;ae=_o(ae-dy*.00485*(window.feReverseTouch?-1:1),-1.24,1.15);});
+  }
   $e(false);
   window.addEventListener('message', wbsOnParentMessage);`);
     patch('function ds(K){', `if(!wbsEmbedded){
