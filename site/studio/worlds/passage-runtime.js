@@ -18,6 +18,8 @@
   function arrival(id,search=location.search){
     const p=Object.hasOwn(endpoints,id)?endpoints[id]:null;
     if(!p||new URLSearchParams(search).get(arriveQuery)!==p.pair)return null;
+    // Step off the shelter approach and face diagonally into the avenue.
+    if(id==='two-seventeen')return {x:3.1,z:-27.55,yaw:2.48,pitch:0};
     return {x:p.x+p.dx*2.4,z:p.z+p.dz*2.4,yaw:Math.atan2(p.dx,p.dz),pitch:0};
   }
   function corridor(id){
@@ -129,6 +131,62 @@
     window.addEventListener('pagehide',stop);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
   }
+  // One surface in Studio receives both fingers. No capture transfer through
+  // the world iframe is needed, and Studio menus remain above this layer.
+  function riverControls(stick,drive,release,look){
+    const frame=window.frameElement;
+    if(!frame||!navigator.maxTouchPoints)return;
+    const host=frame.ownerDocument,view=host.defaultView;
+    const layer=host.createElement('div');
+    layer.id='river-controls';
+    layer.style.cssText='position:absolute;inset:0;touch-action:none;user-select:none;-webkit-user-select:none';
+    frame.after(layer);
+    const controller=new AbortController(),options={signal:controller.signal};
+    let walk=null,turn=null;
+    function clear(){walk=turn=null;release();}
+    function start(id,x,y){
+      const b=stick.getBoundingClientRect();
+      if(b.width&&Math.hypot(x-b.left-b.width/2,y-b.top-b.height/2)<b.width*.72){
+        walk=id;
+        drive(x,y);
+      }else turn={id,x,y};
+    }
+    function move(id,x,y){
+      if(id===walk)drive(x,y);
+      else if(turn?.id===id){
+        look(x-turn.x,y-turn.y);
+        turn={id,x,y};
+      }
+    }
+    function end(id){
+      if(walk===id){walk=null;release();}
+      if(turn?.id===id)turn=null;
+    }
+    for(const type of ['touchstart','touchmove','touchend','touchcancel']){
+      layer.addEventListener(type,event=>{
+        if(event.cancelable)event.preventDefault();
+        for(const t of event.changedTouches){
+          const id='t'+t.identifier;
+          if(type==='touchstart')start(id,t.clientX,t.clientY);
+          else if(type==='touchmove')move(id,t.clientX,t.clientY);
+          else end(id);
+        }
+      },{passive:false});
+    }
+    // Mouse, pen and pointer-only browsers.
+    const nativeTouch='ontouchstart' in view;
+    layer.onpointerdown=e=>{
+      if(e.button!==0||(nativeTouch&&e.pointerType==='touch'))return;
+      capture(layer,e.pointerId);
+      start(e.pointerId,e.clientX,e.clientY);
+    };
+    layer.onpointermove=e=>move(e.pointerId,e.clientX,e.clientY);
+    layer.onpointerup=layer.onpointercancel=layer.onlostpointercapture=e=>end(e.pointerId);
+    view.addEventListener('blur',clear,options);
+    host.addEventListener('visibilitychange',clear,options);
+    window.addEventListener('pagehide',clear,options);
+    return ()=>{clear();controller.abort();layer.remove();};
+  }
   function crossing(id,go=leave){
     const p=Object.hasOwn(endpoints,id)?endpoints[id]:null;if(!p)return null;
     let armed=false,done=false,previous=null;
@@ -188,5 +246,5 @@
       batch.computeBoundingSphere();group.add(batch);
     }
   }
-  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,landing,capture,bindStick,crossing,build});
+  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,landing,capture,bindStick,riverControls,crossing,build});
 })();

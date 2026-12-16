@@ -38,7 +38,7 @@ async function walkTo(page,predicate){
    {id:'last-summer',pair:'coast',from:'0',target:'city',pose:[74.5,2.93,2],yaw:-Math.PI/2,arrive:[-1.6,-124.4]},
    {id:'city',pair:'coast',from:'1',target:'last-summer',pose:[-1.6,-122.5,0],yaw:0,arrive:[76.4,2]},
    {id:'two-seventeen',pair:'river',from:'0',target:'night',pose:[5.05,1.72,-27.05],yaw:Math.PI,arrive:[0,-131.9]},
-   {id:'night',pair:'river',from:'1',target:'two-seventeen',pose:[0,-130,0],yaw:0,arrive:[5.05,-25.15]},
+   {id:'night',pair:'river',from:'1',target:'two-seventeen',pose:[0,-130,0],yaw:0,arrive:[3.1,-27.55]},
   ];
   for(const {id,pair,from,target,pose,yaw,arrive} of (process.env.FE_PASS_MOBILE_ONLY?[]:specs)){
    if(process.env.FE_PASS_ONLY && id!==process.env.FE_PASS_ONLY)continue;
@@ -130,6 +130,9 @@ async function walkTo(page,predicate){
     const getPos=()=>embedded?request(mobile,'snapshot').then(s=>s.camera.position):mobile.evaluate(()=>[atlasDev.state().x,atlasDev.state().y,atlasDev.state().z]);
     const initial=await getPos(),box=await stick.boundingBox();
     const x=box.x+box.width/2,y=box.y+box.height/2;
+    if(id==='two-seventeen'){
+      assert.equal(await mobile.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id,[x,y]),'river-controls');
+    }
     if(embedded){
       // Reproduce an interrupted press with no matching release or capture.
       await stick.evaluate(el=>{
@@ -146,10 +149,18 @@ async function walkTo(page,predicate){
       for(let n=0;n<24&&!moved;n++){
         await mobile.waitForTimeout(400);
         const position=await getPos();
-        moved=Math.hypot(position[0]-initial[0],position[2]-initial[2])>.35;
+        moved=Math.hypot(position[0]-initial[0],position[2]-initial[2])>(id==='two-seventeen'?4:.35);
       }
     }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
     if(embedded)assert.equal(await frame.locator(thumb).evaluate(e=>e.style.transform),'',id+' releases the stick');
+    if(id==='two-seventeen'){
+      const yaw=async()=> (await request(mobile,'snapshot')).camera.rotation[0];
+      const facing=await yaw();
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:290,y:420}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:208,y:420}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      assert.ok(Math.abs(await yaw()-facing)>.1,'can look around after walking off the bridge');
+    }
     assert.ok(moved,id+' joystick must move the player after arriving from the crossing');
     console.log('Touch can walk onward after arriving:',id);
   }

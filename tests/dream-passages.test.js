@@ -15,7 +15,7 @@ test('only the two requested bidirectional walking links, with correct hosted-ba
   assert.equal(a.world('fields'),null);
   assert.equal(a.world('constructor'),null);
   assert.equal(a.arrival('last-summer','?passage-arrival=river'),null);
-  assert.equal(a.arrival('two-seventeen','?passage-arrival=river').z,-25.150000000000002);
+  assert.equal(a.arrival('two-seventeen','?passage-arrival=river').z,-27.55);
 });
 
 test('a route requires walking through the marked approach, does not fire on a side entry or pause',()=>{
