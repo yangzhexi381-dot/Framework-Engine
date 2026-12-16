@@ -130,6 +130,14 @@ async function walkTo(page,predicate){
     const getPos=()=>embedded?request(mobile,'snapshot').then(s=>s.camera.position):mobile.evaluate(()=>[atlasDev.state().x,atlasDev.state().y,atlasDev.state().z]);
     const initial=await getPos(),box=await stick.boundingBox();
     const x=box.x+box.width/2,y=box.y+box.height/2;
+    if(embedded){
+      // Reproduce an interrupted press with no matching release or capture.
+      await stick.evaluate(el=>{
+        const b=el.getBoundingClientRect();
+        el.dispatchEvent(new PointerEvent('pointerdown',{pointerId:9999,pointerType:'touch',
+          clientX:b.left+b.width/2,clientY:b.top+b.height/2,bubbles:true}));
+      });
+    }
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-35}]});
     let moved=false;
@@ -141,6 +149,7 @@ async function walkTo(page,predicate){
         moved=Math.hypot(position[0]-initial[0],position[2]-initial[2])>.35;
       }
     }finally{await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});}
+    if(embedded)assert.equal(await frame.locator(thumb).evaluate(e=>e.style.transform),'',id+' releases the stick');
     assert.ok(moved,id+' joystick must move the player after arriving from the crossing');
     console.log('Touch can walk onward after arriving:',id);
   }

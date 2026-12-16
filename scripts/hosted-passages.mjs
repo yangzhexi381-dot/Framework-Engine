@@ -10,7 +10,7 @@ export function hostedPassages(id,html){
     // Honor the offline world's inline-only CSP in the hosted build as well.
     const runtime=readFileSync(new URL('../site/studio/worlds/passage-runtime.js',import.meta.url),'utf8');
     patch('</head>','<script>'+runtime+'</script></head>');
-  }else patch('</head>','<script src="../passage-runtime.js?v=2"></script></head>');
+  }else patch('</head>','<script src="../passage-runtime.js?v=3"></script></head>');
   if(id==='dream-atlas'){
     patch('$e=Si[xt].build(Cu,cs,Ca),$e.solids', '$e=Si[xt].build(Cu,cs,Ca),$e.passage=window.fePassage.crossing(xt,()=>{ci();window.fePassage.leave(xt)}),$e.passage&&window.fePassage.build(Cu,cs,xt,$e.height),$e.solids');
     patch('function Ug(){', 'let feLanding;function Ug(){');
@@ -40,7 +40,8 @@ export function hostedPassages(id,html){
       if(spot){const yy=Nt(spot.x,spot.z)+1.65;mt(spot.x,yy,spot.z,[spot.x-6,yy,spot.z],e.aspect<1?64:53);ae("潮汐栈道");}
     })(),mp||ie("explore").focus`);
     patch('a.reflectEnvironment(e),s.render(t,e)', 'a.reflectEnvironment(e),feLanding.frame(performance.now(),Lt),feMotion.update(e,Lt),feCross(e.position.x,e.position.z,_.entered&&_.mode==="explore"&&Math.abs(e.position.y-Nt(e.position.x,e.position.z)-1.65)<.42),s.render(t,e)');
-    patch('Q.setPointerCapture(M.pointerId),ct(M)', 'window.fePassage.capture(Q,M.pointerId),ct(M)');
+    patch('Q.addEventListener("pointerdown",M=>{d.id===null&&(d.id=M.pointerId,Q.setPointerCapture(M.pointerId),ct(M),M.preventDefault())}),Q.addEventListener("pointermove",M=>{M.pointerId===d.id&&ct(M)});for(let M of["pointerup","pointercancel","lostpointercapture"])Q.addEventListener(M,B=>{B.pointerId===d.id&&Pt()});',
+      'window.fePassage.bindStick(Q,d,ct,Pt);');
     patch('Ot(0);\nwbsStart();', 'Ot(0);\nwindow.fePassage.build(Zu,t,"last-summer",Nt);\nwbsStart();\nif(!wbsEmbedded&&window.fePassage.arrival("last-summer"))D();');
   }else if(id==='two-seventeen'){
     patch('function L1(){','function L1(){const feMotion=window.fePassage.motion(),feCross=window.fePassage.crossing("two-seventeen"),feLanding=window.fePassage.landing("two-seventeen", window.parent!==window?parent.location.search:location.search);');
@@ -55,7 +56,8 @@ export function hostedPassages(id,html){
   if(feArrived){Rt();wbsSetCamera({position:[feArrived.x,1.72,feArrived.z],rotation:[feArrived.yaw,0,0]});document.body.dataset.feArrival="river-footbridge";}
 }
 function ds(K){`);
-    patch('On.setPointerCapture(K.pointerId),us(K)', 'window.fePassage.capture(On,K.pointerId),us(K)');
+    patch('On.onpointerdown=K=>{ee.id===null&&(ee.id=K.pointerId,On.setPointerCapture(K.pointerId),us(K))},On.onpointermove=us,On.onpointerup=On.onpointercancel=On.onlostpointercapture=K=>{K.pointerId===ee.id&&(ee.id=null,H.x=H.y=0,Ke("thumb").style.transform="")},',
+      'window.fePassage.bindStick(On,ee,us,()=>{H.x=H.y=0;Ke("thumb").style.transform=""}),');
     patch('t.info.reset(),t.render(n,i)', 'feLanding.frame(performance.now(),F),feMotion.update(i,F),feCross(i.position.x,i.position.z,Fe==="explore"&&!Qe&&i.position.y<2.25),t.info.reset(),t.render(n,i)');
   }
   return html;
