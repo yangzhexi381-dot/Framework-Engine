@@ -88,6 +88,47 @@
       // Input whose pointer is still over the stick remains usable.
     }
   }
+  // Each new press on the pad can reclaim it after a missing pointerup.
+  // Native touch keeps its original target even when WebView capture fails.
+  function bindStick(pad,state,move,reset){
+    let finger=null;
+    function stop(){
+      finger=null;
+      state.id=null;
+      reset();
+    }
+    pad.addEventListener('pointerdown',e=>{
+      if(e.button!==0)return;
+      finger=null;
+      state.id=e.pointerId;
+      capture(pad,e.pointerId);
+      move(e);
+      e.preventDefault();
+    });
+    window.addEventListener('pointermove',e=>{
+      if(finger===null&&state.id===e.pointerId)move(e);
+    },true);
+    for(const type of ['pointerup','pointercancel','lostpointercapture']){
+      window.addEventListener(type,e=>{
+        if(finger===null&&state.id===e.pointerId)stop();
+      },true);
+    }
+    function touch(e){
+      const point=Array.from(e.changedTouches).find(t=>e.type==='touchstart'||t.identifier===finger);
+      if(!point)return;
+      if(e.cancelable)e.preventDefault();
+      if(e.type==='touchend'||e.type==='touchcancel'){stop();return;}
+      finger=point.identifier;
+      state.id='touch:'+finger;
+      move({pointerId:state.id,clientX:point.clientX,clientY:point.clientY});
+    }
+    for(const type of ['touchstart','touchmove','touchend','touchcancel']){
+      pad.addEventListener(type,touch,{passive:false});
+    }
+    window.addEventListener('blur',stop);
+    window.addEventListener('pagehide',stop);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
+  }
   function crossing(id,go=leave){
     const p=Object.hasOwn(endpoints,id)?endpoints[id]:null;if(!p)return null;
     let armed=false,done=false,previous=null;
@@ -147,5 +188,5 @@
       batch.computeBoundingSphere();group.add(batch);
     }
   }
-  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,landing,capture,crossing,build});
+  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,landing,capture,bindStick,crossing,build});
 })();

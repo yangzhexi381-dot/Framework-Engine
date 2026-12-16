@@ -53,3 +53,33 @@ test('arrival starts with a small buffer, sharpens only with headroom, and backs
   assert.equal(cap(),1);
   assert.equal(a.landing('city','?passage-arrival=river').cap(2,390,844),2);
 });
+
+test('stick recovers after lost release, tracks only its finger and stops when hidden',()=>{
+  const handlers=new Map();
+  const listen=(type,fn)=>handlers.set(type,fn);
+  const emit=(type,event={})=>handlers.get(type)({type, ...event});
+  window.addEventListener=document.addEventListener=listen;
+  const pad={addEventListener:listen,setPointerCapture(){throw Error('capture unavailable');}};
+  const state={id:null};
+  let x=0;
+  a.bindStick(pad,state,e=>{x=e.clientX;},()=>{x=0;});
+  const press=pointerId=>emit('pointerdown',{pointerId,button:0,clientX:3,preventDefault(){}});
+  press(1);press(2);
+  emit('pointerup',{pointerId:1});
+  emit('pointermove',{pointerId:2,clientX:7});
+  assert.equal(x,7);
+  emit('blur');
+  assert.equal(state.id,null);
+  const touch=(type,identifier,clientX)=>emit(type,{changedTouches:[{identifier,clientX}]});
+  touch('touchstart',3,4);
+  touch('touchmove',3,8);
+  touch('touchend',4,0);
+  assert.equal(x,8);
+  touch('touchcancel',3,0);
+  assert.equal(x,0);
+  press(5);
+  document.hidden=true;
+  emit('visibilitychange');
+  assert.equal(state.id,null);
+  assert.equal(x,0);
+});
