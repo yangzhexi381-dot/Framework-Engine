@@ -59,6 +59,35 @@
       const next=now<until;if(next!==active){active=next;resize();}
     }};
   }
+  // On arrival a WebView may still be reclaiming the previous scene's GPU
+  // allocations. Start lean, then raise the cap only after sustained headroom.
+  function landing(id,search=location.search){
+    let tier=0,frames=0,previous=0,good=0,slow=0;
+    const active=!!arrival(id,search)&&(navigator.maxTouchPoints>0||matchMedia('(pointer: coarse)').matches);
+    return {
+      cap(ratio,w,h){
+        if(!active)return ratio;
+        const [max,pixels]=[[1,380000],[1.3,630000],[2,1400000]][tier];
+        return Math.min(ratio,max,Math.sqrt(pixels/(w*h)));
+      },
+      frame(ms,resize){
+        if(!active)return;
+        const elapsed=ms-previous;previous=ms;
+        if(elapsed<=0||elapsed>500){frames=good=slow=0;return;}
+        frames++;
+        good=elapsed<=32?good+1:0;
+        slow=elapsed>65?slow+1:0;
+        if(good>=55&&frames>=72&&tier<2){tier++;frames=good=slow=0;resize();}
+        else if(slow>=5&&tier>0){tier--;frames=good=slow=0;resize();}
+      },
+    };
+  }
+  function capture(element,pointerId){
+    try{element.setPointerCapture(pointerId);}catch{
+      // Some embedded browsers lose implicit capture during a page transition.
+      // Input whose pointer is still over the stick remains usable.
+    }
+  }
   function crossing(id,go=leave){
     const p=Object.hasOwn(endpoints,id)?endpoints[id]:null;if(!p)return null;
     let armed=false,done=false,previous=null;
@@ -118,5 +147,5 @@
       batch.computeBoundingSphere();group.add(batch);
     }
   }
-  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,crossing,build});
+  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,landing,capture,crossing,build});
 })();
