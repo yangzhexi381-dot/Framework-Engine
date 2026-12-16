@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import test from 'node:test';
 const window={}, location=new URL('https://example.test/FE/studio/worlds/passages.html');
 const document={currentScript:{src:new URL('passage-runtime.js',location)}};
-vm.runInNewContext(readFileSync(new URL('../site/studio/worlds/passage-runtime.js',import.meta.url),'utf8'),{window,location,document,URL,URLSearchParams});
+vm.runInNewContext(readFileSync(new URL('../site/studio/worlds/passage-runtime.js',import.meta.url),'utf8'),{window,location,document,URL,URLSearchParams,navigator:{maxTouchPoints:1}});
 const a=window.fePassage;
 
 test('only the two requested bidirectional walking links, with correct hosted-base paths',()=>{
@@ -38,4 +38,18 @@ test('high-DPR phones sharpen at rest, with a movement budget and prior desktop 
   assert.equal(a.density(844,390,3,'low',.8,true),1.25);
   assert.ok(a.density(1200,900,3,'balanced',1.05,false)**2*1200*900<=2400001);
   assert.equal(a.density(3840,2160,1,'high',1,false),1);
+});
+
+test('arrival starts with a small buffer, sharpens only with headroom, and backs off on slowdown',()=>{
+  const landing=a.landing('night','?passage-arrival=river');
+  const cap=()=>landing.cap(2,390,844);
+  assert.equal(cap(),1);
+  let ms=0,resizes=0;
+  const advance=(n,dt)=>{for(let i=0;i<n;i++)landing.frame(ms+=dt,()=>resizes++);};
+  advance(155,16);
+  assert.equal(resizes,2);
+  assert.equal(cap(),2);
+  advance(10,95);
+  assert.equal(cap(),1);
+  assert.equal(a.landing('city','?passage-arrival=river').cap(2,390,844),2);
 });
