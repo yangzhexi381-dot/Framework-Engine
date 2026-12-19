@@ -1,4 +1,4 @@
-import '../../cinema.js?v=1';
+import '../../cinema.js?v=2';
 import * as T from '../../between/vendor/three.module.min.js';
 const api=window.fePassage,q=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const route=params.get('route'),names=Object.hasOwn(api.pairs,route)?api.pairs[route]:null;
@@ -30,6 +30,28 @@ function main(){
     return c;
   })());wear.colorSpace=T.SRGBColorSpace;
   asphalt.map=wear;asphalt.bumpMap=wear;asphalt.bumpScale=coast?.035:.012;
+  if(!coast){
+    // Broken specular pools around the five real pairs of rail lights.
+    // The half-vector follows the eye in both directions across the bridge.
+    asphalt.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 deck;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        deck=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`);
+      shader.fragmentShader='varying vec3 deck;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 eye=normalize(cameraPosition-deck);
+        float grain=texture2D(map,vMapUv).r;
+        for(int j=0;j<5;j++){
+          float z=4.8+5.*float(j);
+          float cx=.46*sin(3.141593*z/30.);
+          vec3 ray=vec3(cx+sign(deck.x-cx)*1.83,1.33+.024*z,z)-deck;
+          vec3 halfRay=normalize(eye+normalize(ray));
+          float glint=pow(max(0.,halfRay.y),95.+grain*90.);
+          vec3 tint=(j==0||j==4)?vec3(1.,.56,.19):vec3(.36,.60,1.);
+          outgoingLight+=tint*(.17+glint*2.4)*grain/(1.+dot(ray,ray));
+        }
+        #include <opaque_fragment>`);
+    };
+  }
   const rail=color(coast?0x5e5543:0x25334c,{metalness:.34});
   const lampWarm=color(0xf7d493,{emissive:0xffb558,emissiveIntensity:1.1});
   const lampCool=color(0xa4ccfa,{emissive:0x598bf4,emissiveIntensity:1.25});
@@ -226,6 +248,11 @@ function main(){
       box(headhouse,x+.13*w,y+h+.28,z-.2,w*.44,.56,d*.57);
       if(near)box(bankStone,x,y+h-.18,z,w+.22,.19,d+.2);
       for(let band=1.1;band<h-.55;band+=1.18){
+        // The two end elevations are seen on approach, and in the water.
+        for(let col=0;col<Math.floor(w/.92);col++){
+          const v=Math.sin(j*716+band*119+col*13.73);
+          if(v>.62)box(windows[v>.92?0:1],x-w*.5+.48+col*.92,y+band,z+(z<15?1:-1)*(d*.5+.016),.36,.26,.022);
+        }
         for(let col=0;col<Math.floor(d/.85);col++){
           const v=rand();
           if(v<.75)continue;

@@ -8,7 +8,7 @@ export function paint(type) {
   const r = seeded(),
     canvas = document.createElement('canvas');
   const N = type === 'sky' ? 1024 : 512;
-  const factor=globalThis.feCinema?.enabled&&['sky','poster','wood','stone'].includes(type)?2:1;
+  const factor=globalThis.feCinema?.enabled&&['sky','poster','wood','stone','velvet'].includes(type)?2:1;
   canvas.width=canvas.height=N*factor;
   const c = canvas.getContext('2d');
   c.scale(factor,factor);
@@ -82,9 +82,14 @@ export function paint(type) {
         r() < 0.5 ? '#fff2' : '#130e0b33',
       );
     }
-    if (type === 'velvet')
-      for (let x = 0; x < N; x++)
-        rect(x, 0, 1, N, 'rgba(0,0,0,' + (0.39 + 0.35 * Math.sin((x * Math.PI) / 32)) + ')');
+    if (type === 'velvet') {
+      for(let x=0;x<N*factor;x++){
+        const u=x*Math.PI*2/(N*factor);
+        const fold=8*u+.69*Math.sin(3*u)+.17*Math.sin(11*u);
+        const crease=Math.pow(.5+.5*Math.sin(fold),1.6);
+        rect(x/factor,0,1/factor,N,'rgba(22,6,10,'+(.13+.48*crease)+')');
+      }
+    }
   }
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
@@ -133,6 +138,12 @@ export function studio(scene, high, maps = {}) {
       }));
     if (k === 'shadow')
       return (mats[k] = new T.MeshBasicMaterial({ map: texture(k), transparent: true, depthWrite: false }));
+    if(high&&k==='velvet'){
+      return (mats[k]=new T.MeshPhysicalMaterial({
+        map,bumpMap:map,bumpScale:.012,roughness:.92,
+        sheen:.42,sheenColor:0x965358,sheenRoughness:.78
+      }));
+    }
     return (mats[k] = new T.MeshStandardMaterial({
       map,
       bumpMap: high ? map : null,

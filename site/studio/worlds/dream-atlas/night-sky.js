@@ -29,7 +29,8 @@
         float g=dot(sidereal,galacticPole)+.15*(n-.5);
         float lane=smoothstep(.002,.045,abs(g+.024+.04*(noiseField(uv*6.)-.5)));
         float core=pow(max(0.,dot(sidereal,normalize(vec3(.94,.59,.06)))),20.)+ .68*pow(max(0.,dot(sidereal,normalize(vec3(.27,.61,-.96)))),22.);
-        float dust=(.25+1.8*n*n)*(.32+.68*lane)*(.46+.79*core);
+        float filament=noiseField(vec2(uv.x*3.3,uv.y*18.)+n*2.);
+        float dust=(.25+1.8*n*n)*(.32+.68*lane)*(.46+.79*core)*(.74+.47*filament);
         color=mix(color,mix(vec3(.018,.063,.23),vec3(.004,.009,.053),darkness),
           smoothstep(.05,.44,a)*.78);
         color+=vec3(.36,.14,.025)*exp(-abs(a-.06)*14.)*(1.-darkness);
@@ -50,7 +51,7 @@
       dir.set(Math.cos(az)*r,y,Math.sin(az)*r);
       if(belt)dir.applyQuaternion(tilt);
       dirs.push(dir.x,dir.y,dir.z);
-      flux.push(Math.pow(rand(),5)*(belt?.54:1));
+      flux.push(Math.pow(rand(),4.5)*(belt?.63:1));
       hues.push(...(rand()<.18?[1,.84,.69]:[.73+rand()*.24,.87,1]));
     }
     const source=new THREE.Float32BufferAttribute(dirs,3);
@@ -77,14 +78,15 @@
         gl_Position=(projectionMatrix*viewMatrix*vec4(d,0.)).xyww;
         gl_PointSize=scale*(1.75+flux*3.+flux*flux*10.);
         power=flux;
-        hue=color*smoothstep(.012,.18,d.y)*(.76+.24*darkness)*
-          (.88+.12*sin(clock*1.6+position.x*793.))*(.31+flux);
+        hue=color*smoothstep(.012,.14,d.y)*(.83+.30*darkness)*
+          (.91+.09*sin(clock*1.6+position.x*793.))*(.31+flux);
       }`,
       fragmentShader:`varying vec3 hue;varying float power;
       void main(){
         vec2 p=gl_PointCoord*2.-1.;
         float r=dot(p,p);
-        gl_FragColor=vec4(hue,exp(-r*(3.+47.*power))+.19*power*exp(-4.*r));
+        float gleam=power*power*(exp(-190.*p.x*p.x-7.*p.y*p.y)+exp(-190.*p.y*p.y-7.*p.x*p.x));
+        gl_FragColor=vec4(hue,exp(-r*(3.+42.*power))+.19*power*exp(-4.*r)+.13*gleam);
       }`
     });
     const coords=[],colors=[];

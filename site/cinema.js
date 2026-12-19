@@ -44,11 +44,27 @@
       state=Math.imul(1664525,state)+1013904223|0;
       height[i]=state>>>24;
     }
+    // Periodic value noise. The same height field drives long mineral
+    // variations, micro slopes and cavities across tile boundaries.
+    const field=new Uint8Array(n*n);
+    function grain(x,y,period){
+      const mask=n-1,u=x&(period-1),v=y&(period-1);
+      const left=x-u,right=(left+period)&mask;
+      const top=(y-v)*n,bottom=((y-v+period)&mask)*n;
+      const a=height[top+left]*(period-u)+height[top+right]*u;
+      const b=height[bottom+left]*(period-u)+height[bottom+right]*u;
+      return (a*(period-v)+b*v)/(period*period);
+    }
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+      const i=y*n+x;
+      field[i]=height[i]*.48+grain(x,y,4)*.24+grain(x,y,16)*.16+grain(x,y,64)*.12;
+    }
+    height.set(field);
     for(let y=0;y<n;y++)for(let x=0;x<n;x++){
       const i=y*n+x,k=i*4;
       const a=height[y*n+(x+1)%n],b=height[y*n+(x+n-1)%n];
       const c=height[(i+n)%height.length],d=height[(i+height.length-n)%height.length];
-      bytes[k]=128+((a-b)>>1);bytes[k+1]=128+((c-d)>>1);
+      bytes[k]=128+Math.round((a-b)*.8);bytes[k+1]=128+Math.round((c-d)*.8);
       bytes[k+2]=(height[i]*4+a+b+c+d)>>3;
       bytes[k+3]=255-Math.max(0,((a+b+c+d)>>2)-height[i]);
     }
@@ -70,17 +86,67 @@
     }
     return old!==ctx.scale;
   }
+  // A local volume in the window light or the theatre followspot. No
+  // independent render loop. Depth tests keep the dust behind solid props.
+  function motes(T,scene,id){
+    if(!['school','theatre','connected'].includes(id)||scene.getObjectByName('feWindowDust'))return;
+    const school=id==='school',positions=[];
+    let state=419;
+    const rand=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+    for(let i=0;i<180;i++){
+      const y=1+rand()*2.06;
+      positions.push(school?-5.7+(3.2-y)*1.6+rand()*1.9:(rand()-.5)*3.7,
+        y,school?rand()*9-4.5:-6-rand()*4);
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    const material=new T.ShaderMaterial({
+      uniforms:{clock:{value:0},pixels:{value:1}},
+      depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+      vertexShader:`
+        uniform float clock,pixels;
+        varying float light;
+        void main(){
+          float phase=position.x*7.3+position.z*3.1;
+          vec3 p=position+.09*vec3(sin(clock+phase),cos(.63*clock+phase),sin(phase+.5*clock));
+          vec4 v=modelViewMatrix*vec4(p,1.);
+          gl_Position=projectionMatrix*v;
+          gl_PointSize=clamp(pixels*.009/max(.6,-v.z),1.,10.);
+          light=(.27+.21*sin(.84*clock+phase))*smoothstep(.6,1.6,-v.z);
+        }`,
+      fragmentShader:`
+        varying float light;
+        void main(){
+          float r=length(gl_PointCoord-.5);
+          gl_FragColor=vec4(1.,.83,.51,light*(1.-smoothstep(.03,.5,r)));
+        }`
+    });
+    const dust=new T.Points(geometry,material);
+    dust.name='feWindowDust';
+    const calm=matchMedia('(prefers-reduced-motion: reduce)');
+    dust.onBeforeRender=r=>{
+      material.uniforms.pixels.value=r.domElement.height;
+      material.uniforms.clock.value=calm.matches?0:performance.now()*.00034;
+    };
+    scene.add(dust);
+  }
   function finish(T,renderer,scene,id,resize){
     const ctx=context(renderer);
     if(resize&&!enabled&&!ctx.soft&&adapt(ctx,performance.now()))resize();
     const profile=id+(enabled?"-uhd":"-auto");
     if(ctx.seen.get(scene)===profile)return;
     ctx.seen.set(scene,profile);
+    if(!query.has("art")&&!query.has("classic"))motes(T,scene,id);
     const rich=enabled||(!ctx.soft&&(navigator.deviceMemory||8)>4);
     const amount=({night:.48,city:.58,train:.46,school:.62,stairs:.55,fields:.74,between:.88,connected:.64})[id]??.7;
     // CPU rasterizers use authored maps in Auto. Avoid the additional texture
     // fetches on these devices unless the viewer explicitly selects UHD.
     const materials=new Set();
+    // Borrow the active world's fill colours. Keep authored probe reflections.
+    let fill;
+    scene.traverse(o=>{if(o.isHemisphereLight&&!fill)fill=o});
+    const sky=fill?.color??scene.fog?.color??new T.Color(0xcbd6e2);
+    const floor=fill?.groundColor??new T.Color(0x75695c);
     scene.traverse(o=>{
       if(o.isDirectionalLight&&o.castShadow&&!o.shadow.map&&rich){
         const size=Math.min(ctx.limit,Math.max(o.shadow.mapSize.x,2048));
@@ -100,11 +166,13 @@
       if(m.transparent&&!glass)continue;
       ctx.maps.add(m);
       ctx.grain??=surface(T,rich&&ctx.limit>=2048?2048:512);
-      const reflective=glass||m.metalness>.24||m.roughness<.42;
-      m.customProgramCacheKey=()=> 'fe-surface-2-'+Number(reflective);
+      const reflective=!m.envMap&&!scene.environment&&(glass||m.metalness>.24||m.roughness<.42);
+      m.customProgramCacheKey=()=> 'fe-surface-3-'+Number(reflective);
       m.onBeforeCompile=shader=>{
         shader.uniforms.feGrain={value:ctx.grain};
         shader.uniforms.feStrength={value:amount};
+        shader.uniforms.feSky={value:sky};
+        shader.uniforms.feFloor={value:floor};
         shader.vertexShader='varying vec3 fePos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
           #include <project_vertex>
           vec4 feLocal=vec4(transformed,1.);
@@ -112,7 +180,7 @@
             feLocal=instanceMatrix*feLocal;
           #endif
           fePos=(modelMatrix*feLocal).xyz;`);
-        shader.fragmentShader='varying vec3 fePos; uniform sampler2D feGrain; uniform float feStrength;\n'+shader.fragmentShader
+        shader.fragmentShader='varying vec3 fePos; uniform sampler2D feGrain; uniform float feStrength; uniform vec3 feSky,feFloor;\n'+shader.fragmentShader
           .replace('#include <color_fragment>',`
             #include <color_fragment>
             vec2 feUV=fePos.xz+fePos.y*vec2(.641,.832);
@@ -126,11 +194,13 @@
           .replace('#include <normal_fragment_maps>',`
             #include <normal_fragment_maps>
             vec2 feSlope=(feStone.rg-.5)*feStrength*.135;
-            normal=normalize(normal+mat3(viewMatrix)*vec3(feSlope.x,.641*feSlope.x+.832*feSlope.y,feSlope.y));`);
+            vec3 bump=mat3(viewMatrix)*vec3(feSlope.x,.641*feSlope.x+.832*feSlope.y,feSlope.y);
+            normal=normalize(normal+bump-normal*dot(bump,normal));`);
         if(reflective)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
           vec3 feRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
           float feEdge=pow(1.-abs(dot(normalize(vViewPosition),normal)),4.);
-          vec3 feBounce=mix(vec3(.085,.068,.05),vec3(.47,.56,.64),smoothstep(-.12,.46,feRay.y));
+          vec3 feBounce=mix(feFloor*.55,feSky*.68,smoothstep(-.12,.46,feRay.y));
+          feBounce+=feSky*.12*exp(-abs(feRay.y)*8.);
           outgoingLight+=feBounce*(.035+.39*feEdge)*feStrength;
           #include <opaque_fragment>`);
       };

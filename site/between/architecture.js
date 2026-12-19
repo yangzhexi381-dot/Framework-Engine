@@ -202,7 +202,41 @@ export function buildArchitecture(scene) {
     const height = hall ? 7.6 : 4.8;
     const x = (left + right) / 2;
     const z = (north + south) / 2;
-    box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
+    const slab=box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
+    if(id==='threshold'||id==='zero'){
+      // Bake wall contact and long, offset joints into the floor UVs. One
+      // map per room keeps doorways clear and avoids transparent decals.
+      const tiles=document.createElement('canvas');
+      tiles.width=tiles.height=512;
+      const g=tiles.getContext('2d');
+      g.scale(512/width,512/depth);
+      g.fillStyle='#ffffff';
+      g.fillRect(0,0,width,depth);
+      for(let row=0;row<depth;row+=1.6){
+        for(let col=0;col<width;col+=2){
+          const tone=.025+.022*Math.cos(row*13.5+col*22.1);
+          g.fillStyle='rgba(77,64,52,'+tone+')';
+          g.fillRect(col,row,2,1.6);
+          g.fillStyle='rgba(55,45,34,.19)';
+          g.fillRect(col,row,2,.021);
+        }
+      }
+      for(const [w,h] of [[width,0],[0,depth]]){
+        const shade=g.createLinearGradient(0,0,w,h);
+        const inset=.8/(w+h);
+        shade.addColorStop(0,'rgba(39,30,23,.24)');
+        shade.addColorStop(inset,'rgba(39,30,23,0)');
+        shade.addColorStop(1-inset,'rgba(39,30,23,0)');
+        shade.addColorStop(1,'rgba(39,30,23,.24)');
+        g.fillStyle=shade;g.fillRect(0,0,width,depth);
+      }
+      const floorMap=new THREE.CanvasTexture(tiles);
+      floorMap.colorSpace=THREE.SRGBColorSpace;
+      textures.push(floorMap);
+      slab.material=slab.material.clone();
+      slab.material.map=floorMap;
+      slab.material.roughness=.51;
+    }
     if(id==='institute'||id==='archive'){
       const surface=shape(new THREE.PlaneGeometry(width,depth),interiorSurface(id),x,.004,z);
       surface.rotation.x=-Math.PI/2;
@@ -322,6 +356,17 @@ export function buildArchitecture(scene) {
   }
 
   const foliage = new THREE.IcosahedronGeometry(1, 2);
+  // Repeat the same radial displacement for leaf attachment and the
+  // underlying canopy. Duplicated vertices along seams must stay together.
+  function crownRadius(x,y,z){
+    return .94+.112*Math.sin(5*x+3*z)*Math.cos(6*y-2*x)+.065*Math.sin(8*z+4*y);
+  }
+  const crown=foliage.attributes.position;
+  for(let i=0;i<crown.count;i++){
+    const x=crown.getX(i),y=crown.getY(i),z=crown.getZ(i),r=crownRadius(x,y,z);
+    crown.setXYZ(i,x*r,y*r,z*r);
+  }
+  foliage.computeVertexNormals();
   const trunk = new THREE.CylinderGeometry(0.10, 0.18, 1, 14);
   const shades = [0x4d6951, 0x69886a, 0x7f9171, 0x567561, 0x8b9d77];
   let seed = 371;
@@ -334,10 +379,10 @@ export function buildArchitecture(scene) {
   function dressCrown(mesh,angle){
     for(let j=0;j<52;j++){
       const y=1-2*(j+.5)/52,phi=angle+2.39996*j;
-      const f=Math.sqrt(1-y*y),r=1.01+.117*Math.sin(j*17.7);
+      const f=Math.sqrt(1-y*y),r=crownRadius(f*Math.cos(phi+angle),y,f*Math.sin(phi+angle))-.045;
       const at=new THREE.Vector3(f*Math.cos(phi),y,f*Math.sin(phi)).multiply(mesh.scale)
         .multiplyScalar(r).add(mesh.position);
-      tips.push({at,phi,y,size:.13*mesh.scale.x*(1.2+.44*Math.cos(j*11.3))});
+      tips.push({at,phi,y,size:.22*mesh.scale.x*(1.2+.44*Math.cos(j*11.3))});
     }
   }
   function finishTrees(){
@@ -373,7 +418,15 @@ export function buildArchitecture(scene) {
       const leaves = shape(foliage, material(shades[i]), x + Math.cos(angle) * spread,
         height * (0.94 - i * 0.12) + (inRoom ? 0.3 : 0), z + Math.sin(angle) * spread);
       leaves.scale.setScalar(height * (0.19 + random() * 0.07));
-      leaves.scale.y *= 1.4;
+      leaves.scale.y *= 1.09+.23*Math.cos(angle);
+      if(i){
+        const start=new THREE.Vector3(x,leaves.position.y-height*.24,z);
+        const delta=leaves.position.clone().sub(start);
+        const limb=shape(trunk,stem.material,x,0,z);
+        limb.position.copy(start).addScaledVector(delta,.5);
+        limb.scale.set(.39,delta.length,.39);
+        limb.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+      }
       leaves.rotation.y = angle;
       dressCrown(leaves,angle);
     }
