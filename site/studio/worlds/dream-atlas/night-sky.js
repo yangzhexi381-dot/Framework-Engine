@@ -3,7 +3,7 @@
   'use strict';
   const axis=Object.freeze([.11,.65,-.75]);
   const period=146; // Dream time, not the Earth's actual sidereal period.
-  const centerZ=-21;
+
   const clamp=x=>Math.max(0,Math.min(1,x));
   const smooth=x=>{const t=clamp(x);return t*t*(3-2*t)};
   function exposure(stage,progress){
@@ -14,20 +14,87 @@
   }
   function create(THREE,scene,points,sky,quality){
     const pole=new THREE.Vector3(...axis).normalize();
-    const center=new THREE.Vector3(0,0,centerZ);
     const spin=new THREE.Quaternion();
     const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
-    const source=points.geometry.attributes.position;
-    const tint=points.geometry.attributes.color;
+    let seed=731;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const noise=new THREE.DataTexture(Uint8Array.from({length:65536},()=>rand()*256),256,256,THREE.RedFormat);
+    noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
+    noise.magFilter=noise.minFilter=THREE.LinearFilter;
+    noise.needsUpdate=true;
+    sky.defines.NIGHT_GRAIN=1;
+    sky.fragmentShader=sky.fragmentShader.replace('/* NIGHT_BAND */',`
+        vec2 uv=vec2(sidereal.x+sidereal.z,dot(sidereal,galacticPole))*18.;
+        float n=noiseField(uv)*.4+noiseField(uv*3.1)*.29+noiseField(uv*11.)*.19+noiseField(uv*35.)*.12;
+        float g=dot(sidereal,galacticPole)+.15*(n-.5);
+        float lane=smoothstep(.002,.045,abs(g+.024+.04*(noiseField(uv*6.)-.5)));
+        float core=pow(max(0.,dot(sidereal,normalize(vec3(.94,.59,.06)))),20.)+ .68*pow(max(0.,dot(sidereal,normalize(vec3(.27,.61,-.96)))),22.);
+        float dust=(.25+1.8*n*n)*(.32+.68*lane)*(.46+.79*core);
+        color=mix(color,mix(vec3(.018,.063,.23),vec3(.004,.009,.053),darkness),
+          smoothstep(.05,.44,a)*.78);
+        color+=vec3(.36,.14,.025)*exp(-abs(a-.06)*14.)*(1.-darkness);
+        color+=(vec3(.052,.078,.21)*exp(-g*g*27.)+
+          mix(vec3(.11,.19,.31),vec3(.56,.38,.53),core)*exp(-g*g*254.))*
+          dust*(.84+.5*darkness+.32*starReveal)*smoothstep(.025,.19,a);
+    `);
+    sky.uniforms.grain={value:noise};
+    const normal=new THREE.Vector3(-.55,.84,.38).normalize();
+    sky.uniforms.galacticPole={value:normal};
+    const tilt=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+    const dirs=[],flux=[],hues=[],dir=new THREE.Vector3();
+    const field=quality?.particles?12000:7200;
+    for(let i=0;i<field*2;i++){
+      const belt=i>=field,az=rand()*Math.PI*2;
+      const y=belt?(rand()+rand()+rand()-1.5)*.185:rand()*2-1;
+      const r=Math.sqrt(1-y*y);
+      dir.set(Math.cos(az)*r,y,Math.sin(az)*r);
+      if(belt)dir.applyQuaternion(tilt);
+      dirs.push(dir.x,dir.y,dir.z);
+      flux.push(Math.pow(rand(),5)*(belt?.54:1));
+      hues.push(...(rand()<.18?[1,.84,.69]:[.73+rand()*.24,.87,1]));
+    }
+    const source=new THREE.Float32BufferAttribute(dirs,3);
+    const tint=new THREE.Float32BufferAttribute(hues,3);
+    points.geometry.dispose();
+    points.geometry=new THREE.BufferGeometry();
+    points.geometry.setAttribute('position',source);
+    points.geometry.setAttribute('color',tint);
+    points.geometry.setAttribute('flux',new THREE.Float32BufferAttribute(flux,1));
+    const scale={value:1},clock={value:0},size=new THREE.Vector2();
+    points.onBeforeRender=renderer=>{
+      renderer.getDrawingBufferSize(size);
+      scale.value=Math.max(1,Math.min(size.x,size.y)/500);
+    };
+    points.frustumCulled=false;
+    points.material.dispose();
+    points.material=new THREE.ShaderMaterial({
+      uniforms:{scale,clock,darkness:sky.uniforms.darkness},transparent:true,depthWrite:false,
+      blending:THREE.AdditiveBlending,vertexColors:true,
+      vertexShader:`attribute float flux;uniform float scale,clock,darkness;
+      varying vec3 hue;varying float power;
+      void main(){
+        vec3 d=mat3(modelMatrix)*position;
+        gl_Position=(projectionMatrix*viewMatrix*vec4(d,0.)).xyww;
+        gl_PointSize=scale*(1.75+flux*3.+flux*flux*10.);
+        power=flux;
+        hue=color*smoothstep(.012,.18,d.y)*(.76+.24*darkness)*
+          (.88+.12*sin(clock*1.6+position.x*793.))*(.31+flux);
+      }`,
+      fragmentShader:`varying vec3 hue;varying float power;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float r=dot(p,p);
+        gl_FragColor=vec4(hue,exp(-r*(3.+47.*power))+.19*power*exp(-4.*r));
+      }`
+    });
     const coords=[],colors=[];
     const v=new THREE.Vector3(),end=new THREE.Vector3(),trail=new THREE.Quaternion();
     const steps=quality?.particles?5:3;
     // Sparse trails share the pole and follow their actual stars rather than
     // painting an unrelated spiral over the sky.
     for(let i=4;i<source.count;i+=quality?.particles?13:21){
-      const brightness=tint.getX(i)+tint.getY(i)+tint.getZ(i);
-      if(brightness<1.44)continue;
-      v.fromBufferAttribute(source,i).sub(center);
+      if(flux[i]<.48)continue;
+      v.fromBufferAttribute(source,i);
       for(let j=0;j<steps;j++){
         for(const [slice,gain] of [[j,1-j/steps],[j+1,1-(j+1)/steps]]){
           trail.setFromAxisAngle(pole,-.019*slice/steps);
@@ -42,16 +109,20 @@
     geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     const material=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:false,blending:THREE.AdditiveBlending});
     const streaks=new THREE.LineSegments(geo,material);
-    streaks.position.copy(center);streaks.visible=false;scene.add(streaks);
+    material.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
+        'gl_Position=(projectionMatrix*modelViewMatrix*vec4(transformed,0.)).xyww;');
+    };
+    streaks.frustumCulled=false;streaks.visible=false;scene.add(streaks);
     let angle=0,active=false;
     function update(dt,stage,progress){
+      if(!reduce.matches)clock.value+=dt;
       const amount=exposure(stage,progress);
-      if(!amount&&!active)return; // The opening retains the original sky and star positions.
+      if(!amount&&!active)return;
       active=amount>0;
       angle=active?advance(angle,dt,amount,reduce.matches):0;
       spin.setFromAxisAngle(pole,angle);
       points.quaternion.copy(spin);
-      points.position.copy(center).sub(v.copy(center).applyQuaternion(spin));
       sky.uniforms.starAngle.value=angle;
       sky.uniforms.starReveal.value=amount;
       streaks.quaternion.copy(spin);
