@@ -87,7 +87,9 @@
     grain.magFilter=grain.minFilter=T.LinearFilter;
     grain.needsUpdate=true;
     sky.material.uniforms.cloudNoise={value:grain};
+    sky.material.uniforms.dayTime=t;
     sky.material.fragmentShader=`
+      uniform float dayTime;
       varying vec3 direction;
       uniform sampler2D cloudNoise;
       float noise(vec2 p){
@@ -109,7 +111,7 @@
         float l=max(0.,dot(d,light));
         vec3 c=mix(vec3(.90,.939,.995),vec3(.11,.46,.86),1.-exp(-6.1*h));
         c=mix(c,vec3(.047,.31,.72),smoothstep(.4,1.,h)*.72);
-        vec2 p=d.xz/(h+.105);
+        vec2 p=d.xz/(h+.105)-vec2(.00095,.00031)*dayTime;
         float veil=clouds(p*vec2(1.73,5.3)+71.);
         c=mix(c,vec3(.97,.978,1.),.21*smoothstep(.46,.76,veil));
         vec2 uv=p*1.32+vec2(3.1,12.3);
@@ -153,13 +155,24 @@
     for(let i=0;i<rp.count;i++)mask.push(i%2,(rp.getZ(i)+115)/168);
     road.geometry.setAttribute('dapple',new T.Float32BufferAttribute(mask,2));
     road.material.color.set('#aea8a2');road.material.metalness=.025;road.material.roughness=.71;
+    // A travelling gust, shared by the leaf tips and their projected shadows.
+    const windGLSL=`
+      uniform float dayTime;
+      float air(float z){
+        return sin(dayTime*.29+z*.23)+.36*sin(dayTime*.51+z*.47);
+      }
+    `;
     road.material.onBeforeCompile=shader=>{
+      shader.uniforms.dayTime=t;
       shader.uniforms.shadeMap={value:shade};
       shader.uniforms.stone={value:grain};
       shader.vertexShader='attribute vec2 dapple;varying vec2 maskUv;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmaskUv=dapple;');
-      shader.fragmentShader='uniform sampler2D shadeMap,stone;varying vec2 maskUv;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-        vec3 tint=texture2D(shadeMap,maskUv).rgb;
+      shader.fragmentShader=windGLSL+'uniform sampler2D shadeMap,stone;varying vec2 maskUv;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec2 meters=maskUv*vec2(9.2,168.);
+        float gust=air(meters.y-115.);
+        float flutter=sin(dayTime*.67+meters.x*2.1+meters.y*1.6);
+        vec2 offset=vec2(.082*gust+.023*flutter,.036*gust)/vec2(9.2,168.);
+        vec3 tint=texture2D(shadeMap,maskUv-offset).rgb;
         float grit=texture2D(stone,meters*.21).r;
         float patches=texture2D(stone,meters*vec2(.0029,.0048)).r;
         float wet=smoothstep(.54,.76,patches+.14*grit);
@@ -169,6 +182,8 @@
         float flash=exp(-37.*pow(abs(maskUv.x-.36-.049*sin(maskUv.y*93.)),2.));
         outgoingLight*=vec3(.93,.99,1.065)*(.22+.85*tint)*(.82+.35*grit);
         outgoingLight=mix(outgoingLight,puddle,wet*(.12+.46*glancing));
+        float glade=.5+.5*sin(meters.x*1.32+meters.y*.74-.52*gust);
+        outgoingLight+=vec3(.24,.163,.057)*glade*glade*tint.r;
         outgoingLight+=vec3(.84,.59,.29)*flash*(.08+.68*wet)*tint.r;
         #include <opaque_fragment>`);
     };
@@ -195,6 +210,23 @@
       points.setZ(i,.14-.51*(points.getX(i)**2+points.getY(i)**2));
     }
     const foliage=new T.MeshBasicMaterial({map:leaves,side:T.DoubleSide,alphaTest:.28});
+    foliage.onBeforeCompile=shader=>{
+      shader.uniforms.dayTime=t;
+      shader.vertexShader=windGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 stem=instanceMatrix[3].xyz;
+        float gust=air(stem.z);
+        float tip=clamp(length(position.xy)*1.55,0.,1.);
+        float flutter=sin(dayTime*.74+stem.x*1.7+stem.y+stem.z);
+        float heightWeight=smoothstep(.2,6.,stem.y);
+        vec3 sway=vec3(.08*gust+.042*flutter*tip,.033*flutter*tip,.032*gust);
+        // Convert the world-space breeze into the local frame of each spray.
+        mat3 basis=mat3(instanceMatrix);
+        transformed+=transpose(basis)*sway*mix(.13,1.,heightWeight)/
+          vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+        vColor.rgb*=1.+heightWeight*(.1+.09*gust+.085*flutter*tip);
+      `);
+    };
     const barkMap=canvas(256,512,(g,w,h)=>{
       g.fillStyle='#baa895';g.fillRect(0,0,w,h);
       for(let i=0;i<1600;i++){
@@ -215,7 +247,7 @@
       const bend=[x+lean*.14,y+h*.16,z-.15];
       branch([x,y-.09,z],bend,.39);branch(bend,fork,.29);
       const blossom=z===26||z===22||z===-31||z===-36;
-      const hues=blossom?['#ad6275','#ef9bb4','#ffd3df','#fff2ed']:autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#164941','#387954','#87b443','#dfec73'];
+      const hues=blossom?['#ad6275','#ef9bb4','#ffd3df','#fff2ed']:autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#255543','#568e47','#a8c947','#f1f587'];
       for(let j=0;j<5;j++){
         const a=j*2.4+next()*.47;
         const elbow=[x+lean+Math.cos(a)*1.04,y+h*(.47+next()*.14),z+Math.sin(a)*1.14];
@@ -239,7 +271,7 @@
     // Keep trunk obstacles at the new planting positions.
     for(const [s,z] of trees){
       const x=axis(z)+s*5.78;
-      tree(x,z,6.55+rand()*2.4,z< -83);
+      tree(x,z,7.38+rand()*2.57,z< -83);
       blocks.push(rect(x,z,.52,.52));
     }
     for(let z=26;z>=-97;z-=5.7){
@@ -581,20 +613,96 @@
         blocks.push(rect(u,z,7,8.72));
       }
     }
-    // A few bubbles cross the route even after leaving the old fountain.
-    const film=new T.ShaderMaterial({transparent:true,depthWrite:false,
-      vertexShader:'varying vec3 n; varying vec3 eye;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;eye=-p.xyz;gl_Position=projectionMatrix*p;}',
-      fragmentShader:`varying vec3 n;varying vec3 eye;void main(){
-        vec3 N=normalize(n);float rim=pow(1.-abs(dot(N,normalize(eye))),1.8);
-        float glint=pow(max(0.,dot(N,normalize(vec3(-.48,.6,.64)))),79.);
-        vec3 tint=.65+.35*cos(9.*N.y+N.x*3.+vec3(0.,2.,4.));
-        gl_FragColor=vec4(tint+glint,.045+.86*rim+glint);
-      }`});
-    const bubbles=[];
-    for(let i=0;i<(low?9:22);i++){
-      const m=new T.Mesh(oval,film);root.add(m);m.scale.setScalar(.083+rand()*.18);
-      bubbles.push({m,x:rand()*8-4,z:30-i*6.72,phase:rand()*tau});
+    // Shafts are anchored to gaps on the sunny side. Fade before crossing the camera.
+    const shafts=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+      uniforms:{dayTime:t},
+      vertexShader:windGLSL+`
+        varying vec2 st;varying float strength;
+        void main(){
+          st=uv;
+          vec4 p=instanceMatrix*vec4(position,1.);
+          float gust=air(instanceMatrix[3].z);
+          p.x+=.14*gust;
+          vec4 view=modelViewMatrix*p;
+          strength=(.81+.16*gust)*smoothstep(.6,3.,-view.z)*(1.-smoothstep(16.,48.,-view.z));
+          gl_Position=projectionMatrix*view;
+        }`,
+      fragmentShader:`
+        varying vec2 st;varying float strength;
+        void main(){
+          float x=(st.x-.5)*mix(1.45,2.1,st.y);
+          float beam=exp(-5.*x*x)+.48*exp(-160.*(x-.26)*(x-.26))+.29*exp(-85.*(x+.43)*(x+.43));
+          float fade=smoothstep(0.,.33,st.y)*(1.-smoothstep(.59,1.,st.y));
+          gl_FragColor=vec4(1.,.945,.74,.119*strength*beam*fade);
+        }`});
+    for(const [s,z] of trees){
+      if(s>0)continue;
+      add(plane,cream,axis(z)-1.5,height(0,z)+3.9,z+4,4.2,10.4,1,shafts,[0,0,.58]);
     }
+    // A soft, sparse layer of backlit seeds. One instanced draw for the avenue.
+    const pollen=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{dayTime:t},
+      vertexShader:windGLSL+`
+        varying vec2 st;varying float glow;
+        void main(){
+          st=uv;
+          vec3 p=instanceMatrix[3].xyz;
+          float phase=p.z*3.7+p.x;
+          float gust=air(p.z);
+          p.x+=.65*gust+.36*sin(phase+dayTime*.21);
+          p.y+=.31*sin(phase+dayTime*.32);
+          p.z+=.48*sin(dayTime*.19+phase);
+          vec4 view=modelViewMatrix*vec4(p,1.);
+          glow=(.58+.42*sin(dayTime*.52+phase))*smoothstep(.4,1.7,-view.z)*(1.-smoothstep(8.,26.,-view.z));
+          view.xy+=position.xy*instanceMatrix[0].x;
+          gl_Position=projectionMatrix*view;
+        }`,
+      fragmentShader:`
+        varying vec2 st;varying float glow;
+        void main(){
+          vec2 d=st-.5;float r=dot(d,d);
+          gl_FragColor=vec4(1.,.96,.73,glow*(.4*exp(-18.*r)+.7*exp(-124.*r)));
+        }`});
+    const coastSeed=bud;
+    for(let i=0;i<(low?340:610);i++){
+      const z=36-next()*152,r=.085+next()*.138;
+      add(plane,cream,axis(z)+next()*11-5.5,height(0,z)+.42+next()*5.8,z,r,r,1,pollen);
+    }
+    // The film picks up the sky above, a darker horizon and two moving highlights.
+    const film=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{dayTime:t},
+      vertexShader:`varying vec3 n,eye;varying float phase;
+        void main(){
+          vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);
+          phase=instanceMatrix[3].z*1.7;
+          n=normalMatrix*normal;eye=-p.xyz;gl_Position=projectionMatrix*p;
+        }`,
+      fragmentShader:`uniform float dayTime;varying vec3 n,eye;varying float phase;
+        void main(){
+          vec3 N=normalize(n),V=normalize(eye);
+          float facing=clamp(dot(N,V),0.,1.);
+          float rim=pow(1.-facing,1.42);
+          float drift=sin(phase+dayTime*.31+2.*N.x);
+          vec3 tint=.69+.31*cos(8.*N.y+2.*N.x+3.*facing+drift+vec3(.1,2.2,4.3));
+          float glint=pow(max(0.,dot(N,normalize(vec3(-.48+.07*drift,.6,.64)))),99.);
+          float arc=pow(max(0.,dot(N,normalize(vec3(.29,-.8,.46)))),37.);
+          float skyBand=smoothstep(.12,.75,N.y);
+          vec3 col=mix(tint,vec3(.86,.96,1.),.4*skyBand)+vec3(.8,.67,.48)*glint+.5*arc;
+          float fade=smoothstep(.38,1.25,eye.z)*(1.-smoothstep(19.,40.,eye.z));
+          gl_FragColor=vec4(col,fade*(.024+.14*skyBand+.88*rim+glint+.36*arc));
+        }`});
+    const bubbles=[
+      {x:2.3,z:28,phase:1.4,r:.171},{x:2.86,z:28.4,phase:2.3,r:.077},
+      {x:-3.8,z:-47,phase:2.92,r:.137},{x:-3.4,z:-46,phase:1.42,r:.08},
+      {x:-2.73,z:-46.6,phase:1.91,r:.049}
+    ];
+    const drifting=low?32:52;
+    const bubbleMesh=new T.InstancedMesh(new T.SphereGeometry(1,28,18),film,drifting+bubbles.length);
+    bubbleMesh.frustumCulled=false;root.add(bubbleMesh);
+    for(let i=0;i<drifting;i++){
+      const z=31-157*Math.floor(i/2)/(drifting/2-1);
+      const x=z< -112?-3:axis(z)+3.2*Math.sin(1.34*Math.floor(i/2)-.7);
+      bubbles.push({x:x+i%2*.74,z:z+i%2*1.18,phase:next()*tau,r:i%2?.042+next()*.052:.105+next()*.096});
+    }
+    bud=coastSeed;
     // Extend the old viaduct into grass headlands. The tram reverses behind the ridge.
     for(const s of [-1,1]){
       for(let j=0;j<5;j++){
@@ -670,8 +778,14 @@
     flush(tram);
     const wings=new T.InstancedMesh(plane,new T.MeshBasicMaterial({side:T.DoubleSide,color:'#425e76'}),28);
     wings.frustumCulled=false;root.add(wings);
-    const petals=new T.InstancedMesh(plane,new T.MeshBasicMaterial({side:T.DoubleSide,color:'#ffdbdc'}),low?55:130);
+    const petalMap=canvas(64,64,g=>{
+      g.fillStyle='#fff8f3';g.beginPath();g.moveTo(2,32);
+      g.bezierCurveTo(20,1,62,-8,60,25);g.lineTo(54,32);
+      g.bezierCurveTo(72,51,37,78,2,32);g.fill();
+    });
+    const petals=new T.InstancedMesh(plane,new T.MeshBasicMaterial({side:T.DoubleSide,map:petalMap,alphaTest:.35,color:'#ffdbdc'}),low?55:130);
     petals.frustumCulled=false;root.add(petals);
+    const gustAt=(u,z)=>Math.sin(u*.29+z*.23)+.36*Math.sin(u*.51+z*.47);
     function breeze(u){
       tram.position.set(69*Math.sin(u*.082-.23),pier+2.36,-149);
       for(let i=0;i<7;i++){
@@ -686,10 +800,11 @@
       }
       wings.instanceMatrix.needsUpdate=true;
       for(let i=0;i<petals.count;i++){
-        const a=i*7.23+u*.73,fall=(u*.115+i*.618)%1;
+        const a=i*7.23+u*.42,fall=(u*(.041+.009*Math.sin(i))+i*.618)%1;
         const z=(i%2?24:-34)+11*Math.cos(i*3.7)+fall*3;
-        obj.position.set(4.6*Math.sin(i*1.67)+1.45*Math.sin(a),height(0,z)+6*(1-fall),z);
-        obj.rotation.set(a,i,a*.4);obj.scale.set(.074,.039,1);
+        obj.position.set(4.6*Math.sin(i*1.67)+1.27*gustAt(u,z)+.46*Math.sin(a),height(0,z)+6.7*(1-fall),z);
+        const size=Math.min(1,fall*10,(1-fall)*12);
+        obj.rotation.set(a,i,a*.4);obj.scale.set(.085*size,.058*size,1);
         obj.updateMatrix();petals.setMatrixAt(i,obj.matrix);
       }
       petals.instanceMatrix.needsUpdate=true;
@@ -697,9 +812,15 @@
     function update(time){
       const u=still?0:time;t.value=u;
       breeze(u);
-      for(const {m,x,z,phase} of bubbles){
-        m.position.set(x+1.47*Math.sin(phase+u*.41),height(x,z)+2.38+1.14*Math.cos(phase+u*.55),z+.91*Math.sin(phase+u*.33));
+      for(let i=0;i<bubbles.length;i++){
+        const {x,z,phase,r}=bubbles[i];
+        const gust=gustAt(u,z);
+        obj.position.set(x+.7*gust+.49*Math.sin(phase+u*.17),
+          height(x,z)+2.48+.97*Math.cos(phase+u*.145)+.18*gust,z+.73*Math.sin(phase+u*.13));
+        obj.rotation.set(0,0,0);obj.scale.setScalar(r);
+        obj.updateMatrix();bubbleMesh.setMatrixAt(i,obj.matrix);
       }
+      bubbleMesh.instanceMatrix.needsUpdate=true;
     }
     update(0);
     const uhd=document.getElementById('last-day-uhd');
