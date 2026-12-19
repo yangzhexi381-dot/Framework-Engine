@@ -11,10 +11,11 @@
     const [limit,pixels]=moving?tier.motion:tier.rest;
     return Math.max(base,Math.min(dpr,limit,Math.sqrt(pixels/(width*height))));
   }
-  function create(){
+  function create(toggle=window.document?.getElementById("night-uhd")){
     let moving=false,settleAt=0,yaw,pitch;
     return {
-      pixelRatio:(w,h,dpr,quality,base)=>ratio(w,h,dpr,quality,base,moving),
+      pixelRatio:(w,h,dpr,quality,base)=>toggle?.checked&&window.lastDay?.uhdRatio
+        ?window.lastDay.uhdRatio(w,h):ratio(w,h,dpr,quality,base,moving),
       resolutionMotion(player,paused,resize,now=performance.now()){
         const look=yaw!==undefined&&(
           Math.abs(Math.sin((player.yaw-yaw)/2))>.0015||Math.abs(player.pitch-pitch)>.003);
@@ -23,7 +24,7 @@
         if(paused)settleAt=0;
         else if(look||Math.hypot(player.vx,player.vz)>.12)settleAt=now+420;
         const active=now<settleAt;
-        if(active!==moving){moving=active;resize();}
+        if(active!==moving){moving=active;if(!toggle?.checked)resize();}
       },
     };
   }

@@ -425,13 +425,86 @@
     }
     for(let i=0;i<36;i++)box(-13,.102,-22.22+i*.299,4.1,.04,.29,i%3?'#946348':'#81543d');
     for(const [k,c] of [gold,'#e47751','#69c7aa'].entries())glow(.83,3.26-k*.134,14,.073,.125,11.7,c);
-    sign(.76,3.01,14,3.86,.62,'Night Market','O P E N    /    2 4 H');
+    sign(.19,3.09,14,3.86,.55,'Night Market','O P E N    /    2 4 H');
     for(const v of [10,18]){
       for(let i=0;i<4;i++){
         box(2,.88+i*.4,v,.58,.045,2.86,cream);
         for(let k=0;k<15;k++)disk(2,1.04+i*.4,v-1.27+k*.18,.071,.27,pick(),lit);
       }
       for(const u of [3,7,9])glow(u,3.17,v,.17,.043,2.7,cream);
+    }
+    // The last customer left a step-through bike against the solid window bay.
+    // In the plane of the wheels, u is the distance along the street, y is height.
+    const bike=(u,y,v,h,r,c=iron,x=.44)=>{
+      const a=Math.atan2(h-y,v-u);
+      box(x,(y+h)/2,17.64+(u+v)/2,r,r,Math.hypot(v-u,h-y)+r*.4,c,-a);
+    };
+    for(const u of [-.54,.54]){
+      for(let i=0;i<36;i++){
+        const a=i*pi/18,b=a+pi/18;
+        for(const [r,w,c] of [[.319,.039,'#0d1320'],[.294,.012,'#b6b3a0']])
+          bike(u+r*Math.cos(a),.35+r*Math.sin(a),u+r*Math.cos(b),.35+r*Math.sin(b),w,c);
+        if(i%3===0)bike(u,.35,u+.29*Math.cos(a),.35+.29*Math.sin(a),.006,'#858787');
+      }
+      box(.44,.35,17.64+u,.11,.055,.055,brass);
+    }
+    for(const [u,y,v,h] of [[-.54,.35,-.2,.79],[-.54,.35,.02,.33],[.02,.33,-.23,.87],
+      [.02,.33,.37,.76],[-.12,.54,.36,.83],[.54,.35,.32,1.04],[.32,1.04,.14,1.08]])
+      bike(u,y,v,h,.036,'#3b6568');
+    bike(-.57,.73,-.22,.73,.024);
+    bike(.02,.33,.11,.18,.022,brass,.36);
+    bike(.02,.33,-.07,.48,.022,brass,.52);
+    bike(-.14,.4,-.26,.02,.019);
+    box(.44,1.08,17.78,.53,.037,.046,iron);
+    add(bulb,surface,.44,.887,17.39,.098,.047,.167,'#793d26');
+    glow(.44,.686,17.05,.071,.044,.031,'#d25236');
+    for(const x of [.265,.615]){
+      for(const h of [.79,.86,.93,1])bike(.405,h,.758,h,.013,iron,x);
+      for(let i=0;i<6;i++)bike(.41+i*.068,.79,.41+i*.068,1,.011,iron,x);
+    }
+    for(const z of [18.05,18.39])for(const h of [.79,.9,1])box(.44,h,z,.36,.015,.014,iron);
+    // A folded paper bag and a baguette protrude above the wire rim.
+    box(.44,.963,18.23,.215,.324,.17,'#c69659');
+    add(bulb,surface,.43,1.147,18.23,.041,.208,.047,'#efbf76',.25);
+    // Refrigerators against the rear wall leave the existing shopping aisles clear.
+    for(let k=0;k<6;k++){
+      const v=9.55+1.77*k;
+      box(10.79,1.19,v,.34,2.36,1.74,iron);
+      glow(10.59,1.22,v,.024,1.98,1.62,'#766653');
+      glow(10.49,2.23,v,.16,.075,1.61,'#ffe5ae');
+      for(let j=0;j<4;j++){
+        box(10.48,.36+.44*j,v,.29,.046,1.61,cream);
+        for(let i=0;i<8;i++){
+          const z=v+(i-3.5)*.188;
+          disk(10.48,.543+.44*j,z,.073,.302,palette[(k+j+Math.floor(i/3))%palette.length],lit);
+          glow(10.405,.533+.44*j,z,.018,.063,.119,'#dfcfac');
+        }
+      }
+      box(10.34,1.19,v-.7,.053,.58,.038,brass);
+      add(cube,glass,10.39,1.22,v,.016,1.98,1.61,'#a8c6ce');
+    }
+    // Warm bands reflected outside the doorway break up into short wet glints.
+    const threshold=texture(512,512,c=>{
+      const g=c.createRadialGradient(256,335,0,256,335,251);
+      g.addColorStop(0,'#ffd194bf');g.addColorStop(.6,'#fca55c41');g.addColorStop(1,'#ffbf8000');
+      c.fillStyle=g;c.fillRect(0,0,512,512);
+      for(let i=0;i<1800;i++){
+        const u=rand()*512,v=rand()*512;
+        c.fillStyle='rgba(255,218,152,'+(.49*Math.exp(-((u-256)**2)/15000)*v/512)+')';
+        c.fillRect(u,v,rand()*17+2,rand()*1.8);
+      }
+    });
+    const lightMat=new T.MeshBasicMaterial({map:threshold,transparent:true,depthWrite:false,
+      blending:T.AdditiveBlending,opacity:.65});
+    add(plane,lightMat,-1.65,.021,14,6.7,7.4,1,'#ffffff',-pi/2,0,pi/2);
+    for(const v of [10,18]){
+      pool(-.06,.023,v,3.95,3.8,'#ffae58');
+      add(plane,spill,1,1.78,v,3.4,2.8,1,'#f9b864',0,-pi/2);
+    }
+
+    // The westward view ends in two low, overlapping ridges beyond the last houses.
+    for(let j=0;j<8;j++){
+      add(bulb,lit,-99-j%2*16,-6,-68+j*14,18,13+4*Math.sin(1.7*j),23,j%2?'#233143':'#172832');
     }
     // Above the waterline: low-poly petal shells surround tiny diffused cores.
     // Batching keeps the repeated flowers a handful of draw calls.
@@ -454,13 +527,13 @@
       mesh.computeBoundingSphere();root.add(mesh);
     }
     batches.clear();
-    const uniforms={time:{value:0},night:{value:0},
+    const uniforms={time:{value:0},night:{value:0},homes:{value:new Float32Array(4)},
       lanternSites:{value:riverLanterns.map(([x,z])=>new T.Vector2(x,z))},
       lanternColors:{value:riverLanterns.map(([, , , hue])=>new T.Color(hue))}};
     const water=new T.Mesh(new T.PlaneGeometry(82,10),new T.ShaderMaterial({
       uniforms,vertexShader:`varying vec3 pos;
         void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-      fragmentShader:`varying vec3 pos;uniform float time,night;
+      fragmentShader:`varying vec3 pos;uniform float time,night,homes[4];
         uniform vec2 lanternSites[${riverLanterns.length}];
         uniform vec3 lanternColors[${riverLanterns.length}];
         void main(){
@@ -474,6 +547,20 @@
           float rail=abs(abs(pos.x)-2.17+wave);
           vec3 sky=mix(vec3(.029,.033,.073),vec3(.006,.014,.041),night);
           vec3 rgb=sky*(1.+wave)*(1.-.64*abs(d.y))+vec3(.95,.59,.29)*(lights+.022/(.1+rail*rail));
+          // Project the lights on the far bank through the view ray, then break
+          // their reflections into interrupted strands below each warm window.
+          if(d.z<-.06){
+            float hit=pos.x+d.x*(-158.8-pos.z)/d.z;
+            float level=abs(d.y*(-158.8-pos.z)/d.z);
+            float band=abs(mod(abs(hit)-6.+3.35,6.7)-3.35);
+            float house=floor((abs(hit)-6.+3.35)/6.7);
+            float light=homes[int(mod(house+(hit>0.?2.:0.),4.))];
+            float ripple=.5+.5*sin(a*.66+wave*9.);
+            float strand=band+1.78*wave;
+            float tail=exp(-.23*level)*smoothstep(.06,.54,-d.z);
+            rgb+=vec3(.87,.45,.16)*tail*(.16+light)*(.1+.66*ripple)/ (1.+6.*strand*strand);
+          }
+          rgb+=vec3(.013,.032,.043)*(1.-night*.66)*(.8+wave);
           for(int i=0;i<${riverLanterns.length};i++){
             vec2 r=pos.xz-lanternSites[i];
             vec2 along=normalize(vec2(d.x,d.z-.00001));
@@ -488,7 +575,8 @@
     }));
     water.rotation.x=-pi/2;water.position.set(0,.025,-143);root.add(water);
     root.visible=false;
-    return {update(p,d,dt){
+    return {update(p,d,dt,homes){
+      for(let i=0;i<4;i++)uniforms.homes.value[i]=homes[i].emissiveIntensity;
       root.visible=p.z< -62;
       uniforms.time.value+=dt;uniforms.night.value=d;
     }};

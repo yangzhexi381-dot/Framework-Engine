@@ -29,22 +29,24 @@ export function hostedLastDay(html){
   const draw='function Fg(){';
   if(html.split(draw).length!==2)throw Error('Last Day draw hook changed');
   return (html.slice(0,start)+city+html.slice(end))
-    .replace('<label><input type="checkbox" id="mute">','<label id="last-day-setting" hidden><input type="checkbox" id="last-day-uhd" checked> 4K UHD</label><label><input type="checkbox" id="mute">')
+    .replace('<label><input type="checkbox" id="mute">','<label id="last-day-setting" hidden><input type="checkbox" id="last-day-uhd" checked> 4K UHD</label><label id="night-setting" hidden><input type="checkbox" id="night-uhd" checked> 4K UHD</label><label><input type="checkbox" id="mute">')
     .replace('we("view").append(Ft.domElement)', `we("view").append(Ft.domElement),(()=>{
-      const toggle=we("last-day-uhd");
       const gl=Ft.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
       const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):"";
-      toggle.checked=!/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer);
-      try{
-        const saved=localStorage.getItem("fe.lastDay.uhd");
-        if(saved!==null)toggle.checked=saved==="on";
-      }catch{}
-      toggle.onchange=()=>{
-        try{localStorage.setItem("fe.lastDay.uhd",toggle.checked?"on":"off")}catch{}
-        Ug();
-      };
+      for(const [id,key] of [["last-day-uhd","fe.lastDay.uhd"],["night-uhd","fe.night.uhd"]]){
+        const toggle=we(id);
+        toggle.checked=!/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer);
+        try{
+          const saved=localStorage.getItem(key);
+          if(saved!==null)toggle.checked=saved==="on";
+        }catch{}
+        toggle.onchange=()=>{
+          try{localStorage.setItem(key,toggle.checked?"on":"off")}catch{}
+          Ug();
+        };
+      }
     })()`)
-    .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.resolutionMotion,we("place").textContent=Si[xt].label')
+    .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.resolutionMotion,we("night-setting").hidden=xt!=="night"||!$e.resolutionMotion,we("place").textContent=Si[xt].label')
     .replace(draw,draw+'$e?.resolutionMotion?.(Ie,hn||En,Ug);')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
     .replace('<script src="./night-haven.js','<script src="./last-day.js?v=7"> </script><script src="./night-haven.js')

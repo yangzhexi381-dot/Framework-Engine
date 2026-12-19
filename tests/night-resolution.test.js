@@ -36,8 +36,28 @@ test('motion scales down once and recovers after a settled view',()=>{
 
 test('the production Atlas scopes the new drawing-buffer control to the current night scene',()=>{
   const html=hostedWorld('dream-atlas',readFileSync(new URL('index.html',location),'utf8'));
-  assert.ok(html.includes('./night-resolution.js?v=1'));
+  assert.ok(html.includes('./night-resolution.js?v=lamplight2'));
   assert.ok(html.includes('nightCity&&window.atlasNightResolution?.create()'));
   assert.ok(html.includes('$e?.resolutionMotion?.(Ie,hn||En,Ug)'));
   assert.ok(html.includes('$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'));
+});
+
+test('night UHD holds the buffer through motion and can return to adaptive rendering',()=>{
+  vm.runInNewContext(readFileSync(new URL('last-day.js',location),'utf8'),{window});
+  const toggle={checked:true},scene=create(toggle);
+  const buffer=(w,h)=>{
+    const scale=scene.pixelRatio(w,h,1,'low',.85);
+    return [Math.floor(w*scale),Math.floor(h*scale)];
+  };
+  assert.deepEqual(buffer(1280,720),[3840,2160]);
+  scene.resolutionMotion({vx:1,vz:0,yaw:0,pitch:0},false,()=>assert.fail('UHD must not resize on motion'),50);
+  assert.deepEqual(buffer(720,1280),[2160,3840]);
+  assert.deepEqual(buffer(390,844),[1774,3840]);
+  toggle.checked=false;
+  assert.deepEqual(buffer(1280,720),[1162,653]); // Low tier, still moving (760k pixels).
+  scene.resolutionMotion({vx:0,vz:0,yaw:0,pitch:0},false,()=>{},500);
+  assert.deepEqual(buffer(1280,720),[1280,720]);
+  const html=hostedWorld('dream-atlas',readFileSync(new URL('index.html',location),'utf8'));
+  assert.ok(html.includes('we("night-setting").hidden=xt!=="night"'));
+  assert.ok(html.includes('"night-uhd","fe.night.uhd"'));
 });
