@@ -8,9 +8,9 @@
     (onBridge(x,z)||[south,north].some(([a,b])=>z>=a&&z<=b));
   const height=(x,z)=>onBridge(x,z) ? .65*Math.max(0,1-((z+143)/5.4)**2):0;
   const seats=[
-    {x:57.8,z:-134.7,yaw:-Math.PI/2,label:'看水'},
+    {x:57.8,z:-134.7,yaw:-1.34,pitch:.31,label:'看水'},
     {x:53,z:-153,yaw:2.52,label:'桥边花院'},
-    {x:-18,z:-110,yaw:-.18,label:'天台晚风'}
+    {x:-18,z:-110,yaw:-.18,pitch:.34,label:'天台晚风'}
   ];
   const rect=(x,z,w,d)=>({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
   const tables=[[59,-135.49], [52.9,-151.6],[-17.1,-111.28]];
@@ -24,7 +24,7 @@
     if(!seat||p.seated)return null;
     return {label:'坐下 · '+seat.label,action(){
       p.seated={x:p.x,z:p.z,yaw:p.yaw,pitch:p.pitch};
-      Object.assign(p,{x:seat.x,z:seat.z,yaw:seat.yaw,pitch:-.06,vx:0,vz:0});
+      Object.assign(p,{x:seat.x,z:seat.z,yaw:seat.yaw,pitch:seat.pitch??-.06,vx:0,vz:0});
     }};
   }
   function build(T,parent,detail){
@@ -239,13 +239,26 @@
       }
       box('#23304a',89,1.36,z,2,2.75,10,true);
       box(teal,87.92,.27,z,.08,.13,10,true);
-      for(let k=0;k<6;k++)box(ivory,87.93,1.38,z+k*1.6-4,.1,1.97,.85,true);
+      for(let k=0;k<6;k++)box('#b09075',87.93,1.38,z+k*1.6-4,.1,1.97,.85,true);
     }
     const time={value:0},night={value:0};
+    const banks=`
+      float heightAt(float b){
+        return (9.1+3.7*cos(1.72*b-time*.92)+1.45*sin(time*1.55+b))*(1.-.095*abs(b));
+      }
+      vec3 lightAt(float b){
+        float hue=.5+.5*sin(b*2.1+time*.38);
+        return mix(vec3(.024,.62,1.),vec3(.78,.069,1.),hue);
+      }
+      float elapsed(float shell){return mod(time,14.)-1.8-shell*.67;}
+      vec3 origin(float shell){
+        return vec3(87.,24.-shell*3.6,-141.+7.*sin(floor(time/14.)*2.4)-shell*5.);
+      }`;
     const basin=new T.Mesh(new T.PlaneGeometry(67,72),new T.ShaderMaterial({
       uniforms:{time,night,tint:{value:colors.map(c=>new T.Color(c))}},
       vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:`varying vec3 p;uniform float time,night;uniform vec3 tint[7];
+      ${banks}
       void main(){
         vec3 d=normalize(p-cameraPosition);
         float wave=sin(38.*p.x+2.5*p.z+sin(8.*p.x-time)+time)*.38+
@@ -257,39 +270,124 @@
         float w=abs(q-10.*float(id));
         float b=abs(mod(q+.83,1.66)-.83);
         float shine=smoothstep(.15,.9,d.x)*(1.-smoothstep(1.,4.1,w));
-        c+=shine*(.24+wave*.28)*(tint[id]+vec3(.36,.19,.08)/(.18+7.*b*b));
+        c+=shine*(.11+wave*.13)*(tint[id]+vec3(.36,.19,.08)/(.18+7.*b*b));
         float bridge=abs(p.x-46.+wave);
         c+=vec3(.94,.43,.11)*.26/(.45+bridge*bridge)*(.8+wave);
-        float jet=abs(p.x-74.+wave);
-        c+=vec3(.29,.11,.65)*.63/(.5+jet*jet)*(.9+wave);
+        float range=(76.-p.x)/max(.08,d.x);
+        float z=p.z+range*d.z+wave*(.9+.16*range);
+        float bank=clamp(floor((z+143.)/5.88+.5),-3.,3.);
+        float edge=abs(z+143.-bank*5.88);
+        float trail=exp(-abs(range)*.089)*smoothstep(.2,.8,d.x);
+        c+=lightAt(bank)*trail*(1.-smoothstep(1.,3.3,edge))*
+          (.69+.81*wave)*heightAt(bank)*.093;
+        for(int j=0;j<2;j++){
+          float age=elapsed(float(j));
+          float dz=z+11.*d.z/max(.08,d.x)-origin(float(j)).z;
+          c+=vec3(1.,.34,.07)*smoothstep(0.,.22,age)*(1.-smoothstep(.52,1.82,age))*
+            (.43+wave)*smoothstep(.24,.8,d.x)/(1.+.19*dz*dz);
+        }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
     }));
     basin.rotation.x=-Math.PI/2;basin.position.set(74.5,.025,-143);root.add(basin);
-    // Ballistic arcs, with neighbouring nozzles slightly out of phase.
-    const jets=new T.BufferGeometry(),points=[],tints=[];
-    const count=detail<.65?56:140;
-    for(let i=0;i<27;i++)for(let k=0;k<count;k++){
-      points.push(i-13,(k+rand())/count,rand()*Math.PI*2);
-      tints.push(...new T.Color(['#6bdffd','#999bff','#ef86ff','#ffb5ef'][Math.floor(i/4)%4]).toArray());
+    // Seven banks share their light and choreography with the water shader.
+    const resolution={value:500},size=new T.Vector2();
+    const resize=renderer=>{resolution.value=renderer.getDrawingBufferSize(size).y};
+    // Translucent cores occlude the skyline. The mist and individual drops
+    // above them can stay additive without turning the bank white.
+    const cores=new T.InstancedMesh(plane,new T.ShaderMaterial({
+      uniforms:{time},transparent:true,depthWrite:false,side:T.DoubleSide,
+      vertexShader:`uniform float time;varying vec2 st;varying vec3 hue;
+      ${banks}
+      void main(){
+        float i=float(gl_InstanceID)-24.,bank=floor(i/7.+.5),offset=i-bank*7.;
+        float h=heightAt(bank)*(1.-.048*offset*offset);
+        hue=lightAt(bank);
+        st=vec2(uv.x-.5,uv.y);
+        vec3 p=vec3(76.,.08+uv.y*h*1.08,-143.+i*.84+st.x*2.8);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+      fragmentShader:`uniform float time;varying vec2 st;varying vec3 hue;
+      void main(){
+        float y=st.y,x=st.x-.06*y*y;
+        float f=y*25.-time*8.;
+        x+=y*(.022*sin(f*.57)+.014*sin(f*2.7+17.*x));
+        float grain=.5+.23*sin(85.*x+f)+.14*sin(157.*x-f*.67)+.13*cos(57.*x+f*.24);
+        float w=.066+.20*y+.026*grain;
+        float density=exp(-x*x/(w*w))*(1.-smoothstep(.69,.88+.12*grain,y));
+        vec3 c=mix(sqrt(hue),vec3(.92,.89,1.),.27*y+.18*grain);
+        gl_FragColor=vec4(c,density*(.74+.26*grain));
+      }`
+    }),49);
+    cores.frustumCulled=false;cores.renderOrder=-1;root.add(cores);
+    const jets=new T.BufferGeometry(),points=[];
+    const count=detail<.65?190:370;
+    for(let i=-24;i<=24;i++)for(let k=0;k<count;k++){
+      points.push(i,(k+rand())/count,rand()*Math.PI*2);
     }
     jets.setAttribute('position',new T.Float32BufferAttribute(points,3));
-    jets.setAttribute('tint',new T.Float32BufferAttribute(tints,3));
-    const spray=new T.Points(jets,new T.ShaderMaterial({uniforms:{time},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-      vertexShader:`uniform float time;attribute vec3 tint;varying vec3 color;
+    const softPoint=`varying vec3 color;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        gl_FragColor=vec4(color,exp(-5.*dot(p,p)));
+      }`;
+    const spray=new T.Points(jets,new T.ShaderMaterial({uniforms:{time,resolution},
+      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:`uniform float time,resolution;varying vec3 color;
+      ${banks}
       void main(){
         float i=position.x,a=position.z;
-        float h=.63+(1.92+1.48*cos(i*.81+time*.76))*(.8+.2*sin(i*.37-time))+.15*cos(a);
-        float t=fract(position.y+time*.71);
-        vec3 p=vec3(74.+cos(a)*t*.65,.085+4.*t*(1.-t)*h,-143.+i*1.18+sin(a)*t*.61);
+        float bank=floor(i/7.+.5),offset=i-bank*7.;
+        float seed=fract(a*12.31);
+        bool arch=seed<.22;
+        bool mist=seed>.56;
+        float t=fract(position.y+time*(arch?.58:.35)+.07*sin(a));
+        float h=arch?2.2+.8*cos(bank+time):heightAt(bank)*(1.-.048*offset*offset);
+        h*=.92+.08*sin(a*23.)+.055*cos(4.*time+i);
+        float radius=t*(mist?2.35:.72)*(.45+.55*sin(a*37.));
+        vec3 p=vec3(arch?71.:76.,.09+4.*t*(1.-t)*h,-143.+i*.84);
+        p.xz+=vec2(cos(a),sin(a))*radius;
+        p.z+=arch?sign(offset)*4.*t:.63*t*t+.14*t*sin(3.*time+i);
         vec4 eye=modelViewMatrix*vec4(p,1.);
-        gl_Position=projectionMatrix*eye;gl_PointSize=clamp(67./max(1.,-eye.z),1.,5.);
-        color=tint*(.48+.42*(1.-t));
-      }`,
-      fragmentShader:`varying vec3 color;void main(){vec2 p=gl_PointCoord-.5;gl_FragColor=vec4(color,max(0.,1.-4.*dot(p,p)));}`
+        gl_Position=projectionMatrix*eye;
+        float diameter=arch?.16:(mist?.59+.82*t:.13+.22*t);
+        gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,165.);
+        vec3 tint=mix(lightAt(bank),vec3(.79,.84,1.),.14*p.y/h);
+        color=tint*(arch?.42:(mist?.046:.26))*(1.-.74*t)*${(370/count).toFixed(3)};
+      }`,fragmentShader:softPoint
     }));
-    spray.frustumCulled=false;root.add(spray);
+    spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);
+
+    // A pair of shells, each spark sampled back along its own falling path.
+    const sparks=[],tails=[];
+    for(let shell=0;shell<2;shell++)for(let i=0;i<78;i++){
+      const a=rand()*Math.PI*2,y=rand()*2-1,r=Math.sqrt(1-y*y),speed=3.+rand()*5.;
+      for(let j=0;j<16;j++){
+        sparks.push(r*Math.cos(a)*speed,y*speed,r*Math.sin(a)*speed);
+        tails.push(shell,j/15,rand());
+      }
+    }
+    const bursts=new T.BufferGeometry();
+    bursts.setAttribute('position',new T.Float32BufferAttribute(sparks,3));
+    bursts.setAttribute('tail',new T.Float32BufferAttribute(tails,3));
+    const fireworks=new T.Points(bursts,new T.ShaderMaterial({
+      uniforms:{time,resolution},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+      vertexShader:`uniform float time,resolution;attribute vec3 tail;varying vec3 color;
+      ${banks}
+      void main(){
+        float age=elapsed(tail.x);
+        float t=max(0.,age-.49*tail.y);
+        vec3 p=origin(tail.x)+position*(1.-exp(-1.55*t));
+        p.y-=1.78*t*t;
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        gl_PointSize=clamp(resolution*(tail.y==0.?.013:.006),1.,52.);
+        float fade=step(.49*tail.y,age)*(1.-smoothstep(.64,1.83,age+tail.z*.25));
+        color=mix(vec3(1.,.22,.045),vec3(1.,.84,.55),step(tail.y,.01))*
+          fade*(1.-tail.y)*(.55+.75*tail.z);
+      }`,fragmentShader:softPoint
+    }));
+    fireworks.onBeforeRender=resize;fireworks.frustumCulled=false;root.add(fireworks);
     const wash=new T.InstancedMesh(plane,glow,spills.length);
     spills.forEach(([x,y,z,w,d,c],i)=>{
       obj.position.set(x,y,z);obj.rotation.set(-Math.PI/2,0,0);obj.scale.set(w,d,1);obj.updateMatrix();
@@ -304,7 +402,8 @@
     const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     return {update(p,dt,darkness){
       root.visible=p.z< -71;
-      spray.visible=p.x>7;
+      cores.visible=spray.visible=p.x>7;
+      fireworks.visible=!still&&time.value%14>=1.8&&time.value%14<4.4;
       if(root.visible&&!still)time.value+=Math.min(dt,.1);
       night.value=darkness;
     }};

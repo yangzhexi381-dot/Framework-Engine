@@ -99,7 +99,7 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-sky.js?v=sidereal2','nightSky?.update(R,y,A)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-haven.js?v=2','night-sky.js?v=sidereal3','nightSky?.update(R,y,A)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
 
 test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
@@ -215,6 +215,7 @@ test('haven seats offer rest only on their own level and retain a valid return p
     assert.ok(offer.label.includes(seats[i].label));
     offer.action();
     assert.equal(p.x,seats[i].x);assert.equal(p.z,seats[i].z);
+    if(i!==1)assert.ok(p.pitch>.2 && p.pitch<.5);
     assert.deepEqual({...p.seated},{x,z,yaw:1,pitch:.05});
     assert.equal(interaction(p),null);
   }
