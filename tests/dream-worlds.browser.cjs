@@ -250,7 +250,12 @@ async function run() {
       }
     }
 
-    await page.locator('#hud a').getByText('世界大厅').click();
+    // Click the visible control, then assert navigation independently. The old
+    // implicit 30s click/navigation deadline could expire while WebGL shuts down.
+    await Promise.all([
+      page.waitForURL(new URL('studio/', base).href, { waitUntil: 'commit', timeout: 90000 }),
+      page.locator('#hud a').getByText('世界大厅').click({ noWaitAfter: true, timeout: 60000 }),
+    ]);
     await visible(page, '#enter');
     await context.close();
     const mobile = await browser.newContext({
