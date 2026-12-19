@@ -128,8 +128,6 @@
         const z=-8+4*j;
         shape(spandrel,ivory,-7.57,y+1.88,z,1,1,1,pi/2);
         box(stone,-7.45,y+.14,z,.52,.3,4);
-        box('#dae2d7',-7.4,y+.312,z,.53,.045,3.94);
-        box(bronze,-7.126,y+.292,z,.024,.027,3.89);
         box(ivory,-7.43,y+1.7,z-2,.54,3.44,.32);
         box(jade,-7.41,y+1.88,z,.08,.048,3.76);
         for(const a of [-.65,.65])box(iron,-7.42,y+1.69,z+a,.066,2.84,.047);
@@ -142,17 +140,9 @@
         box(iron,7.31,y+1.22,z,.16,2.49,1.54);
         box(jade,7.2,y+1.19,z,.09,2.31,1.36);
         box('#b2c8bf',7.14,y+1.65,z,.052,.85,1.04);
-        box('#d7d2bb',7.11,y+.68,z,.024,.71,1.04);
-        for(const offset of [-.52,.52]){
-          box(bronze,7.083,y+1.66,z+offset,.028,.88,.019);
-          box('#54766e',7.084,y+.68,z+offset,.022,.75,.027);
-        }
-        for(const h of [1.225,1.65,2.075])box(bronze,7.083,y+h,z,.028,.022,1.04);
-        for(const h of [.305,1.055])box('#54766e',7.084,y+h,z,.022,.027,1.04);
         box(bronze,7.07,y+.96,z+.49,.13,.047,.17);
         box(bronze,7.045,y+2.06,z-1.71,.15,.88,.19);
         box('#fff1c7',6.96,y+2.06,z-1.71,.08,.72,.15,0,lit);
-        for(const h of [1.70,2.42])box(bronze,6.911,y+h,z-1.71,.04,.023,.18);
       }
       for(let j=-2;j<=2;j++){
         shape(spandrel,ivory,j*3,y+1.88,-10,.81);
@@ -170,7 +160,6 @@
       for(let i=0;i<steps;i++){
         const a=tau*i/steps,b=tau*(i+1)/steps,h=y+i*H/steps;
         shape(tread,'#d4d6cd',0,h-.14,axis,1,1,1,a-pi/2);
-        rod(helixPoint(a-pi/steps,2.18,h+.003),helixPoint(a-pi/steps,3.77,h+.003),.011,'#997e5d',cube);
         for(const r of [2.2,3.75]){
           const pt=helixPoint(a,r,h+1);
           rod(helixPoint(a,r,h),pt,.032,iron,cube);
@@ -220,6 +209,17 @@
         float cove=smoothstep(0.,.63,min(y,${H}-y));
         float wall=smoothstep(5.9,7.3,abs(room.x));
         float shade=1.-wall*(.31-.31*cove);
+        // Flush brass inlays and edge mouldings share the wall's draw call.
+        float z=abs(mod(room.z+2.,4.)-2.);
+        float panel=max(z-.51,abs(y-1.65)-.42);
+        float inset=max(z-.51,abs(y-.68)-.36);
+        float jamb=min(abs(panel),abs(inset));
+        float width=max(fwidth(jamb),.003);
+        float frame=1.-smoothstep(.009,.009+width,jamb);
+        float door=smoothstep(7.,7.09,room.x)*(1.-smoothstep(7.22,7.32,room.x));
+        outgoingLight=mix(outgoingLight,vec3(.36,.22,.093),door*frame*.82);
+        float lip=1.-smoothstep(.005,.017+fwidth(y),abs(y-.275));
+        outgoingLight+=vec3(.19,.12,.052)*lip*smoothstep(7.13,7.24,-room.x);
         float glow=length(vec2(mod(room.z+11.71,4.)-2.,y-2.06));
         outgoingLight=outgoingLight*shade+vec3(.41,.245,.105)*smoothstep(6.7,7.,room.x)*exp(-glow*3.1);
         #include <opaque_fragment>`);

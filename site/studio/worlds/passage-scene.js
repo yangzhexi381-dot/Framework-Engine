@@ -125,13 +125,15 @@ function main(){
         #include <colorspace_fragment>
       }`
   }));
-  let previous='';
+  let previous='',lastMirror=0;
   function reflect(ms){
     if(!calm)water.material.uniforms.time.value=ms*.00072;
     const pose=[pos,px,yaw,pitch,camera.aspect].join('/');
     if(previous===pose)return;
+    if(previous&&held&&!drag&&!feCinema.enabled&&ms-lastMirror<115)return;
+    lastMirror=ms;
     previous=pose;
-    const limit=feCinema.enabled?1280:512;
+    const limit=feCinema.enabled?1280:320;
     bank.setSize(Math.round(limit*Math.min(1,camera.aspect)),Math.round(limit*Math.min(1,1/camera.aspect)));
     mirror.copy(camera);mirror.position.y=2*water.position.y-camera.position.y;
     mirror.rotation.x=-camera.rotation.x;
@@ -202,9 +204,9 @@ function main(){
   const first=new T.Color(coast?0xf0d2a1:0x433f67),last=new T.Color(coast?0x9db9ab:0x172e56),skylight=new T.Color(0xd8e4ef),zenith=new T.Color(coast?0x648db9:0x0e1b3c);
   const keys=new Set();let pos=direction>0?1.05:length-1.05,px=0,yaw=direction>0?Math.PI:0,pitch=0,drag=null,held=0,done=false,prev=performance.now();
   let tap=0,tapSign=1;
-  function size(){
+  function size(moving=false){
     const w=innerWidth,h=innerHeight;
-    renderer.setPixelRatio(feCinema.ratio(renderer,w,h,Math.min(devicePixelRatio||1,1.8,Math.sqrt(1450000/(w*h)))));
+    renderer.setPixelRatio(feCinema.ratio(renderer,w,h,Math.min(devicePixelRatio||1,1.8,Math.sqrt((moving===true?420000:1450000)/(w*h))),moving===true));
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   }
   addEventListener('resize',size);size();
@@ -244,7 +246,11 @@ function main(){
     skyUniforms.farTint.value.copy(scene.background).lerp(zenith,.76);
     camera.position.set(px+center(pos),climb(pos)+1.68,pos);
     camera.rotation.set(pitch,yaw+Math.atan(tangent(pos)),0,'YXZ');sky.position.copy(camera.position);
-    document.body.toggleAttribute('data-walking',!!(forward||side));
+    const walking=!!(forward||side);
+    if(document.body.hasAttribute('data-walking')!==walking){
+      document.body.toggleAttribute('data-walking',walking);
+      if(!feCinema.enabled)size(walking);
+    }
     feCinema.finish(T,renderer,scene,route,size);reflect(ms);renderer.render(scene,camera);requestAnimationFrame(draw);
   }
   document.body.dataset.passageReady='true';requestAnimationFrame(draw);

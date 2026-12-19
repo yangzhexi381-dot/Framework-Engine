@@ -73,10 +73,13 @@
   function finish(T,renderer,scene,id,resize){
     const ctx=context(renderer);
     if(resize&&!enabled&&!ctx.soft&&adapt(ctx,performance.now()))resize();
-    if(ctx.seen.get(scene)===id)return;
-    ctx.seen.set(scene,id);
+    const profile=id+(enabled?"-uhd":"-auto");
+    if(ctx.seen.get(scene)===profile)return;
+    ctx.seen.set(scene,profile);
     const rich=enabled||(!ctx.soft&&(navigator.deviceMemory||8)>4);
     const amount=({night:.48,city:.58,train:.46,school:.62,stairs:.55,fields:.74,between:.88,connected:.64})[id]??.7;
+    // CPU rasterizers use authored maps in Auto. Avoid the additional texture
+    // fetches on these devices unless the viewer explicitly selects UHD.
     const materials=new Set();
     scene.traverse(o=>{
       if(o.isDirectionalLight&&o.castShadow&&!o.shadow.map&&rich){
@@ -91,7 +94,7 @@
         const samples=Math.min(renderer.capabilities.getMaxAnisotropy(),rich?8:4);
         if(m.map.anisotropy<samples){m.map.anisotropy=samples;m.map.needsUpdate=true}
       }
-      if(!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)||m.wireframe||m.alphaMap||
+      if((ctx.soft&&!enabled)||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)||m.wireframe||m.alphaMap||
         m.onBeforeCompile!==T.Material.prototype.onBeforeCompile||ctx.maps.has(m))continue;
       const glass=m.transparent&&m.opacity<.85&&!m.map;
       if(m.transparent&&!glass)continue;
