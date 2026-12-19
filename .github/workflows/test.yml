@@ -28,7 +28,8 @@ jobs:
 
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    # Allow the full software-WebGL acceptance suite to finish on slower runners.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
