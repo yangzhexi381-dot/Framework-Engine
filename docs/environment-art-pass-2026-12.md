@@ -6,7 +6,7 @@ Baseline: FE main `ff9546348980f4c6226e7020970cd0dcd900c11c` (global UHD, PR #76
 
 | Runtime | Live scene coverage | Scope in this pass |
 |---|---|---|
-| The Between | Threshold and its upper landing, Central Station, Station West, Institute, Narrative Archive, conditional Platform Zero | Central Station close-up pier masonry; remaining rooms and anomaly use existing #76 |
+| The Between | Threshold and its upper landing, Central Station, Station West, Institute, Narrative Archive, conditional Platform Zero | Central Station pier masonry, Institute mineral slab and Archive warm board flooring; remaining rooms and anomaly keep existing #76 |
 | Valley Platform gateway | Concourse, red wayfinding strip, landscape, semi-transparent dream entrances and train boarding | Paving joint relief and low-frequency wear without moving edges, tracks or entrances |
 | Dream Atlas | Departure, Lightbound, Four Seasons, One Last Day, Transparent Night, Recursive Worlds, After the Bell | Kept #76 material / UHD behavior; no new visual claim |
 | Studio | Last Summer and 2:17 AM standalone/embedded and arrivals | No changes to those scenes or their control handoff |
@@ -18,7 +18,7 @@ The Unwritten Worlds events belong to existing hosts (station, fields, train and
 
 ## A/B validation
 
-Take the same scene, initial pose, viewport and rendering tier before/after. Use the sunny coast exit, the bridge facing 2:17, the platform opening view (watch the red strip and tile joints), and the station west gate (piers at the edge of frame). Also turn to inspect both banks: every diagonal should meet a bridge frame, not stick into empty sky, and buildings should meet land rather than float. Re-test boarding and both bridge destinations with genuine touch events. Check that reduced motion holds the clouds still.
+Take the same scene, initial pose, viewport and rendering tier before/after. Use the sunny coast exit, the bridge facing 2:17, the platform opening view (watch the red strip and tile joints), the station west gate (piers at the edge of frame), and the Institute and Archive from their matched entry views (matte mineral floor versus warm timber boards). Also turn to inspect both banks: every diagonal should meet a bridge frame, not stick into empty sky, and buildings should meet land rather than float. Re-test boarding and both bridge destinations with genuine touch events. Check that reduced motion holds the clouds still.
 
 Quick comparable local Chromium/SwiftShader sample, default tier, 16 idle frame intervals after a short warm-up (not phone FPS, not a performance promise). Same scene buffers before & after: desktop 1000×600; phone emulation 702×1519 (390×844 viewport / DPR 3). Coastal median frame interval 83.3 → 83.2 ms desktop and 183.3 → 166.7 ms phone emulation; river 83.3 → 66.6 ms desktop and 183.4 → 166.6 ms phone emulation. These short software samples show no measured slowdown, not a reliable speedup. UHD platform capability and fallback remain owned by the existing pipeline. Actual handset heat, frame pacing and broader scene visual regrade remain unverified.
 

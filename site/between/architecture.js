@@ -156,6 +156,45 @@ export function buildArchitecture(scene) {
     slice(middle, bottom, length, 0.12, 0.24, trim);
   }
 
+  function interiorSurface(id) {
+    const wood=id==='archive', width=1024,height=1024;
+    let seed=wood?87249:67405;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const canvas=()=>Object.assign(document.createElement('canvas'),{width,height});
+    const colorCanvas=canvas(),heightCanvas=canvas();
+    const c=colorCanvas.getContext('2d'),h=heightCanvas.getContext('2d');
+    c.fillStyle=wood?'#79624b':'#868d8b';c.fillRect(0,0,width,height);
+    h.fillStyle='#888888';h.fillRect(0,0,width,height);
+    const across=wood?12:4, along=wood?3:4;
+    for(let x=0;x<across;x++)for(let y=-1;y<along;y++){
+      const w=width/across,d=height/along,u=x*w,v=(y+(wood?x%3/3:0))*d;
+      const light=(wood?52:68)+rand()*(wood?8:6);
+      c.fillStyle=wood?`hsl(32 25% ${light}%)`:`hsl(164 6% ${light}%)`;
+      c.fillRect(u+1,v+1,w-2,d-2);
+      h.fillStyle='#b5b5b5';h.fillRect(u+1,v+1,w-2,d-2);
+      h.fillStyle='#cacaca';h.fillRect(u+3,v+3,w-6,d-6);
+      if(wood)for(let k=0;k<24;k++){
+        const xx=u+3+rand()*(w-6),amp=(rand()-.5)*3,yy=v+3+rand()*d*.24;
+        const len=d*(.28+rand()*.65);
+        c.strokeStyle=k%5?'#50362529':'#f7df9e4a';c.lineWidth=.45+rand()*1.75;
+        c.beginPath();c.moveTo(xx,yy);
+        c.bezierCurveTo(xx+amp,yy+len*.3,xx-amp,yy+len*.58,xx+amp*.5,yy+len);c.stroke();
+      }
+    }
+    for(let i=0;i<(wood?2200:12000);i++){
+      const x=rand()*width,y=rand()*height,r=rand();
+      c.fillStyle=i%3===0?'#f1efdd40':i%3===1?'#29373538':'#ad8d6741';
+      c.beginPath();c.ellipse(x,y, .39+r*(wood?1.1:2),.26+r,rand()*Math.PI,0,Math.PI*2);c.fill();
+    }
+    const map=new THREE.CanvasTexture(colorCanvas),bumpMap=new THREE.CanvasTexture(heightCanvas);
+    map.colorSpace=THREE.SRGBColorSpace;
+    for(const texture of [map,bumpMap]){
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      texture.repeat.set(wood?5:3,wood?3:2);texture.anisotropy=4;textures.push(texture);
+    }
+    return new THREE.MeshStandardMaterial({map,bumpMap,bumpScale:wood?.007:.013,roughness:wood?.64:.74});
+  }
+
   function createRoom(id, { floor: [left, right, north, south] }) {
     const hall = id === 'threshold';
     const width = right - left;
@@ -164,7 +203,11 @@ export function buildArchitecture(scene) {
     const x = (left + right) / 2;
     const z = (north + south) / 2;
     box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
-    for (let stripe = left + 2; id !== 'station' && stripe < right; stripe += 2) {
+    if(id==='institute'||id==='archive'){
+      const surface=shape(new THREE.PlaneGeometry(width,depth),interiorSurface(id),x,.004,z);
+      surface.rotation.x=-Math.PI/2;
+    }
+    for (let stripe = left + 2; !['station','institute','archive'].includes(id) && stripe < right; stripe += 2) {
       box(stripe, 0.002, z, 0.012, 0.005, depth, 0x929c8f);
     }
     // The open atrium roof is framed around a large skylight.
