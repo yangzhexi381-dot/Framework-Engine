@@ -50,3 +50,16 @@ test('002 scales dense displays by quality and limits additional pixels on large
   assert.ok(html.includes('$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'));
   assert.ok(html.includes('cityEdges.value=xt==="city"&&!!$e.pixelRatio'));
 });
+test('002 fits UHD in both orientations without changing shared adaptive tiers',()=>{
+  const {uhdRatio}=window.lastDay;
+  for(const [w,h] of [[960,540],[1920,1080],[3840,2160],[7680,4320]]){
+    assert.equal(w*uhdRatio(w,h),3840);
+    assert.equal(h*uhdRatio(h,w),2160);
+  }
+  assert.equal(uhdRatio(390,844),3840/844);
+  assert.equal(uhdRatio(1024,768),2160/768);
+  const html=hostedAtlas(source);
+  assert.ok(html.includes('id="last-day-uhd" checked'));
+  assert.ok(html.includes('we("last-day-setting").hidden=xt!=="city"'));
+  assert.ok(html.includes('toggle.onchange='));
+});
