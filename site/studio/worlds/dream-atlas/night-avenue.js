@@ -61,6 +61,15 @@
       const mesh=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:wet,color:c,transparent:true,opacity:.67,depthWrite:false,blending:T.AdditiveBlending}));
       mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.037,z);root.add(mesh);
     }
+    const glowMap=texture(128,128,c=>{
+      const g=c.createRadialGradient(64,64,0,64,64,64);
+      for(const [p,a] of [[0,.75],[.24,.41],[.63,.11],[1,0]])g.addColorStop(p,'rgba(255,193,106,'+a+')');
+      c.fillStyle=g;c.fillRect(0,0,128,128);
+    });
+    const softLamp=new T.SpriteMaterial({map:glowMap,transparent:true,depthWrite:false,blending:T.AdditiveBlending});
+    function glimmer(x,y,z,w){
+      const m=new T.Sprite(softLamp);m.position.set(x,y,z);m.scale.set(w,w,1);root.add(m);
+    }
     const names={books:['晚风书局',cream,'#392516'],coffee:['雨声  /  COFFEE',mint,'#601b20'],cinema:['今夜放映',gold,'#4e1931'],green:['河岸花房  ↑',mint,'#113b30']};
     for(const [s,i,kind] of lots){
       const z=14-8.5*i+(s===1?1.45:0);
@@ -91,6 +100,14 @@
       wall(base,5.7,3.1,2.9,1.78,.66,.14);
       panel(lettering([title],accent,base),s*5.7,3.1,z+2.98,1.76,.62);
       if(book){
+        // The shop has closed one blind. A shaded reading lamp remains on above it.
+        for(let n=0;n<7;n++)wall('#704331',6.055,5.49-n*.105,2.36,.045,.078,1.34);
+        wall(dark,6.03,4.075,0,.074,.39,.034);
+        wall(dark,6.02,3.91,0,.14,.048,.28);
+        wall('#fff1ba',6.01,4.32,0,.11,.17,.38,true);
+        wall('#e1873d',6.01,4.425,0,.14,.05,.43,true);
+        glimmer(-5.86,4.32,z,1.65);
+        spill(-4.82,z+1.6,'#ffc476',3.6,7.2);
         wall('#d4b799',7.47,4.7,0,2.3,2.8,7.48);
         for(const a of [-1,1])wall('#304151',8.52,6.98,1.92*a,5,.2,4.56,false,0,.49*a);
         wall(oak,9.64,7.38,2.34,.65,2.6,.7);
@@ -119,14 +136,19 @@
             }
           }
         }else if(coffee){
-          shape(disc,oak,s*7.27,.9,z+u,.62,.09,.62);
+          shape(disc,'#955936',s*7.27,.9,z+u,.62,.09,.62,true);
+          glimmer(6.61,2.19,z+u,1.77);
+          if(j===0)glimmer(7.02,1.06,z+u,.52);
+          for(let n=0;n<5;n++)shape(disc,'#d88e4f',6.81,2.23+n*.044,z+u,.26-.034*n,.046,.26-.034*n,true);
+          for(let k=0;k<9;k++)wall(k%3?'#69432f':'#855337',8.14,1.42,u+(k-4)*.24,.04,2.19,.224,true);
+          wall('#3b2724',8.07,1.52,u,.16,.052,2.21,true);
           wall(dark,7.27,.59,u,.12,.6,.12);
-          shape(disc,cream,s*7.14,1.05,z+u,.095,.2,.095,true);
+          if(j===0)shape(disc,cream,s*7.14,1.05,z+u,.095,.2,.095,true);
           for(const k of [-1,1]){
             wall(base,7.38,.58,u+k*.83,.62,.54,.46);
             wall(base,7.61,1.01,u+k*.83,.1,.68,.48);
           }
-          wall(mint,6.22,1.5,u-1.08,.08,2.27,.035,true);
+          wall('#74968d',6.22,1.5,u-1.08,.08,2.27,.035,true);
         }else if(cinema){
           wall('#e6ad79',6.55,1.45,u,.08,1.78,1.34,true);
           wall(['#403758','#784236','#204556'][j+1],6.49,1.45,u,.06,1.71,1.26,true);
@@ -143,14 +165,20 @@
           }
         }
         if(coffee){
+          if(j===0){
+            // A single unfinished cup and an open book at the window.
+            wall('#fff0cc',7.05,.966,u+.28,.32,.022,.16,true,.05);
+            wall('#ceb583',7.05,.966,u+.45,.32,.022,.17,true,-.05);
+            wall('#93362b',7.05,.98,u+.369,.35,.012,.022);
+          }
           wall('#b63227',6.39,2.4,u,.26,.16,2.28,true);
           wall('#8d4637',7.27,.88,u,1.07,.08,.72,true);
         }
         wall(dark,6.81,2.45,u,.025,.42,.025);
         orb(cream,s*6.81,2.22,z+u,.143);
       }
-      spill(s*4.15,z,coffee?red:accent);
-      if(coffee)spill(s*3.5,z+2.2,mint,3,8);
+      spill(s*4.15,z,coffee?gold:accent);
+      if(coffee)spill(s*3.5,z+2.2,cream,3,8);
     }
     // Festoon lights lead out of the market and into the wider square.
     for(const z of [-60,-65,-71]){
@@ -212,6 +240,19 @@
       items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
       mesh.computeBoundingSphere();root.add(mesh);zones.push({mesh,zone});
     }
+    const steamTime={value:0};
+    const steam=new T.Mesh(new T.PlaneGeometry(.42,.62),new T.ShaderMaterial({
+      transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{clock:steamTime},
+      vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 st;uniform float clock;void main(){
+        float y=st.y;
+        float x=st.x-.5-.14*y*sin(6.*y-clock*1.1)-.074*sin(11.*y-clock*1.7);
+        float width=.041+.145*y;
+        float density=exp(-x*x/(width*width))*(1.-y)*smoothstep(0.,.12,y);
+        gl_FragColor=vec4(1.,.92,.79,density*(.26+.11*sin(9.*y-clock*2.)));
+      }`
+    }));
+    steam.position.set(7.14,1.46,-10.05);steam.rotation.y=-Math.PI/2;root.add(steam);
     // A small spray of light beside the stalls. Never flash the whole screen.
     const count=detail<.65?35:72;
     const sparks=new T.InstancedMesh(cube,emissive,count);
@@ -221,6 +262,8 @@
     let time=0;
     function update(player,dt){
       for(const {mesh,zone} of zones)mesh.visible=zone==='fixed'||Math.abs(player.z-12*zone)<38;
+      steam.visible=Math.abs(player.z+10.05)<13;
+      if(!still)steamTime.value+=dt;
       sparks.visible=Math.abs(player.z+60)<29;
       if(!sparks.visible||still&&time)return;
       time+=still?1:Math.min(dt,.08);

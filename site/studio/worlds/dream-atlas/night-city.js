@@ -47,6 +47,8 @@
     rect(-30,-2.3,-148,-138),rect(2.3,30,-148,-138), // river, bridge gap
     rect(-2.3,-2.05,-148,-138),rect(2.05,2.3,-148,-138),
     rect(5.14,6.36,-36.8,-33.2), // bus shelter seat and rear posts
+    rect(13.14,13.79,-109.29,-107.4), // bicycle against the glazed bay
+    rect(23.28,24,-117.36,-106.64), // refrigerators along the rear wall
     rect(13.12,14,-106.1,-104.4), // crates away from the shop entrance
     ...[-20,-13,13,20].map(x=>rect(x-1,x+1,-133.3,-132.75))
   ]);
@@ -56,6 +58,12 @@
     const far=Math.max(0,Math.min(1,(-z-5)/73));
     const avenue=1-d*(.19+.31*far);
     return {avenue,district:.77+.14*d,store:.94+.12*d};
+  }
+  // Three households sign off separately. One desk lamp stays on.
+  function homeLight(d,i){
+    if(i===3)return .84;
+    const u=Math.min(1,Math.max(0,(d-[.24,.52,.78][i])/.105));
+    return .82*(1-u*u*(3-2*u));
   }
   function blocked(x,z){
     if(window.nightHaven?.walkable(x,z))return false;
@@ -142,6 +150,8 @@
     const lights=[];
     const lampGlow=new THREE.MeshStandardMaterial({color:'#ffe1a2',emissive:'#ffc078',emissiveIntensity:.85,roughness:.46});
     const shopGlow=new THREE.MeshStandardMaterial({color:'#fff0c8',emissive:'#efd7aa',emissiveIntensity:.6,roughness:.6});
+    const homes=['#ffc184','#ffb465','#ffd7a0','#ffbe79'].map(emissive=>
+      new THREE.MeshStandardMaterial({color:'#282630',emissive,emissiveIntensity:.82}));
     const streetPools=[];
     const lampHardware=mat('#414951',.58), painted=mat('#687e78',.55);
     const woodSeat=mat('#89694d'), rainSteel=mat('#545d67',.48);
@@ -205,10 +215,24 @@
         const xx=side*(6+i*6.7), zz=-161.5-(i%2)*.86, h=4.4+(i%3)*1.88;
         box(i%2?slate:deep,xx,h*.5,zz,5.86,h,5.3);
         box(trim,xx,h,zz,6.13,.17,5.57);
+        // Slatted timber eaves and a single porch light beside the path.
+        box(woodSeat,xx,2.04,zz+3.08,5.94,.11,1.03);
+        box(deep,xx,2.13,zz+3.09,6.07,.1,1.08);
+        for(const k of [-1,1])box(woodSeat,xx+k*2.71,1,zz+3.4,.1,2,.1);
+        box(lampGlow,xx+side*2.37,1.61,zz+3.34,.24,.46,.23);
+        for(const y of [1.37,1.85])box(deep,xx+side*2.37,y,zz+3.34,.3,.045,.29);
         for(let row=0;row<Math.floor(h/1.71);row++)for(let j=-1;j<=1;j++){
           const yy=1.18+row*1.66, dx=xx+j*1.5;
           box(frame,dx,yy,zz+2.68,.88,1.06,.075);
-          box((i+3*j+row+side)%5===0?shopGlow:glass,dx,yy,zz+2.73,.70,.84,.025);
+          const lit=j===0&&row===0||(i+3*j+row+side)%5===0;
+          const home=(i+row+(side>0?2:0))%4;
+          box(lit?homes[home]:glass,dx,yy,zz+2.73,.70,.84,.025);
+          if(lit){
+            box(deep,dx,yy+.115,zz+2.76,.71,.037,.04);
+            box(deep,dx+side*.086,yy,zz+2.76,.034,.84,.04);
+            box(woodSeat,dx-.26,yy+.04,zz+2.77,.12,.75,.04);
+            box(painted,dx+.19,yy-.34,zz+2.81,.13,.13,.12);
+          }
           box(trim,dx,yy-.49,zz+2.78,1.01,.09,.22);
         }
       }
@@ -234,7 +258,7 @@
         box(concrete,side*8,.11,-111,.18,.22,16);
         box(concrete,0,.11,-111+side*8,16,.22,.18);
         for(let z=-134;z<-91;z+=11){
-          districtLamp(box,side*10.2,z);
+          districtLamp(box,side*10.2,side===1&&z===-112?-117.8:z);
           if(side===-1 && (z===-112||z===-123)){
             const light=new THREE.PointLight('#ffc889',11,13,2);
             light.position.set(side*10.2,3.18,z);group.add(light);lights.push({light,strength:11});
@@ -332,7 +356,7 @@
       const streetLight=new THREE.PointLight('#ffcf90',9,13,2);
       streetLight.position.set(-2.36,4.04,4.4);group.add(streetLight);lights.push({light:streetLight,strength:9});
       const storeLight=new THREE.PointLight('#ffe6c0',26,17,2);
-      storeLight.position.set(19,2.8,-112);group.add(storeLight);lights.push({light:storeLight,strength:26,store:true});
+      storeLight.position.set(17.7,2.8,-112);group.add(storeLight);lights.push({light:storeLight,strength:32,store:true});
       // River and the bridge share the obstacle coordinates above.
       fill(concrete,0,-143,4.1,10.7,.11);
       for(const side of [-1,1]){
@@ -373,8 +397,9 @@
       haven?.update(player,dt,darkness);
       avenue?.update(player,dt);
       scope?.update(player,dt,stage);
-      quay?.update(player,darkness,dt);
       if(bar)bar.visible=player.z< -87;
+      homes.forEach((m,i)=>{m.emissiveIntensity=homeLight(darkness,i)});
+      quay?.update(player,darkness,dt,homes);
       const {district,store}=eveningLight(darkness);
       lampGlow.emissiveIntensity=1.40*district;
       shopGlow.emissiveIntensity=.82*store;
@@ -407,5 +432,5 @@
     }
     return {avenue,scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan,eveningLight,bounds,obstacles,blocked,height});
+  window.atlasNightCity=Object.freeze({create,treePlan,eveningLight,homeLight,bounds,obstacles,blocked,height});
 })();

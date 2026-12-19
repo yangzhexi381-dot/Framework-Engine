@@ -18,7 +18,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=haven1"'));
+  assert.ok(html.includes('src="./night-city.js?v=lamplight2"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -173,7 +173,7 @@ test('fluorescent décor is bounded to river and quay, uses no new collision or 
  assert.equal(new Set(figurineColors).size,4);
  assert.ok(Object.isFrozen(riverLanterns)&&riverLanterns.every(Object.isFrozen));
  const html=hostedAtlas(source);
- assert.ok(html.includes('src="./night-quay.js?v=haven1"'));
+ assert.ok(html.includes('src="./night-quay.js?v=lamplight2"'));
  assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
 });
 
@@ -187,7 +187,7 @@ test('avenue breaks both rows at the same junction and keeps the central approac
   assert.ok(solids.every(s=>window.atlasNightCity.obstacles.includes(s)));
   assert.ok(solids.every(s=>s.maxZ<=-103||s.maxX< -2.5||s.minX>2.5));
   const html=hostedAtlas(source);
-  assert.ok(html.includes('night-avenue.js?v=1'));
+  assert.ok(html.includes('night-avenue.js?v=lamplight2'));
   assert.ok(html.includes('nightCity?.avenue?.replaces(R,H)'));
 });
 
@@ -218,4 +218,13 @@ test('haven seats offer rest only on their own level and retain a valid return p
     assert.deepEqual({...p.seated},{x,z,yaw:1,pitch:.05});
     assert.equal(interaction(p),null);
   }
+});
+
+test('the far bank winds down in stages while a reading light stays on',()=>{
+  const {homeLight,obstacles}=window.atlasNightCity;
+  const count=d=>[0,1,2,3].filter(i=>homeLight(d,i)>.1).length;
+  assert.deepEqual([0,.4,.7,1].map(count),[4,3,2,1]);
+  const solid=(x,z)=>obstacles.some(b=>x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ);
+  assert.ok(solid(13.44,-108.36)&&solid(23.8,-112));
+  assert.ok(!solid(13.44,-112)&&!solid(14.2,-112));
 });
