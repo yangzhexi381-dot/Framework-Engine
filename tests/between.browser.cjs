@@ -662,7 +662,10 @@ async function platformZeroWayfinding(browser){
           const node=document.querySelector('#spatial-viewer canvas'),old=Scene.prototype.onBeforeRender;
           window.feTurnVerified=false;
           Scene.prototype.onBeforeRender=function(renderer,scene,camera){
-            if(scene.getObjectByName('Platform Zero approach')&&camera.position.z<=-19.2){
+            // The accepted gate span is [-20.13, -18.77]. On a slow frame,
+            // the camera may travel another 4.45 m/s * 0.25 s before rendering.
+            // Stop early enough to still be inside that span in a single frame.
+            if(scene.getObjectByName('Platform Zero approach')&&camera.position.z<=-18.98){
               node.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
               window.feTurnVerified=true;
               Scene.prototype.onBeforeRender=old;
