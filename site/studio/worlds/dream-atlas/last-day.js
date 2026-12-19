@@ -293,6 +293,50 @@
       tree(x,z,7.38+rand()*2.57,z< -83);
       blocks.push(rect(x,z,.52,.52));
     }
+    // Ribbed fronds stand out in silhouette as the road opens onto the water.
+    const palmVertices=[],palmColors=[];
+    const frondColor=new T.Color();
+    function leaflet(a,b,c,tone){
+      palmVertices.push(...a,...b,...c);
+      frondColor.set(tone);
+      palmColors.push(frondColor.r,frondColor.g,frondColor.b,frondColor.r,frondColor.g,frondColor.b,frondColor.r,frondColor.g,frondColor.b);
+    }
+    for(let k=0;k<9;k++){
+      const yaw=k*2.4,x=Math.cos(yaw),z=Math.sin(yaw),length=1.9+.75*Math.sin(yaw)**2;
+      const stem=q=>[x*q*length,.25*Math.sin(q*pi)-(.46+.33*(k%3))*q*q,z*q*length];
+      const count=low?7:11;
+      for(let j=0;j<count;j++){
+        const q=.12+j*.79/count,a=stem(q),b=stem(q+.13);
+        const width=.07+.38*Math.sin(q*pi);
+        for(const sign of [-1,1]){
+          const tip=[b[0]-sign*z*width,b[1]-.2*width,b[2]+sign*x*width];
+          leaflet(a,tip,b,(j+k+sign)%3?'#639954':'#a1bf60');
+        }
+        leaflet(a,[a[0]+z*.019,a[1],a[2]-x*.019],b,'#9caa5d');
+      }
+    }
+    const fan=new T.BufferGeometry();
+    fan.setAttribute('position',new T.Float32BufferAttribute(palmVertices,3));
+    fan.setAttribute('color',new T.Float32BufferAttribute(palmColors,3));fan.computeVertexNormals();
+    const palmLeaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+    palmLeaf.onBeforeCompile=shader=>{
+      shader.uniforms.dayTime=t;
+      shader.vertexShader=windGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float flex=smoothstep(.4,2.6,length(position.xz));
+        transformed.y+=flex*.19*air(instanceMatrix[3].z+position.z*1.5);
+        transformed.z+=flex*.12*sin(dayTime*1.65+position.x);
+      `);
+    };
+    for(const [side,z,size] of [[1,-79,.91],[-1,-86,1.08],[1,-98,1.17],[-1,-109,.91],[1,-112,1.03]]){
+      const x=axis(z)+side*7.25,y=height(x,z),lean=-side*.78*size;
+      for(let j=0;j<4;j++){
+        const knot=q=>[x+lean*q*q,y+q*6.8*size,z+.34*q];
+        branch(knot(j/4),knot((j+1)/4),(.26-j*.025)*size);
+      }
+      add(fan,'#ffffff',x+lean,y+6.8*size,z+.34,size,size,size,palmLeaf,[0,z,0]);
+      blocks.push(rect(x,z,.45,.45));
+    }
     for(let z=26;z>=-97;z-=5.7){
       const x=axis(z)+(rand()-.5)*2.2;
       box('#f7e5ac',axis(z),height(x,z)+.024,z,.085,.009,1.63,lit,[-.059,0,0]);
@@ -684,9 +728,10 @@
         varying vec2 st;varying float strength;
         void main(){
           float x=(st.x-.5)*mix(1.45,2.1,st.y);
-          float beam=exp(-5.*x*x)+.48*exp(-160.*(x-.26)*(x-.26))+.29*exp(-85.*(x+.43)*(x+.43));
+          float beam=exp(-7.*x*x)+.58*exp(-205.*(x-.23)*(x-.23))+.41*exp(-103.*(x+.37)*(x+.37));
           float fade=smoothstep(0.,.33,st.y)*(1.-smoothstep(.59,1.,st.y));
-          gl_FragColor=vec4(1.,.945,.74,.119*strength*beam*fade);
+          vec3 light=mix(vec3(.88,.95,.99),vec3(1.,.94,.73),st.y);
+          gl_FragColor=vec4(light,.146*strength*beam*fade);
         }`});
     for(const [s,z] of trees){
       if(s>0)continue;
@@ -734,13 +779,14 @@
           float facing=clamp(dot(N,V),0.,1.);
           float rim=pow(1.-facing,1.42);
           float drift=sin(phase+dayTime*.31+2.*N.x);
-          vec3 tint=.69+.31*cos(8.*N.y+2.*N.x+3.*facing+drift+vec3(.1,2.2,4.3));
+          float thickness=2.7*abs(N.y+.31*N.x)+.68*drift+.43*sin(9.*N.x-5.*N.y);
+          vec3 tint=.62+.38*cos(7.*facing+thickness+vec3(.1,2.2,4.3));
           float glint=pow(max(0.,dot(N,normalize(vec3(-.48+.07*drift,.6,.64)))),99.);
           float arc=pow(max(0.,dot(N,normalize(vec3(.29,-.8,.46)))),37.);
           float skyBand=smoothstep(.12,.75,N.y);
           vec3 col=mix(tint,vec3(.86,.96,1.),.4*skyBand)+vec3(.8,.67,.48)*glint+.5*arc;
           float fade=smoothstep(.38,1.25,eye.z)*(1.-smoothstep(19.,40.,eye.z));
-          gl_FragColor=vec4(col,fade*(.024+.14*skyBand+.88*rim+glint+.36*arc));
+          gl_FragColor=vec4(col,fade*(.018+.14*skyBand+.82*rim+glint+.36*arc));
         }`});
     const bubbles=[
       {x:2.3,z:28,phase:1.4,r:.171},{x:2.86,z:28.4,phase:2.3,r:.077},
@@ -748,7 +794,7 @@
       {x:-2.73,z:-46.6,phase:1.91,r:.049}
     ];
     const drifting=low?32:52;
-    const bubbleMesh=new T.InstancedMesh(new T.SphereGeometry(1,28,18),film,drifting+bubbles.length);
+    const bubbleMesh=new T.InstancedMesh(new T.SphereGeometry(1,low?16:28,low?12:18),film,drifting+bubbles.length);
     bubbleMesh.frustumCulled=false;root.add(bubbleMesh);
     for(let i=0;i<drifting;i++){
       const z=31-157*Math.floor(i/2)/(drifting/2-1);
@@ -962,9 +1008,11 @@
       for(let i=0;i<bubbles.length;i++){
         const {x,z,phase,r}=bubbles[i];
         const gust=gustAt(u,z);
+        const lift=(u*.136+phase/tau)%1;
         obj.position.set(x+.7*gust+.49*Math.sin(phase+u*.17),
-          height(x,z)+2.48+.97*Math.cos(phase+u*.145)+.18*gust,z+.73*Math.sin(phase+u*.13));
-        obj.rotation.set(0,0,0);obj.scale.setScalar(r);
+          height(x,z)+1.05+2.62*lift+.18*gust,z+.73*Math.sin(phase+u*.13));
+        obj.rotation.set(0,0,0);
+        obj.scale.setScalar(r*Math.min(1,lift*12,(1-lift)*12));
         obj.updateMatrix();bubbleMesh.setMatrixAt(i,obj.matrix);
       }
       bubbleMesh.instanceMatrix.needsUpdate=true;

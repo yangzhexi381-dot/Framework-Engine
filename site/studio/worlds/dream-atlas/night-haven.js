@@ -251,6 +251,7 @@
         return mix(vec3(.024,.62,1.),vec3(.78,.069,1.),hue);
       }
       float elapsed(float shell){return mod(time,14.)-1.8-shell*.67;}
+      vec3 shellColor(float shell){return mix(vec3(1.,.35,.09),vec3(.30,.68,1.),shell);}
       vec3 origin(float shell){
         return vec3(87.,24.-shell*3.6,-141.+7.*sin(floor(time/14.)*2.4)-shell*5.);
       }`;
@@ -261,8 +262,10 @@
       ${banks}
       void main(){
         vec3 d=normalize(p-cameraPosition);
-        float wave=sin(38.*p.x+2.5*p.z+sin(8.*p.x-time)+time)*.38+
-          sin(76.*p.x-3.*p.z+sin(p.z*6.)-time*1.3)*.25+sin(p.z*37.+time)*.18;
+        vec3 wavePhase=vec3(38.*p.x+2.5*p.z+sin(8.*p.x-time)+time,
+          76.*p.x-3.*p.z+sin(p.z*6.)-time*1.3,p.z*37.+time);
+        vec3 footprint=fwidth(wavePhase);
+        float wave=dot(sin(wavePhase)*vec3(.38,.25,.18),1.-smoothstep(vec3(.35),vec3(2.9),footprint));
         vec3 c=mix(vec3(.022,.054,.113),vec3(.007,.017,.048),night)*(1.+wave*.43);
         float t=(88.-p.x)/max(.04,d.x);
         float q=p.z+t*d.z+wave*(.38+.085*t)+173.;
@@ -278,12 +281,13 @@
         float bank=clamp(floor((z+143.)/5.88+.5),-3.,3.);
         float edge=abs(z+143.-bank*5.88);
         float trail=exp(-abs(range)*.089)*smoothstep(.2,.8,d.x);
+        float broken=sin(1.7*p.x+.21*p.z+time*.68)+.55*sin(4.8*p.x-.22*p.z-time);
         c+=lightAt(bank)*trail*(1.-smoothstep(1.,3.3,edge))*
-          (.69+.81*wave)*heightAt(bank)*.093;
+          (.63+.72*wave+.22*broken)*heightAt(bank)*.105;
         for(int j=0;j<2;j++){
           float age=elapsed(float(j));
           float dz=z+11.*d.z/max(.08,d.x)-origin(float(j)).z;
-          c+=vec3(1.,.34,.07)*smoothstep(0.,.22,age)*(1.-smoothstep(.52,1.82,age))*
+          c+=shellColor(float(j))*smoothstep(0.,.22,age)*(1.-smoothstep(.52,1.82,age))*
             (.43+wave)*smoothstep(.24,.8,d.x)/(1.+.19*dz*dz);
         }
         gl_FragColor=vec4(c,1.);
@@ -314,9 +318,9 @@
         float f=y*25.-time*8.;
         x+=y*(.022*sin(f*.57)+.014*sin(f*2.7+17.*x));
         float grain=.5+.23*sin(85.*x+f)+.14*sin(157.*x-f*.67)+.13*cos(57.*x+f*.24);
-        float w=.066+.20*y+.026*grain;
+        float w=.055+.18*y+.023*grain;
         float density=exp(-x*x/(w*w))*(1.-smoothstep(.69,.88+.12*grain,y));
-        vec3 c=mix(sqrt(hue),vec3(.92,.89,1.),.27*y+.18*grain);
+        vec3 c=mix(sqrt(hue),vec3(.92,.89,1.),.28*y+.25*grain);
         gl_FragColor=vec4(c,density*(.74+.26*grain));
       }`
     }),49);
@@ -354,7 +358,7 @@
         float diameter=arch?.16:(mist?.59+.82*t:.13+.22*t);
         gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,165.);
         vec3 tint=mix(lightAt(bank),vec3(.79,.84,1.),.14*p.y/h);
-        color=tint*(arch?.42:(mist?.046:.26))*(1.-.74*t)*${(370/count).toFixed(3)};
+        color=tint*(arch?.48:(mist?.039:.32))*(1.-.74*t)*${(370/count).toFixed(3)};
       }`,fragmentShader:softPoint
     }));
     spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);
@@ -383,7 +387,7 @@
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         gl_PointSize=clamp(resolution*(tail.y==0.?.013:.006),1.,52.);
         float fade=step(.49*tail.y,age)*(1.-smoothstep(.64,1.83,age+tail.z*.25));
-        color=mix(vec3(1.,.22,.045),vec3(1.,.84,.55),step(tail.y,.01))*
+        color=mix(shellColor(tail.x),vec3(1.,.94,.78),step(tail.y,.01)*.79)*
           fade*(1.-tail.y)*(.55+.75*tail.z);
       }`,fragmentShader:softPoint
     }));

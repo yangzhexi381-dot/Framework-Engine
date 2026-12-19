@@ -61,7 +61,11 @@
       float knots=smoothstep(.44,.72,cloud)*band*lane*(.50+.50*weave);
       vec3 rgb=vec3(.009,.013,.032)+vec3(.028,.050,.122)*band*lane;
       rgb+=mix(vec3(.11,.046,.16),vec3(.27,.17,.10),smoothstep(.19,.8,lon))*knots;
-      rgb+=.55*railStars(farRay,293.,.055+band*.13,0.);
+      vec3 clusterRay=normalize(vec3(-.937,.27,.22));
+      vec3 gap=farRay-clusterRay;
+      float cluster=exp(-dot(gap,gap)*510.);
+      rgb+=vec3(.14,.19,.28)*cluster*(.71+.29*weave);
+      rgb+=.55*railStars(farRay,293.,.055+band*.13+cluster*.64,0.);
       rgb+=railStars(midRay,113.,.049+band*.033,trainCosmos.z);
       return railPlanet(closeRay,rgb);
     }

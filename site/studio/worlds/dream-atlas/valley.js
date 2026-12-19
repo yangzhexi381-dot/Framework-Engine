@@ -254,11 +254,14 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         float shade=valleyNoise(u*.23+rough*.15);
         float bank=valleyNoise(u*.08+shade*.24);
         float grove=1.-smoothstep(27.,52.,abs(u.y+19.));
-        float frost=smoothstep(35.,49.,u.x+shade*4.)*grove;
+        float iceField=smoothstep(35.,49.,u.x+shade*4.)*grove;
+        float strata=rough+.14*sin(u.x*1.55-u.y*.90+shade*4.);
+        float frost=iceField*mix(.68,1.,smoothstep(.46,.91,strata));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.185,.038),grove*smoothstep(24.,35.,u.x)*.75);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.94,1.),frost);
         diffuseColor.rgb*=.24+.38*rough+.64*shade;
         diffuseColor.rgb*=mix(vec3(.54,.66,.8),vec3(1.38,1.15,.89),smoothstep(.26,.72,bank));
+        diffuseColor.rgb+=iceField*vec3(.15,.19,.25)*smoothstep(.81,1.31,strata);
       `);
     };
     return material;
@@ -592,7 +595,11 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     const earth=soil(r,420);
     earth.repeat.set(59,36);
-    const palette=color=>new r.Color(color).lerp(new r.Color(color===Iu[0].ground?'#d3edff':'#80aa53'),.43);
+    const renewal={
+      snow:'#d3edff',meadow:'#87c965',orchard:'#78ad5e',cherry:'#98bb70',
+      peach:'#9cbc62',maple:'#ae884b'
+    };
+    const palette=({ground,kind})=>new r.Color(ground).lerp(new r.Color(renewal[kind]??'#80aa53'),.43);
     const shadedEarth=new r.MeshStandardMaterial({vertexColors:true,map:earth});
     shadedEarth.onBeforeCompile=s=>{
       s.vertexShader='varying vec2 fieldUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfieldUV=uv;');
@@ -604,7 +611,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         diffuseColor.rgb*=mix(1.,.52+.67*dapple+.33*grain,edge);
       `);
     };
-    const segments=Iu.map(({kind,ground},i)=>{
+    const segments=Iu.map((season,i)=>{
+      const {kind}=season;
       const group=new r.Group(),rand=sg(121+i*763),grove=plants(group,i+517);
       scene.add(group);branch(group,i);
       // Periodic height and shared endpoint colors keep adjacent car-lengths welded.
@@ -617,7 +625,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         const x=p.getX(j),z=p.getZ(j),y=height(x,z),next=Iu[Ru(i-Math.sign(z),Iu.length)];
         p.setY(j,y);
 
-        const tint=palette(ground).lerp(palette(next.ground),.5*xn(36,66,Math.abs(z)));
+        const tint=palette(season).lerp(palette(next),.5*xn(36,66,Math.abs(z)));
         tint.lerp(new r.Color('#827456'),1-xn(2,6,Math.abs(x)));
         const periodic=(z-i*Xi)*2*Math.PI/(Xi*Iu.length);
         const light=.87+.18*Math.sin(x*.59+periodic*29)+.13*Math.cos(x*.24-periodic*63);
@@ -643,7 +651,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         const side=j%2?1:-1,z=rand()*130-65,x=side*((side>0?9:16.7)+rand()**1.55*67);
         if(Math.abs(x)<28&&Math.cos(z*.076+i*2)>.06)continue;
         const snow=kind==='snow',bloom=['cherry','peach'].includes(kind);
-        const tint=snow?'#afc2c5':kind==='maple'?'#d17731':bloom&&j%3?'#ffd1c5':'#90a84a';
+        const tint=snow?'#afc2c5':kind==='maple'?'#d17731':bloom&&j%3?'#ffd1c5':
+          ['meadow','orchard'].includes(kind)&&j%4?'#83b75a':'#90a84a';
         const heightTree=(3+rand()*6)*(kind==='orchard'?.65:1);
         shade(x,z,heightTree);
         grove.tree(x,height(x,z)-.11,z,heightTree,
@@ -734,12 +743,16 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
     if(bankVisible>.5){
       vec2 screen=gl_FragCoord.xy*inverseSize;
       vec2 uvBank=vec2(screen.x,1.-screen.y);
-      vec2 warp=normal.xz*vec2(.12,.28)*(.52+.48*sin(dot(p,vec2(3.7,10.9))+time));
+      float windward=dot(p,vec2(.9,2.17))-time*.66;
+      float crosswind=dot(p,vec2(1.4,.46))+time*.79;
+      float stripe=cos(windward+.33*sin(crosswind));
+      vec2 wake=vec2(.0018,.0039)*stripe*(1.-smoothstep(.8,2.8,fwidth(windward)));
+      vec2 warp=normal.xz*vec2(.12,.28)*(.67+.33*sin(dot(p,vec2(3.7,10.9))+time))+wake;
       vec2 samplePoint=clamp(uvBank+warp,.001,.999);
       vec3 bank=texture2D(bankImage,samplePoint).rgb;
       bank+=.5*(texture2D(bankImage,samplePoint+vec2(.001,.002)).rgb+
                 texture2D(bankImage,samplePoint-vec2(.001,.002)).rgb);
-      sky=mix(bank*.5,vec3(.24,.37,.44),.11);
+      sky=mix(bank*.5,vec3(.24,.37,.44),.09)+vec3(.013,.021,.025)*(.5+.5*stripe);
     }else if(reflectionStrength>.5){`)
     .replace('0.23 + fresnel * 0.71','0.34 + fresnel * 0.58')
     .replace('0.023 * a + 0.012 * c','0.009 * a + 0.006 * c')

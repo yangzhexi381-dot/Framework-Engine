@@ -1,6 +1,6 @@
-import '../../../cinema.js?v=1';
+import '../../../cinema.js?v=2';
 import { plantGrove } from './grove.js?v=grove1';
-import { buildPlatform } from './platform-art.js?v=railcraft1';
+import { buildPlatform } from './platform-art.js?v=cinema-art-2';
 import * as T from '../../../between/vendor/three.module.min.js';
 
 const routes = [

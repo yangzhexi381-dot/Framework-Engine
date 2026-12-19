@@ -1,4 +1,4 @@
-import '../../cinema.js?v=1';
+import '../../cinema.js?v=2';
 import { work } from './work.js';
 import { sections } from './world-layout.js';
 import { setupReader, chapterText } from './reader.js';
@@ -157,7 +157,7 @@ async function visit(n, kind, pose, i = 0, force = false) {
         preview(n, 'WebGL 2 不可用，显示运行截图');
         return;
       }
-      game ??= (await import('./engine.js?v=cinema1')).engine(canvas, $('stick'));
+      game ??= (await import('./engine.js?v=cinema2')).engine(canvas, $('stick'));
       await game.load(key(n), high, pose);
     }
     currentScene = key(n);
@@ -222,7 +222,7 @@ async function exploreWorld(n=1,pose) {
       preview(start.chapter,'WebGL 2 不可用，显示运行截图');
       return;
     }
-    game??=(await import('./engine.js?v=cinema1')).engine(canvas,$('stick'));
+    game??=(await import('./engine.js?v=cinema2')).engine(canvas,$('stick'));
     active=true;
     mode='world';
     chapter=start.chapter;

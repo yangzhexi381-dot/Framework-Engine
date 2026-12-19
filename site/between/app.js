@@ -1,4 +1,4 @@
-import '../cinema.js?v=1';
+import '../cinema.js?v=2';
 import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=valley-route1';
 
 import { createBrowserEmergence } from '../emergence/browser.js?v=2';
@@ -634,7 +634,7 @@ async function startScene() {
   loading = true;
   display('loading', 'Opening the Between…');
   try {
-    const { createScene } = await import('./scene.js?v=cinema1');
+    const { createScene } = await import('./scene.js?v=cinema2');
     scene = createScene({
       sky: climate.value,
       host, stick, low, anomaly:()=>emergence.active(), archiveAnomaly:()=>sfEmergence.active(), invertTouch: () => inverted,

@@ -1,7 +1,7 @@
-import '../../cinema.js?v=1';
+import '../../cinema.js?v=2';
 import * as T from '../vendor/three.module.min.js';
-import { studio } from './art.js?v=cinema1';
-import { alley, bend, fork, reflector } from './rain.js?v=cinema1';
+import { studio } from './art.js?v=cinema2';
+import { alley, bend, fork, reflector } from './rain.js?v=cinema2';
 import { work } from './work.js';
 import { stickVector } from '../joystick.js';
 import { lookAngles } from '../look.js';
@@ -117,7 +117,7 @@ export function engine(canvas, stick) {
     pause(true);
     target = null;
     dispose();
-    const { connectedWorld } = await import('./continuous.js?v=cinema1');
+    const { connectedWorld } = await import('./continuous.js?v=cinema2');
     scene = new T.Scene();
     scene.add(new T.HemisphereLight(0xd9e6ff,0x7b625d,1.14));
     high = quality;

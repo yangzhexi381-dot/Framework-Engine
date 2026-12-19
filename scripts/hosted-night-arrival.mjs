@@ -62,10 +62,13 @@ export function hostedNightArrival(source) {
       vec2 wave=vec2(wobble*(.002+rain*.007), (cracks-.22)*.014);
       vec2 cell=floor(p*1.26);
       float phase=fract(tick*.67+noise(cell));
-      vec2 local=fract(p*1.26)-.5;
+      // Jitter the impact centres and keep the ring inside its cell.
+      vec2 jitter=vec2(noise(cell+12.7),noise(cell-5.3))-.5;
+      vec2 local=fract(p*1.26)-.5-jitter*.28;
       float radius=length(local);
-      float ring=radius-.41*phase;
-      wave+=local*(.006*rain*pools)*sin(ring*98.)*exp(-abs(ring)*42.)*(1.-phase);
+      float ring=radius-.34*phase;
+      float resolved=1.-smoothstep(.013,.052,fwidth(radius));
+      wave+=resolved*local*(.012*rain*pools)*sin(ring*98.)*exp(-abs(ring)*42.)*(1.-phase);
       patchyWet*=1.+.11*grazing*(.5-noise(p*23.));`);
   hook('mix(vec3(gray),r,1.28)', 'mix(vec3(gray),r,1.13)');
   // One inhabited noodle shop in the foreground, rather than repeating the same detail everywhere.

@@ -49,3 +49,36 @@ test('every registered Atlas and Studio renderer has a resolution and material h
     assert.match(read(file),/feCinema\.finish\(/,file);
   }
 });
+
+test('surface data is shared, responds to local skylight and respects authored materials',async()=>{
+  const T=await import('../site/between/vendor/three.module.min.js');
+  const api=boot('?quality=4k');
+  const renderer={
+    capabilities:{maxTextureSize:1024,getMaxAnisotropy:()=>4},
+    getContext:()=>({MAX_VIEWPORT_DIMS:1,MAX_RENDERBUFFER_SIZE:2,
+      getParameter:k=>k===1?[2048,2048]:1024,getExtension:()=>null})
+  };
+  const scene=new T.Scene(),sky=new T.HemisphereLight(0xffdeab,0x523334);
+  const metal=new T.MeshStandardMaterial({metalness:.7}),stone=new T.MeshLambertMaterial();
+  const custom=new T.MeshStandardMaterial(),original=custom.onBeforeCompile=()=>{};
+  scene.add(sky,new T.Mesh(new T.BoxGeometry(),[stone,metal,custom]));
+  api.finish(T,renderer,scene,'valley');
+  const run=m=>{
+    const shader={uniforms:{},vertexShader:'#include <project_vertex>',
+      fragmentShader:'#include <color_fragment>\n#include <normal_fragment_maps>\n#include <opaque_fragment>'};
+    m.onBeforeCompile(shader);
+    return shader;
+  };
+  const a=run(metal),b=run(stone),texture=a.uniforms.feGrain.value;
+  assert.equal(custom.onBeforeCompile,original);
+  assert.equal(texture,b.uniforms.feGrain.value);
+  assert.equal(texture.image.width,512);
+  assert.equal(texture.wrapS,T.RepeatWrapping);
+  assert.equal(a.uniforms.feSky.value,sky.color);
+  assert.match(a.fragmentShader,/feBounce/);
+  assert.doesNotMatch(b.fragmentShader,/feBounce/);
+  assert.ok(texture.image.data.some((v,i)=>i%4===3&&v<220));
+  const count=metal.version;
+  api.finish(T,renderer,scene,'valley');
+  assert.equal(metal.version,count);
+});

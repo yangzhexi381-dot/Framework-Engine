@@ -8,7 +8,7 @@ export function cinemaPage(id,html){
     html=html.replace(from,()=>to);
   }
   const script=summer?'<script>'+readFileSync(new URL('../site/cinema.js',import.meta.url),'utf8')+'</script>':
-    '<script src="../../../cinema.js?v=1"></script>';
+    '<script src="../../../cinema.js?v=2"></script>';
   hook('</head>',script+'</head>');
   const renderer=atlas?'Ft':summer?'s':'t';
   const dims=atlas?'r,e':summer?'M,B':'innerWidth,innerHeight';
@@ -20,6 +20,7 @@ export function cinemaPage(id,html){
   const size='feCinema.ratio('+renderer+','+dims+','+base+','+low+')';
   hook(start+base+end,start+size+end);
   if(atlas){
+    html=html.replace(/(\b(?:floors|railcraft|night-sky|night-haven|valley|last-day)\.js\?v=[\w-]+)/g,"$1&light=2");
     hook('function Fg(){','function Fg(){feCinema.finish(Cu,Ft,cs,xt,Ug);');
     hook('us=new gn(1,1,{depthBuffer:!0})','us=new gn(1,1,feCinema.target(Cu,Ft))');
     hook('if(saved!==null)toggle.checked=saved==="on";','if(saved!==null)toggle.checked=saved==="on";if(feCinema.enabled)toggle.checked=true;');
