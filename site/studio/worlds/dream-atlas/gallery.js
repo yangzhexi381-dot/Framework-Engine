@@ -31,7 +31,7 @@ function fallback() {
 canvas.addEventListener('webglcontextlost', fallback, { once: true });
 try {
   if (!canvas.getContext('webgl2', { alpha: false, antialias: true })) throw new Error('WebGL 2 unavailable');
-  const { mountGateway } = await import('./gateway.js?v=cinema1');
+  const { mountGateway } = await import('./gateway.js?v=cinema-art-2');
   mountGateway(canvas, [...worlds.map(world => world.id === 'train' ? { ...world, launch: trainLink.getAttribute('href') } : world), ...railStops.map(findDream).filter(world => !world.category)]);
 } catch {
   fallback();

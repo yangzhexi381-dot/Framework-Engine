@@ -65,6 +65,37 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
     textures.push(texture);
     return new T.MeshStandardMaterial({color:0xe0d7c4,map:texture,bumpMap:texture,bumpScale:.014,roughness:.57});
   }
+  function pierMasonry() {
+    const courses=40,width=256,height=1280,row=height/courses;
+    const draw=(relief)=>paint(width,height,(ctx)=>{
+      ctx.fillStyle=relief?'#6c6c6c':'#6f6155';
+      ctx.fillRect(0,0,width,height);
+      let seed=398213;
+      const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      for(let r=0;r<courses;r++){
+        const y=r*row;
+        for(let col=-1;col<2;col++){
+          const x=col*128+(r%2)*64, hue=11+rng()*12,sat=17+rng()*12,l=29+rng()*11;
+          ctx.fillStyle=relief?'#b7b7b7':`hsl(${hue} ${sat}% ${l}%)`;
+          ctx.fillRect(x+1,y+2,126,row-3);
+          ctx.fillStyle=relief?'#d4d4d4':'#ceab9039';
+          ctx.fillRect(x+3,y+3,122,relief?row-6:2);
+        }
+      }
+      for(let i=0;i<6500;i++){
+        const x=rng()*width,y=rng()*height;
+        if((y%row)<3||y%row>row-2)continue;
+        ctx.fillStyle=i%2?'#15141328':'#d8cbc61c';
+        ctx.fillRect(x,y,1+rng()*3,1+rng()*2);
+      }
+    });
+    const map=new T.CanvasTexture(draw(false));
+    const bumpMap=new T.CanvasTexture(draw(true));
+    map.colorSpace=T.SRGBColorSpace;map.anisotropy=bumpMap.anisotropy=4;
+    textures.push(map,bumpMap);
+    return new T.MeshStandardMaterial({color:0xffffff,map,bumpMap,bumpScale:.012,roughness:.86});
+  }
+  const pier=pierMasonry();
   const floor = shape(new T.PlaneGeometry(9.98, 12.98), stone(), 0, .004, -15.5);
   floor.rotation.x = -Math.PI / 2;
   // Thin inlays form a T: follow the west entrance under the clock, then north.
@@ -123,7 +154,8 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
   for (const [x, positions] of [[-4.79, [-20.7, -18.36, -12.69, -9.52]],
     [4.79, [-20.7, -17.91, -14.62, -11.32, -9.52]]]) {
     for (const z of positions) {
-      box(x, 2.4, z, .31, 4.8, .5, brick);
+      const column=shape(unit,pier,x,2.4,z);
+      column.scale.set(.31,4.8,.5);column.castShadow=true;
       for (const y of [.18, 1.05, 3.66, 4.55]) box(x, y, z, .39, .14, .61, ivory);
       box(x, 4.8, z, .41, .19, .69, iron);
       blocked.push([x - .23, x + .23, z - .27, z + .27]);
