@@ -1,3 +1,4 @@
+import { cinemaPage } from './hosted-cinema.mjs';
 import { hostedWorld, hostedWorlds } from './hosted-atlas.mjs';
 import { cp, lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -45,7 +46,11 @@ async function build(output) {
     await copyAppTree(path.join(projectRoot, 'site'), staging);
     for (const id of hostedWorlds) {
       const entry = path.join(staging, 'studio/worlds', id, 'index.html');
-      const hosted = hostedWorld(id, await readFile(entry, 'utf8'));
+      const hosted = cinemaPage(id, hostedWorld(id, await readFile(entry, 'utf8')));
+      if (id !== 'dream-atlas') {
+        const legacy = path.join(path.dirname(entry), 'legacy.html');
+        await writeFile(legacy, cinemaPage(id, await readFile(legacy, 'utf8')));
+      }
       await writeFile(entry, hosted);
       if (id === 'dream-atlas') {
         await writeFile(path.join(staging, 'studio/worlds/dream-atlas/lightbound.html'), englishLightbound(hosted));

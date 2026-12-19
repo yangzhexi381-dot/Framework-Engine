@@ -8,6 +8,10 @@ export function hostedCoastalArt(html){
   // only away from pavement and sand, without creating another render pass.
   patch('diffuseColor.rgb*=1.0+(grains-.48)*${st}+(stains-.48)*.22;',`
             diffuseColor.rgb*=1.0+(grains-.48)*\${st}+(stains-.48)*.22;
+            vec2 rockUV=surfacePoint.xz+surfacePoint.y*vec2(.21,.36);
+            float mineral=texture2D(surfaceNoise,rockUV*.59).g-.5;
+            float closeUp=1.-smoothstep(7.,29.,distance(cameraPosition,surfacePoint));
+            diffuseColor.rgb*=1.+closeUp*mineral*.18;
             float terrace=smoothstep(3.2,13.,surfacePoint.y)*(1.-step(.6,\${Ot}));
             float strata=sin(surfacePoint.y*1.8+surfacePoint.x*.06+stains*5.);
             float scrub=texture2D(surfaceNoise,surfacePoint.xz*vec2(.055,.16)).r;

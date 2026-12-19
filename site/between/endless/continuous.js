@@ -1,17 +1,17 @@
 import * as T from '../vendor/three.module.min.js';
-import { studio } from './art.js';
+import { studio } from './art.js?v=cinema1';
 import { interior } from './inside.js';
-import { alley, bend, fork } from './rain.js';
+import { alley, bend, fork } from './rain.js?v=cinema1';
 import { sections, passages, guide, at, canWalk } from './world-layout.js';
 
 export function connectedWorld(scene, high) {
-  const collision={}, chunks=[];
+  const collision={}, chunks=[], maps={};
   for(const section of sections) {
     if (section.id==='backstage') continue; // built with theatre, common doorway
     const group=new T.Group();
     group.position.z=section.origin;
     group.fog=new T.Fog(0x35475f,8,80); // the road animation authors its own hue
-    const kit=studio(group,high);
+    const kit=studio(group,high,maps);
     kit.connected=true;
     const blocks=[];
     const wet=section.id==='alley'||section.id==='roads';
@@ -38,7 +38,7 @@ export function connectedWorld(scene, high) {
     chunks.push({section,group,tick,localCamera});
     scene.add(group);
   }
-  const seams=studio(scene, false);
+  const seams=studio(scene, false,maps);
   for(const path of passages) {
     const sample=12,height=2.81;
     for(let i=0;i<sample;i++) {

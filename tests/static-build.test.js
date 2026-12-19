@@ -1,3 +1,4 @@
+import { cinemaPage } from '../scripts/hosted-cinema.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
@@ -64,8 +65,8 @@ test('static build preserves the demo route and local module graph without publi
     assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 26000,
       'hosted mode stays compact without image downloads');
     const craft = await readFile(path.join(output, 'studio/worlds/dream-atlas/railcraft.js'), 'utf8');
-    assert.match(atlas, /railcraft\.js\?v=1/);
-    assert.match(train, /railcraft\.js\?v=1/);
+    assert.match(atlas, /railcraft\.js\?v=2/);
+    assert.match(train, /railcraft\.js\?v=2/);
     assert.match(craft, /window\.feCraftRail/);
     assert.doesNotMatch(atlasOriginal, /railcraft\.js/);
     const summerPath = 'studio/worlds/last-summer';
@@ -73,7 +74,7 @@ test('static build preserves the demo route and local module graph without publi
     assert.match(summer, /float terrace=smoothstep/);
     assert.match(summer, /const rows=Math.min\(5,Math.ceil\(Ke/);
     assert.deepEqual(await readFile(path.join(output, summerPath, 'legacy.html')),
-      await readFile(path.join(projectRoot, 'site', summerPath, 'legacy.html')));
+      Buffer.from(cinemaPage('last-summer',await readFile(path.join(projectRoot, 'site', summerPath, 'legacy.html'),'utf8'))));
     const citySource = path.join('studio/worlds/two-seventeen', 'index.html');
     const cityHosted = await readFile(path.join(output, citySource), 'utf8');
     assert.match(cityHosted, /lightbound-east-quay/);
@@ -81,7 +82,7 @@ test('static build preserves the demo route and local module graph without publi
     assert.match(cityHosted, /float canopyShelter/);
     assert.match(cityHosted, /const noodle=S\.name/);
     const legacy = path.join('studio/worlds/two-seventeen', 'legacy.html');
-    assert.deepEqual(await readFile(path.join(output, legacy)), await readFile(path.join(projectRoot, 'site', legacy)));
+    assert.deepEqual(await readFile(path.join(output, legacy)), Buffer.from(cinemaPage('two-seventeen',await readFile(path.join(projectRoot, 'site', legacy),'utf8'))));
     for (const name of ['story.html']) {
       assert.ok(rootPage.includes(`href="./playground/${name}"`));
       const relativePath = path.join('playground', name);

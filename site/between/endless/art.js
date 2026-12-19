@@ -7,8 +7,11 @@ export function seeded(seed = 761) {
 export function paint(type) {
   const r = seeded(),
     canvas = document.createElement('canvas');
-  const N = (canvas.width = canvas.height = type === 'sky' ? 1024 : 512);
+  const N = type === 'sky' ? 1024 : 512;
+  const factor=globalThis.feCinema?.enabled&&['sky','poster','wood','stone'].includes(type)?2:1;
+  canvas.width=canvas.height=N*factor;
   const c = canvas.getContext('2d');
+  c.scale(factor,factor);
   function rect(x, y, w, h, color) {
     c.fillStyle = color;
     c.fillRect(x, y, w, h);
@@ -102,16 +105,16 @@ function leafBlade() {
   g.computeVertexNormals();
   return g;
 }
-export function studio(scene, high) {
-  const maps = {},
+export function studio(scene, high, maps = {}) {
+  const
     mats = {},
     groups = new Map(),
     r = seeded();
   const geo = {
     box: new T.BoxGeometry(),
-    round: new T.CylinderGeometry(0.5, 0.5, 1, 20),
+    round: new T.CylinderGeometry(0.5, 0.5, 1, high ? 32 : 20),
     taper: new T.CylinderGeometry(0.23, 0.5, 1, 12),
-    ball: new T.SphereGeometry(0.5, 16, 10),
+    ball: new T.SphereGeometry(0.5, high ? 24 : 16, high ? 16 : 10),
     leaf: leafBlade(),
     plane: new T.PlaneGeometry(),
   };

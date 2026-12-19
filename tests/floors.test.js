@@ -35,7 +35,7 @@ test('atrium blocks the void and dais but leaves the central landing open',()=>{
 test('hosted hall keeps the original stair controller, saves and classic branch',()=>{
   const src=read('index.html'),html=hostedAtlas(src);
   assert.ok(!src.includes('floors.js'));
-  for(const anchor of ['floors.js?v=1','hall.sync(O)','hall.update(time,Y)','hall?null:classic()','canSave:()=>!j,save:()=>({level:z})'])assert.ok(html.includes(anchor),anchor);
+  for(const anchor of ['floors.js?v=2','hall.sync(O)','hall.update(time,Y)','hall?null:classic()','canSave:()=>!j,save:()=>({level:z})'])assert.ok(html.includes(anchor),anchor);
 });
 test('hosted spiral climbs beyond both pools, descends and restores the train exit',()=>{
   const html=hostedAtlas(read('index.html'));

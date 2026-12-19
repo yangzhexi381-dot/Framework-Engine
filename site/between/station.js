@@ -40,7 +40,8 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
   function stone() {
     let seed = 908;
     const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
-    const art = paint(256, 256, (ctx) => {
+    const art = paint(1024, 1024, (ctx) => {
+      ctx.scale(4,4);
       ctx.fillStyle = '#776d5e'; ctx.fillRect(0, 0, 256, 256);
       for (let row = 0; row < 4; row++) for (let col = -1; col < 4; col++) {
         const x = 64 * col + (row % 2) * 32;
@@ -57,11 +58,12 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
       }
     });
     const texture = new T.CanvasTexture(art);
+    texture.anisotropy=4;
     texture.colorSpace = T.SRGBColorSpace;
     texture.wrapS = texture.wrapT = T.RepeatWrapping;
     texture.repeat.set(4, 5);
     textures.push(texture);
-    return new T.MeshLambertMaterial({ color: 0xe0d7c4, map: texture });
+    return new T.MeshStandardMaterial({color:0xe0d7c4,map:texture,bumpMap:texture,bumpScale:.014,roughness:.57});
   }
   const floor = shape(new T.PlaneGeometry(9.98, 12.98), stone(), 0, .004, -15.5);
   floor.rotation.x = -Math.PI / 2;

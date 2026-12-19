@@ -2,9 +2,9 @@ import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
-import { buildStation, stationSigns } from './station.js?v=valley-route1';
-import { buildInstitute } from './institute.js?v=1';
-import { buildStreet, batchSolids } from './street.js?v=52';
+import { buildStation, stationSigns } from './station.js?v=cinema1';
+import { buildInstitute } from './institute.js?v=cinema1';
+import { buildStreet, batchSolids } from './street.js?v=cinema1';
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
 const trim = 0x495b51;
@@ -34,7 +34,9 @@ export function buildArchitecture(scene) {
   function material(color, opacity = 1) {
     const id = `${color}-${opacity}`;
     if (!materials.has(id)) {
-      materials.set(id, new THREE.MeshLambertMaterial({
+      materials.set(id, new THREE.MeshStandardMaterial({
+        roughness: opacity<1 ? .18 : color===trim ? .39 : color===timber||color===darkWood ? .61 : .83,
+        metalness:color===trim ? .42 : .015,
         color, opacity, transparent: opacity !== 1, depthWrite: opacity === 1
       }));
     }
@@ -276,13 +278,43 @@ export function buildArchitecture(scene) {
     blocked.push([x - w, x + w, z - d, z + d]);
   }
 
-  const foliage = new THREE.IcosahedronGeometry(1, 1);
-  const trunk = new THREE.CylinderGeometry(0.10, 0.18, 1, 7);
+  const foliage = new THREE.IcosahedronGeometry(1, 2);
+  const trunk = new THREE.CylinderGeometry(0.10, 0.18, 1, 14);
   const shades = [0x4d6951, 0x69886a, 0x7f9171, 0x567561, 0x8b9d77];
   let seed = 371;
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
+  }
+  // Folded leaf pairs break up the crowns without a draw call per branch.
+  const tips=[];
+  function dressCrown(mesh,angle){
+    for(let j=0;j<52;j++){
+      const y=1-2*(j+.5)/52,phi=angle+2.39996*j;
+      const f=Math.sqrt(1-y*y),r=1.01+.117*Math.sin(j*17.7);
+      const at=new THREE.Vector3(f*Math.cos(phi),y,f*Math.sin(phi)).multiply(mesh.scale)
+        .multiplyScalar(r).add(mesh.position);
+      tips.push({at,phi,y,size:.13*mesh.scale.x*(1.2+.44*Math.cos(j*11.3))});
+    }
+  }
+  function finishTrees(){
+    const blade=new THREE.BufferGeometry();
+    blade.setAttribute('position',new THREE.Float32BufferAttribute([
+      0,0,0, .54,.18,.32, 1,.28,0, .51,.12,-.33, .54,.31,0
+    ],3));
+    blade.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);blade.computeVertexNormals();
+    const mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});
+    const leaves=new THREE.InstancedMesh(blade,mat,tips.length*2);
+    const obj=new THREE.Object3D(),tint=new THREE.Color();
+    tips.forEach(({at,phi,y,size},i)=>{
+      for(let k=0;k<2;k++){
+        obj.position.copy(at);obj.rotation.set(.4*Math.cos(phi),-phi+(k?-.57:.57),.57*y,'YXZ');
+        obj.scale.setScalar(size*(k?1.35:1.75));obj.updateMatrix();
+        leaves.setMatrixAt(i*2+k,obj.matrix);
+        leaves.setColorAt(i*2+k,tint.setHex(shades[(i+k)%5]).multiplyScalar(.99+.44*y));
+      }
+    });
+    scene.add(leaves);
   }
   function tree(x, z, height, inRoom = false) {
     if (inRoom) {
@@ -300,6 +332,7 @@ export function buildArchitecture(scene) {
       leaves.scale.setScalar(height * (0.19 + random() * 0.07));
       leaves.scale.y *= 1.4;
       leaves.rotation.y = angle;
+      dressCrown(leaves,angle);
     }
   }
 
@@ -461,6 +494,7 @@ export function buildArchitecture(scene) {
   tree(8.7, 7.5, 3.4, true);
   tree(15.85, 2.03, 2.1, true);
   tree(-22.7, 1.8, 2.2, true);
+  finishTrees();
   bench(5.8, 5.7, 2.8);
   bench(-21, 0, 2.8);
   box(0, -0.45, 0, 180, 0.34, 180, 0x82957b);

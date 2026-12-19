@@ -52,7 +52,7 @@
       const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
     }
     // Orthographic pools of light, broken by the window mullions and leaves.
-    const tile=paint(1024,1536,(ctx,w,h)=>{
+    const tile=paint(1536,2048,(ctx,w,h)=>{
       ctx.scale(w/15,h/24);ctx.translate(7.5,10);
       const wash=ctx.createLinearGradient(-7.5,0,7.5,0);
       for(const [x,c] of [[0,'#8eaaa4'],[.11,'#dbe2d9'],[.4,'#bccdc9'],[.87,'#abbcba'],[1,'#7c918c']])wash.addColorStop(x,c);
@@ -78,6 +78,16 @@
         ctx.fillStyle=ao;ctx.fillRect(x-r,z-r,r*2,r*2);
       }
       for(let i=0;i<55000;i++){ctx.fillStyle=i%2?'#ffffff21':'#3a645a18';ctx.fillRect(rnd()*15-7.5,rnd()*24-10,.022,.022)}
+      // Angular stone aggregate gives highlights and shadows different detail at close range.
+      let grit=93453;
+      const chip=()=>((grit=Math.imul(grit,1664525)+1013904223>>>0)/4294967296);
+      const stones=['#344c4560','#65574a39','#fffae78c','#516b603e','#e9e5cf9c'];
+      for(let i=0;i<12700;i++){
+        const x=chip()*15-7.5,z=chip()*24-10,size=.009+.044*chip()**2;
+        ctx.fillStyle=stones[i%stones.length];
+        ctx.beginPath();ctx.moveTo(x-size,z);ctx.lineTo(x+.15*size,z-size);
+        ctx.lineTo(x+size,z+.28*size);ctx.lineTo(x+.24*size,z+.84*size);ctx.fill();
+      }
     });
     const terrazzo=new T.MeshPhongMaterial({map:tile,shininess:26,specular:'#5e6c6c'});
     const slab=new T.Shape();slab.moveTo(-7.5,-10);slab.lineTo(7.5,-10);slab.lineTo(7.5,14);slab.lineTo(-7.5,14);slab.closePath();
@@ -118,6 +128,8 @@
         const z=-8+4*j;
         shape(spandrel,ivory,-7.57,y+1.88,z,1,1,1,pi/2);
         box(stone,-7.45,y+.14,z,.52,.3,4);
+        box('#dae2d7',-7.4,y+.312,z,.53,.045,3.94);
+        box(bronze,-7.126,y+.292,z,.024,.027,3.89);
         box(ivory,-7.43,y+1.7,z-2,.54,3.44,.32);
         box(jade,-7.41,y+1.88,z,.08,.048,3.76);
         for(const a of [-.65,.65])box(iron,-7.42,y+1.69,z+a,.066,2.84,.047);
@@ -130,9 +142,17 @@
         box(iron,7.31,y+1.22,z,.16,2.49,1.54);
         box(jade,7.2,y+1.19,z,.09,2.31,1.36);
         box('#b2c8bf',7.14,y+1.65,z,.052,.85,1.04);
+        box('#d7d2bb',7.11,y+.68,z,.024,.71,1.04);
+        for(const offset of [-.52,.52]){
+          box(bronze,7.083,y+1.66,z+offset,.028,.88,.019);
+          box('#54766e',7.084,y+.68,z+offset,.022,.75,.027);
+        }
+        for(const h of [1.225,1.65,2.075])box(bronze,7.083,y+h,z,.028,.022,1.04);
+        for(const h of [.305,1.055])box('#54766e',7.084,y+h,z,.022,.027,1.04);
         box(bronze,7.07,y+.96,z+.49,.13,.047,.17);
         box(bronze,7.045,y+2.06,z-1.71,.15,.88,.19);
         box('#fff1c7',6.96,y+2.06,z-1.71,.08,.72,.15,0,lit);
+        for(const h of [1.70,2.42])box(bronze,6.911,y+h,z-1.71,.04,.023,.18);
       }
       for(let j=-2;j<=2;j++){
         shape(spandrel,ivory,j*3,y+1.88,-10,.81);
@@ -150,6 +170,7 @@
       for(let i=0;i<steps;i++){
         const a=tau*i/steps,b=tau*(i+1)/steps,h=y+i*H/steps;
         shape(tread,'#d4d6cd',0,h-.14,axis,1,1,1,a-pi/2);
+        rod(helixPoint(a-pi/steps,2.18,h+.003),helixPoint(a-pi/steps,3.77,h+.003),.011,'#997e5d',cube);
         for(const r of [2.2,3.75]){
           const pt=helixPoint(a,r,h+1);
           rod(helixPoint(a,r,h),pt,.032,iron,cube);

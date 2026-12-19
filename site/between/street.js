@@ -7,7 +7,7 @@ export function batchSolids(parent, ...geometries) {
     if (
       !geometries.includes(mesh.geometry) ||
       mesh.material.transparent ||
-      !mesh.material.isMeshLambertMaterial
+      !(mesh.material.isMeshLambertMaterial || mesh.material.isMeshStandardMaterial)
     )
       continue;
     // A single city-wide bounding sphere defeats Three's frustum culling.
@@ -16,6 +16,7 @@ export function batchSolids(parent, ...geometries) {
       Math.floor(mesh.position.x / cell),
       Math.floor(mesh.position.z / cell),
       mesh.geometry.id,
+      mesh.material.type, mesh.material.roughness, mesh.material.metalness,
       mesh.material.map?.id,
       mesh.material.emissive.getHex(),
       mesh.castShadow
@@ -600,9 +601,22 @@ export function buildStreet({ scene, blocked, textures, light, sky }) {
       depthWrite: false,
       uniforms: { top: { value: new T.Color() }, bottom: { value: new T.Color() } },
       vertexShader:
-        'varying float altitude; void main(){altitude=normal.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform vec3 top,bottom; varying float altitude;
-      void main(){gl_FragColor=vec4(mix(bottom,top,smoothstep(0.,.8,altitude)),1.);
+        'varying vec3 ray; void main(){ray=position;gl_Position=(projectionMatrix*viewMatrix*vec4(position,0.)).xyww;}',
+      fragmentShader: `uniform vec3 top,bottom; varying vec3 ray;
+      float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.00583))));}
+      float cloud(vec2 p){
+        vec2 a=floor(p),u=smoothstep(0.,1.,fract(p));
+        return mix(mix(hash(a),hash(a+vec2(1,0)),u.x),mix(hash(a+vec2(0,1)),hash(a+1.),u.x),u.y);
+      }
+      void main(){
+        vec3 d=normalize(ray);
+        vec2 p=d.xz*vec2(2.,4.)/max(.09,d.y+.08);
+        float n=cloud(p)*.49+cloud(p*2.2)*.28+cloud(p*5.3)*.15+cloud(p*13.)*.08;
+        float sun=max(0.,dot(d,normalize(vec3(-10.,36.,12.))));
+        vec3 c=mix(bottom,top,smoothstep(0.,.8,d.y));
+        c+=vec3(1.,.74,.48)*(pow(sun,16.)*.43+pow(sun,500.)*1.6);
+        c=mix(c,bottom*1.24,smoothstep(.49,.73,n)*smoothstep(.02,.16,d.y)*.48);
+        gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`

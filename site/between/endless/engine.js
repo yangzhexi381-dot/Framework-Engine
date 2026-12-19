@@ -1,6 +1,7 @@
+import '../../cinema.js?v=1';
 import * as T from '../vendor/three.module.min.js';
-import { studio } from './art.js';
-import { alley, bend, fork, reflector } from './rain.js';
+import { studio } from './art.js?v=cinema1';
+import { alley, bend, fork, reflector } from './rain.js?v=cinema1';
 import { work } from './work.js';
 import { stickVector } from '../joystick.js';
 import { lookAngles } from '../look.js';
@@ -38,7 +39,7 @@ export function engine(canvas, stick) {
     pitch = zone === 'bar' ? 0.17 : -0.035;
   }
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, high ? 1.55 : 0.86));
+    renderer.setPixelRatio(feCinema.ratio(renderer,innerWidth,innerHeight,Math.min(devicePixelRatio,high?1.8:.86),!high));
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -116,7 +117,7 @@ export function engine(canvas, stick) {
     pause(true);
     target = null;
     dispose();
-    const { connectedWorld } = await import('./continuous.js');
+    const { connectedWorld } = await import('./continuous.js?v=cinema1');
     scene = new T.Scene();
     scene.add(new T.HemisphereLight(0xd9e6ff,0x7b625d,1.14));
     high = quality;
@@ -163,6 +164,7 @@ export function engine(canvas, stick) {
       animate?.(camera, clock);
       water?.update(clock);
     }
+    feCinema.finish(T,renderer,scene,zone,resize);
     renderer.render(scene, camera);
   }
   let target = null;

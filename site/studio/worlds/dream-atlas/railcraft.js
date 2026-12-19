@@ -1,6 +1,93 @@
-// Lightbound carriage materials and fixture batches.
+// Lightbound carriage fixtures and the distant view beyond the windows.
 (()=>{
   'use strict';
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  const nightSky=`
+    uniform vec4 trainCosmos;
+    vec3 railRotate(vec3 ray,float angle){
+      float c=cos(angle),s=sin(angle);
+      return vec3(mat2(c,-s,s,c)*ray.xz,ray.y).xzy;
+    }
+    vec3 railStars(vec3 ray,float detail,float abundance,float phase){
+      vec2 sky=vec2(atan(ray.z,ray.x),asin(clamp(ray.y,-1.,1.)))*detail;
+      vec2 cell=floor(sky);
+      vec2 p=fract(sky)-vec2(.19+.62*valleyHash(cell+8.3),.19+.62*valleyHash(cell-4.7));
+      float kind=valleyHash(cell);
+      float size=mix(.017,.092,pow(valleyHash(cell+37.1),3.));
+      float px=clamp(length(fwidth(sky)),.008,.36);
+      float body=1.-smoothstep(max(0.,size-px*.4),size+px*.55,length(p));
+      float magnitude=valleyHash(cell-21.6);
+      float glow=exp(-length(p)*27.)*smoothstep(.89,1.,magnitude);
+      vec3 tint=mix(vec3(1.,.66,.37),vec3(.57,.74,1.),valleyHash(cell+61.9));
+      return tint*(body+glow*.48)*step(1.-abundance,kind)*(.3+1.1*magnitude*magnitude)
+        *min(1.,size*2./px)*(.93+.07*cos(phase+kind*53.));
+    }
+    vec3 railPlanet(vec3 ray,vec3 sky){
+      const vec3 center=vec3(.977,.198,-.078);
+      vec2 p=vec2(dot(ray,vec3(.079,0.,.997)),dot(ray,vec3(-.197,.98,.016)))/.055;
+      float d=length(p);
+      float width=clamp(fwidth(d),.001,.06);
+      if(dot(ray,center)<.975)return sky;
+      float ring=length(vec2(p.x+p.y*.31,p.y*3.5));
+      float belt=smoothstep(1.27,1.31,ring)*(1.-smoothstep(1.94,1.99,ring));
+      float seams=.45+.55*valleyNoise(vec2(ring*22.,2.));
+      belt*=seams*(.23+.77*smoothstep(.025,.055,abs(ring-1.57)));
+      vec3 rings=vec3(.34,.27,.21)*belt;
+      sky+=rings;
+      vec3 normal=vec3(p,sqrt(max(0.,1.-d*d)));
+      float sun=smoothstep(-.14,.68,dot(normal,vec3(-.78,.32,.49)));
+      float lat=dot(normal,vec3(.29,.92,.15));
+      float swirls=valleyNoise(vec2(p.x*8.,lat*21.));
+      float bands=.56+.22*sin(lat*29.+swirls*2.4)+.12*cos(lat*79.);
+      vec3 surface=vec3(.014,.015,.030)+bands*sun*vec3(.84,.58,.38);
+      surface+=vec3(.23,.26,.38)*sun*pow(min(1.,d),11.);
+      return mix(sky,surface+rings*step(p.y,0.),1.-smoothstep(1.-width,1.+width,d));
+    }
+    vec3 railGalaxy(vec3 ray){
+      vec3 farRay=railRotate(ray,trainCosmos.y*.36);
+      vec3 midRay=railRotate(ray,trainCosmos.y*.71);
+      vec3 closeRay=railRotate(ray,trainCosmos.y);
+      float lon=dot(midRay,vec3(.61,.08,.79));
+      float lat=dot(midRay,vec3(-.24,.96,.13));
+      vec2 p=vec2(lon,lat);
+      float cloud=valleyNoise(p*5.)*.53+valleyNoise(p*13.+7.2)*.27+
+        valleyNoise(p*31.-3.7)*.13+valleyNoise(p*71.+19.3)*.07;
+      float spine=lat-.09*sin(lon*3.2)+.06;
+      float band=exp(-spine*spine*25.)*(.26+.90*cloud);
+      float fissure=(spine+.034+.02*sin(lon*19.))*22.;
+      float dust=exp(-fissure*fissure);
+      float lane=1.-dust*smoothstep(.39,.68,cloud)*.81;
+      float weave=valleyNoise(vec2(lon*24.,spine*126.)+cloud*2.);
+      float knots=smoothstep(.44,.72,cloud)*band*lane*(.50+.50*weave);
+      vec3 rgb=vec3(.009,.013,.032)+vec3(.028,.050,.122)*band*lane;
+      rgb+=mix(vec3(.11,.046,.16),vec3(.27,.17,.10),smoothstep(.19,.8,lon))*knots;
+      rgb+=.55*railStars(farRay,293.,.055+band*.13,0.);
+      rgb+=railStars(midRay,113.,.049+band*.033,trainCosmos.z);
+      return railPlanet(closeRay,rgb);
+    }
+  `;
+  window.feRailSky=function(scene,mesh){
+    const material=mesh.material;
+    const sky=material.uniforms.trainCosmos={value:material.uniforms.face.value.clone()};
+    sky.value.set(0,0,0);
+    material.fragmentShader=material.fragmentShader.replace('void main(){',nightSky+'\nvoid main(){').replace('gl_FragColor=vec4(sky,1.);',`
+      if(trainCosmos.x>.001){
+        float air=smoothstep(-.10,.20,d.y);
+        sky=mix(sky,railGalaxy(d),trainCosmos.x*air${material.fragmentShader.includes('uniform vec4 lakeEcho;')?'*(1.-lakeEcho.x*.65)':''});
+      }
+      gl_FragColor=vec4(sky,1.);`);
+    // The sky is behind opaque objects. Let their depth reject covered pixels.
+    mesh.renderOrder=5;
+    scene.userData.railSky=(route,duration)=>{
+      const dark=1-Math.max(0,Math.min(1,1.1+Math.sin((route.hour-6)*Math.PI/12)*4.8));
+      const transit=route.moving?Math.max(0,Math.min(1,(route.phase-.6)/2.3,(duration-.45-route.phase)/2.2)):0;
+      const blend=transit*transit*(3-2*transit);
+      // The near, middle and far coefficients repeat together after 100 turns.
+      const phase=route.distance*.0028%(Math.PI*200);
+      const sparkle=route.time*.56%(Math.PI*2);
+      sky.value.set(dark*.96+blend*(1-dark),reducedMotion.matches?0:phase,reducedMotion.matches?0:sparkle);
+    };
+  };
   window.feCraftRail=function(r,scene,{feFilmMask,feFilmQuads,feDreamInstances,feFilmRound}){
     const shadows=[], light=[], upper=[], panels=[], spread=[], metal=[], pockets=[], slips=[], racks=[], bags=[], bagTrim=[], piping=[], nets=[];
     // Curved roof reads as the shell of a carriage, not a rectangular tunnel.

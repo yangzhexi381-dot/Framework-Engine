@@ -7,7 +7,7 @@ const filmGrade = `
         if(film>0.){
           vec3 base=texture2D(image,point).rgb;
           // Suppress subpixel foliage shimmer only at high-contrast edges.
-          if((film>1.5||cityEdges)&&radius<=.01){
+          if(radius<=.01){
             vec2 delta=texel*.56;
             vec3 nw=texture2D(image,point-delta).rgb;
             vec3 se=texture2D(image,point+delta).rgb;
@@ -22,12 +22,12 @@ const filmGrade = `
           for(int j=0;j<4;j++){
             float angle=float(j)*1.570796+.785398;
             vec2 axis=vec2(cos(angle),sin(angle));
-            vec2 nearPoint=clamp(point+axis*texel*3.,0.,1.);
+            vec2 nearPoint=clamp(point+axis*texel*clamp(0.006/texel.y,3.,12.),0.,1.);
             float k=texture2D(depth,nearPoint).x;
             float neighbor=.075*farPlane/(farPlane-k*(farPlane-.075));
             float gap=d-neighbor;
             contact+=smoothstep(.038,.19,gap)*(1.-smoothstep(.27,.86,gap));
-            vec3 light=texture2D(image,clamp(point+axis*texel*10.,0.,1.)).rgb;
+            vec3 light=texture2D(image,clamp(point+axis*texel*clamp(.012/texel.y,8.,24.),0.,1.)).rgb;
             glow+=light*smoothstep(.68,1.,max(light.r,max(light.g,light.b)));
           }
           float lum=dot(base,vec3(.2126,.7152,.0722));
@@ -232,7 +232,7 @@ export function hostedAtlasFilm(source) {
   patch('farPlane:{value:360}},vertexShader:', 'farPlane:{value:360},film:{value:0},cityEdges:{value:false},shadowTint:{value:new Cu.Vector3(1,1,1)},lightTint:{value:new Cu.Vector3(1,1,1)}},vertexShader:');
   patch('uniform float focus,strength,farPlane;', 'uniform float focus,strength,farPlane,film; uniform bool cityEdges; uniform vec3 shadowTint,lightTint;');
   patch('vec4 c=texture2D(image,point)*.24;', 'vec4 c=texture2D(image,point);if(radius>.01){c*=.24;');
-  patch('gl_FragColor=c;\n        #include <tonemapping_fragment>', '}'+filmGrade+'\n        gl_FragColor=c;\n        #include <tonemapping_fragment>');
+  patch('gl_FragColor=c;\n        #include <tonemapping_fragment>', '}'+filmGrade.replace(/^[ \t]+/gm,'').replace(/\/\/[^\n]*/g,'')+'\n        gl_FragColor=c;\n        #include <tonemapping_fragment>');
   patch('function Fg(){hn&&Number(we("aperture").value)>0?(Ra.uniforms.focus.value=Number(we("focus").value),Ra.uniforms.strength.value=Number(we("aperture").value),Ra.uniforms.farPlane.value=St.far,Ft.setRenderTarget(us),Ft.render(cs,St),Ft.setRenderTarget(null),Ft.render(ff,mf)):Ft.render(cs,St)}',
     `function Fg(){
       const aperture=hn?Number(we("aperture").value):0;
@@ -254,7 +254,7 @@ export function hostedAtlasFilm(source) {
   patch('O!==se&&(se=O,D.forEach','O!==se&&(se=O,hall?hall.sync(O):D.forEach');
   patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,update:(dt,time)=>hall&&hall.update(time,Y),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
   patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
-  patch('<script>/* Three.js','<script src="./floors.js?v=1"> </script><script>/* Three.js');
-  patch('<script>/* Three.js','<script src="./railcraft.js?v=1"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./floors.js?v=2"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./railcraft.js?v=2"></script><script>/* Three.js');
   return hostedLastDay(hostedNightCity(hostedValley(html)));
 }

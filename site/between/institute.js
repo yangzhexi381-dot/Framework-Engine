@@ -15,8 +15,8 @@ export function buildInstitute({scene,box,shape,material,blocked}) {
   const ink = lit(0xa3ced5);
   const soft = lit(0xd1ebf0);
   const haze = new T.MeshBasicMaterial({color:0x94d5e5,transparent:true,opacity:.15,depthWrite:false,side:T.DoubleSide});
-  const thinGlass = new T.MeshBasicMaterial({color:0xc2e4e9,transparent:true,opacity:.26,depthWrite:false,side:T.DoubleSide});
-  const ring = new T.TorusGeometry(1,.055,6,32);
+  const thinGlass = new T.MeshStandardMaterial({roughness:.11,metalness:.06,color:0xc2e4e9,transparent:true,opacity:.26,depthWrite:false,side:T.DoubleSide});
+  const ring = new T.TorusGeometry(1,.055,12,64);
   ring.rotateX(-Math.PI/2);
   const labels = new T.CanvasTexture(makeLabels());
   labels.colorSpace=T.SRGBColorSpace;
@@ -46,7 +46,7 @@ export function buildInstitute({scene,box,shape,material,blocked}) {
   }
 
   function beaker(x,y,z,warm) {
-    const body=round(new T.CylinderGeometry(.244,.211,.54,32,1,true),thinGlass,x,y+.27,z);
+    const body=round(new T.CylinderGeometry(.244,.211,.54,64,1,true),thinGlass,x,y+.27,z);
     body.name='Institute · fluorescent beaker';
     round(ring,soft,x,y+.542,z).scale.set(.24,.18,.24);
     round(ring,thinGlass,x,y+.020,z).scale.set(.21,.25,.21);
@@ -64,7 +64,7 @@ export function buildInstitute({scene,box,shape,material,blocked}) {
 
   block(22.04,1.07,2.30,1.36,.16,.53,0x25485e);
   block(22.04,1.34,2.30,1.39,.052,.52,0x3e7d9f);
-  const tube = new T.CylinderGeometry(.065,.055,.50,16,1,true);
+  const tube = new T.CylinderGeometry(.065,.055,.50,32,1,true);
   const purple = new T.MeshStandardMaterial({color:0xa263b6,emissive:0x5e3574,emissiveIntensity:.16,roughness:.38});
   const liquid=new T.CylinderGeometry(.051,.049,.15,12);
   const cap=new T.CylinderGeometry(.075,.075,.069,12);
@@ -86,8 +86,9 @@ export function buildInstitute({scene,box,shape,material,blocked}) {
 
 function makeLabels(){
   const canvas=document.createElement('canvas');
-  canvas.width=192;canvas.height=280;
+  canvas.width=576;canvas.height=840;
   const ctx=canvas.getContext('2d');
+  ctx.scale(3,3);
   ctx.strokeStyle='#f4f4dc';
   ctx.fillStyle='#f4f4dc';
   ctx.font='21px monospace';
