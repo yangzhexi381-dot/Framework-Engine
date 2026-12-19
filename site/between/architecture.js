@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
-import { buildStation, stationSigns } from './station.js?v=cinema1';
+import { buildStation, stationSigns } from './station.js?v=cinema-art-2';
 import { buildInstitute } from './institute.js?v=cinema1';
 import { buildStreet, batchSolids } from './street.js?v=cinema1';
 const white = 0xe1e3dc;
@@ -156,6 +156,45 @@ export function buildArchitecture(scene) {
     slice(middle, bottom, length, 0.12, 0.24, trim);
   }
 
+  function interiorSurface(id) {
+    const wood=id==='archive', width=1024,height=1024;
+    let seed=wood?87249:67405;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const canvas=()=>Object.assign(document.createElement('canvas'),{width,height});
+    const colorCanvas=canvas(),heightCanvas=canvas();
+    const c=colorCanvas.getContext('2d'),h=heightCanvas.getContext('2d');
+    c.fillStyle=wood?'#79624b':'#868d8b';c.fillRect(0,0,width,height);
+    h.fillStyle='#888888';h.fillRect(0,0,width,height);
+    const across=wood?12:4, along=wood?3:4;
+    for(let x=0;x<across;x++)for(let y=-1;y<along;y++){
+      const w=width/across,d=height/along,u=x*w,v=(y+(wood?x%3/3:0))*d;
+      const light=(wood?52:68)+rand()*(wood?8:6);
+      c.fillStyle=wood?`hsl(32 25% ${light}%)`:`hsl(164 6% ${light}%)`;
+      c.fillRect(u+1,v+1,w-2,d-2);
+      h.fillStyle='#b5b5b5';h.fillRect(u+1,v+1,w-2,d-2);
+      h.fillStyle='#cacaca';h.fillRect(u+3,v+3,w-6,d-6);
+      if(wood)for(let k=0;k<24;k++){
+        const xx=u+3+rand()*(w-6),amp=(rand()-.5)*3,yy=v+3+rand()*d*.24;
+        const len=d*(.28+rand()*.65);
+        c.strokeStyle=k%5?'#50362529':'#f7df9e4a';c.lineWidth=.45+rand()*1.75;
+        c.beginPath();c.moveTo(xx,yy);
+        c.bezierCurveTo(xx+amp,yy+len*.3,xx-amp,yy+len*.58,xx+amp*.5,yy+len);c.stroke();
+      }
+    }
+    for(let i=0;i<(wood?2200:12000);i++){
+      const x=rand()*width,y=rand()*height,r=rand();
+      c.fillStyle=i%3===0?'#f1efdd40':i%3===1?'#29373538':'#ad8d6741';
+      c.beginPath();c.ellipse(x,y, .39+r*(wood?1.1:2),.26+r,rand()*Math.PI,0,Math.PI*2);c.fill();
+    }
+    const map=new THREE.CanvasTexture(colorCanvas),bumpMap=new THREE.CanvasTexture(heightCanvas);
+    map.colorSpace=THREE.SRGBColorSpace;
+    for(const texture of [map,bumpMap]){
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      texture.repeat.set(wood?5:3,wood?3:2);texture.anisotropy=4;textures.push(texture);
+    }
+    return new THREE.MeshStandardMaterial({map,bumpMap,bumpScale:wood?.007:.013,roughness:wood?.64:.74});
+  }
+
   function createRoom(id, { floor: [left, right, north, south] }) {
     const hall = id === 'threshold';
     const width = right - left;
@@ -163,8 +202,46 @@ export function buildArchitecture(scene) {
     const height = hall ? 7.6 : 4.8;
     const x = (left + right) / 2;
     const z = (north + south) / 2;
-    box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
-    for (let stripe = left + 2; id !== 'station' && stripe < right; stripe += 2) {
+    const slab=box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
+    if(id==='threshold'||id==='zero'){
+      // Bake wall contact and long, offset joints into the floor UVs. One
+      // map per room keeps doorways clear and avoids transparent decals.
+      const tiles=document.createElement('canvas');
+      tiles.width=tiles.height=512;
+      const g=tiles.getContext('2d');
+      g.scale(512/width,512/depth);
+      g.fillStyle='#ffffff';
+      g.fillRect(0,0,width,depth);
+      for(let row=0;row<depth;row+=1.6){
+        for(let col=0;col<width;col+=2){
+          const tone=.025+.022*Math.cos(row*13.5+col*22.1);
+          g.fillStyle='rgba(77,64,52,'+tone+')';
+          g.fillRect(col,row,2,1.6);
+          g.fillStyle='rgba(55,45,34,.19)';
+          g.fillRect(col,row,2,.021);
+        }
+      }
+      for(const [w,h] of [[width,0],[0,depth]]){
+        const shade=g.createLinearGradient(0,0,w,h);
+        const inset=.8/(w+h);
+        shade.addColorStop(0,'rgba(39,30,23,.24)');
+        shade.addColorStop(inset,'rgba(39,30,23,0)');
+        shade.addColorStop(1-inset,'rgba(39,30,23,0)');
+        shade.addColorStop(1,'rgba(39,30,23,.24)');
+        g.fillStyle=shade;g.fillRect(0,0,width,depth);
+      }
+      const floorMap=new THREE.CanvasTexture(tiles);
+      floorMap.colorSpace=THREE.SRGBColorSpace;
+      textures.push(floorMap);
+      slab.material=slab.material.clone();
+      slab.material.map=floorMap;
+      slab.material.roughness=.51;
+    }
+    if(id==='institute'||id==='archive'){
+      const surface=shape(new THREE.PlaneGeometry(width,depth),interiorSurface(id),x,.004,z);
+      surface.rotation.x=-Math.PI/2;
+    }
+    for (let stripe = left + 2; !['station','institute','archive'].includes(id) && stripe < right; stripe += 2) {
       box(stripe, 0.002, z, 0.012, 0.005, depth, 0x929c8f);
     }
     // The open atrium roof is framed around a large skylight.
@@ -279,6 +356,17 @@ export function buildArchitecture(scene) {
   }
 
   const foliage = new THREE.IcosahedronGeometry(1, 2);
+  // Repeat the same radial displacement for leaf attachment and the
+  // underlying canopy. Duplicated vertices along seams must stay together.
+  function crownRadius(x,y,z){
+    return .94+.112*Math.sin(5*x+3*z)*Math.cos(6*y-2*x)+.065*Math.sin(8*z+4*y);
+  }
+  const crown=foliage.attributes.position;
+  for(let i=0;i<crown.count;i++){
+    const x=crown.getX(i),y=crown.getY(i),z=crown.getZ(i),r=crownRadius(x,y,z);
+    crown.setXYZ(i,x*r,y*r,z*r);
+  }
+  foliage.computeVertexNormals();
   const trunk = new THREE.CylinderGeometry(0.10, 0.18, 1, 14);
   const shades = [0x4d6951, 0x69886a, 0x7f9171, 0x567561, 0x8b9d77];
   let seed = 371;
@@ -291,10 +379,10 @@ export function buildArchitecture(scene) {
   function dressCrown(mesh,angle){
     for(let j=0;j<52;j++){
       const y=1-2*(j+.5)/52,phi=angle+2.39996*j;
-      const f=Math.sqrt(1-y*y),r=1.01+.117*Math.sin(j*17.7);
+      const f=Math.sqrt(1-y*y),r=crownRadius(f*Math.cos(phi+angle),y,f*Math.sin(phi+angle))-.045;
       const at=new THREE.Vector3(f*Math.cos(phi),y,f*Math.sin(phi)).multiply(mesh.scale)
         .multiplyScalar(r).add(mesh.position);
-      tips.push({at,phi,y,size:.13*mesh.scale.x*(1.2+.44*Math.cos(j*11.3))});
+      tips.push({at,phi,y,size:.22*mesh.scale.x*(1.2+.44*Math.cos(j*11.3))});
     }
   }
   function finishTrees(){
@@ -330,7 +418,15 @@ export function buildArchitecture(scene) {
       const leaves = shape(foliage, material(shades[i]), x + Math.cos(angle) * spread,
         height * (0.94 - i * 0.12) + (inRoom ? 0.3 : 0), z + Math.sin(angle) * spread);
       leaves.scale.setScalar(height * (0.19 + random() * 0.07));
-      leaves.scale.y *= 1.4;
+      leaves.scale.y *= 1.09+.23*Math.cos(angle);
+      if(i){
+        const start=new THREE.Vector3(x,leaves.position.y-height*.24,z);
+        const delta=leaves.position.clone().sub(start);
+        const limb=shape(trunk,stem.material,x,0,z);
+        limb.position.copy(start).addScaledVector(delta,.5);
+        limb.scale.set(.39,delta.length,.39);
+        limb.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+      }
       leaves.rotation.y = angle;
       dressCrown(leaves,angle);
     }

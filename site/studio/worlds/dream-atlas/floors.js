@@ -27,7 +27,7 @@
     const sun=new T.DirectionalLight('#fff0cf',2.05);
     sun.position.set(-8,10,-4);
     scene.add(sun,new T.HemisphereLight('#fffefc','#bdcfce',1.67));
-    const ivory='#eee9db',jade='#5b7972',bronze='#996035',iron='#344c49',stone='#c2ccc6';
+    const ivory='#eee9db',jade='#5b7972',bronze='#996035',iron='#344c49',stone='#c2ccc6',ash='#bcae94';
     const cube=new T.BoxGeometry(),circle=new T.CylinderGeometry(1,1,1,40);
     const sphere=new T.SphereGeometry(1,12,8),twig=new T.CylinderGeometry(1,1,1,6);
     const mat=new T.MeshLambertMaterial(),lit=new T.MeshBasicMaterial({toneMapped:false});
@@ -140,6 +140,8 @@
         box(iron,7.31,y+1.22,z,.16,2.49,1.54);
         box(jade,7.2,y+1.19,z,.09,2.31,1.36);
         box('#b2c8bf',7.14,y+1.65,z,.052,.85,1.04);
+        for(const a of [-.55,.55])box(ash,7.11,y+1.18,z+a,.04,2.20,.042);
+        for(const h of [.15,.95,2.23])box(ash,7.11,y+h,z,.04,.038,1.13);
         box(bronze,7.07,y+.96,z+.49,.13,.047,.17);
         box(bronze,7.045,y+2.06,z-1.71,.15,.88,.19);
         box('#fff1c7',6.96,y+2.06,z-1.71,.08,.72,.15,0,lit);
@@ -153,7 +155,19 @@
       box(stone,0,y+.18,-9.84,15,.36,.46);
       for(const a of [-1,1])box(ivory,a*4.6,y+1.72,14,5.93,3.46,.28);
     }
-    const sprig=new T.OctahedronGeometry();
+    const sprig=new T.OctahedronGeometry(),growth={value:0};
+    const reducedMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const stems=new T.MeshLambertMaterial();
+    stems.onBeforeCompile=shader=>{
+      shader.uniforms.growth=growth;
+      shader.vertexShader='uniform float growth;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float tip=(position.y+1.)*.5;
+        float unfolding=.91+.09*sin(growth*.31+instanceMatrix[3].y*.91);
+        transformed.y=-1.+(position.y+1.)*unfolding;
+        transformed.x+=tip*tip*.068*sin(growth*.6+instanceMatrix[3].z*3.);
+      `);
+    };
     for(let level=0;level<6;level++){
       const y=level*H;windows(y);
       for(const g of helix)shape(g,ivory,0,y,axis,1,1,1,0,plaster);
@@ -185,11 +199,14 @@
       if(!level)flush(back);
       // Window seats, built-in shelves and an inlaid stone island.
       shape(circle,ivory,-6.2,y+.31,1.6,.33,.62,.33);
+      shape(circle,ash,-6.2,y+.581,1.6,.351,.057,.351);
+      shape(circle,'#5d6352',-6.2,y+.612,1.6,.314,.026,.314);
+      const height=.86+Math.min(level,4)*.061;
       for(let i=0;i<12;i++){
         const a=i*2.4;
-        dummy.position.set(-6.2+.2*sin(a),y+.81,1.6+.2*cos(a));
-        dummy.scale.set(.082,.36,.037);dummy.rotation.set(.5+i*.058,a,0,'YXZ');
-        put(sprig,i%2?'#739654':'#376954');
+        dummy.position.set(-6.2+.17*sin(a),y+.81+(i%3)*.07,1.6+.17*cos(a));
+        dummy.scale.set(.072+.013*(i%3),.37*height,.029);dummy.rotation.set(.42+i*.063,a,0,'YXZ');
+        put(sprig,['#6a8668','#93a874','#496e61'][i%3],stems);
       }
       box('#75918b',-6.57,y+.48,5.7,.76,.21,2.46);
       box(jade,-6.87,y+.76,5.7,.15,.56,2.46);
@@ -396,6 +413,7 @@
       }
     }
     function update(time,progress){
+      growth.value=reducedMotion?.matches?0:time;
       for(let i=0;i<6;i++){
         const level=first+i,{object,tick}=collection[itemAt(level)];
         object.visible=Math.abs(level-progress)<1.53;

@@ -13,7 +13,12 @@ export function hostedCoastalArt(html){
             float closeUp=1.-smoothstep(7.,29.,distance(cameraPosition,surfacePoint));
             diffuseColor.rgb*=1.+closeUp*mineral*.18;
             float terrace=smoothstep(3.2,13.,surfacePoint.y)*(1.-step(.6,\${Ot}));
-            float strata=sin(surfacePoint.y*1.8+surfacePoint.x*.06+stains*5.);
+            float seam=surfacePoint.y*1.8+surfacePoint.x*.06+stains*5.;
+            float strata=sin(seam);
+            // Pale wind-scoured edges on exposed rock, fading below a pixel.
+            float ledge=smoothstep(.74,.96,cos(seam*2.+mineral*.7));
+            float resolved=1.-smoothstep(.28,1.4,fwidth(seam));
+            diffuseColor.rgb+=vec3(.041,.036,.026)*terrace*ledge*resolved;
             float scrub=texture2D(surfaceNoise,surfacePoint.xz*vec2(.055,.16)).r;
             diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.11,.98,.83),terrace*smoothstep(.42,.68,scrub)*.63);
             diffuseColor.rgb*=1.+terrace*(.14*strata*(stains*.85)+.21*(scrub-.56));`);

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { studio } from './art.js?v=cinema1';
+import { studio } from './art.js?v=cinema2';
 
 export const bend = (z) => 0.74 * Math.sin(z * 0.31);
 export const fork = (z) => Math.min(3.7, Math.max(0, (-z - 27) * 0.36));

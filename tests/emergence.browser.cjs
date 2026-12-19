@@ -13,6 +13,15 @@ async function launch(page,config,touch){
   if(config.world==='train') await page.evaluate(()=>{atlasDev.scenery(0,5.58);atlasDev.move(0,10.8,0,-.01);});
   else await page.evaluate(()=>atlasDev.move(-7,-16,-1.46,-.19));
 }
+async function captureFrame(page,path){
+  const canvas=page.locator('#view canvas');
+  await canvas.waitFor({state:'visible'});
+  const clip=await canvas.boundingBox();
+  assert.ok(clip&&clip.width>0&&clip.height>0,'render viewport is visible');
+  // This canvas fills a fixed viewport; avoid the element screenshot's
+  // scroll/stability wait competing with continuous software WebGL frames.
+  return page.screenshot({clip,timeout:60000,...(path?{path}:{})});
+}
 (async()=>{
   const {evaluate}=await import('../site/emergence/engine.js');
   const seed='lake-proof';
@@ -37,11 +46,11 @@ async function launch(page,config,touch){
     });
     let records=await page.evaluate(()=>JSON.parse(localStorage.getItem('fe-emergence-v1')).records);
     assert.equal(records[0].id,event.id);
-    const original=await page.locator('#view canvas').screenshot(process.env.FE_LAKE_IMAGE?{path:process.env.FE_LAKE_IMAGE}:undefined);
+    const original=await captureFrame(page,process.env.FE_LAKE_IMAGE);
     await page.evaluate(()=>localStorage.setItem('fe-emergence-v1:enabled','off'));
     await launch(page,request,false);
     assert.equal(await page.evaluate(()=>atlasEmergence.diagnostics().visible),false);
-    const plain=await page.locator('#view canvas').screenshot();
+    const plain=await captureFrame(page);
     assert.ok(!original.equals(plain),'anomaly alters visible 3D frame');
     await page.evaluate(()=>localStorage.setItem('fe-emergence-v1:enabled','on'));
     await launch(page,{'emergence-debug':1,seed,window:window+1,'emergence-replay':event.id},false);
@@ -61,7 +70,7 @@ async function launch(page,config,touch){
     const before=await rail.evaluate(()=>atlasDev.state());
     assert.equal(before.stop,'fields');
     assert.ok(before.distance>0);
-    if(process.env.FE_TRAIN_IMAGE)await rail.locator('#view canvas').screenshot({path:process.env.FE_TRAIN_IMAGE});
+    if(process.env.FE_TRAIN_IMAGE)await captureFrame(rail,process.env.FE_TRAIN_IMAGE);
     await rail.evaluate(()=>atlasDev.station('fields'));
     await rail.waitForFunction(()=>!atlasEmergence.diagnostics().train.visible&&!atlasDev.state().moving);
     await rail.locator('#station-toggle').click();
