@@ -27,6 +27,14 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
       ctx.fillRect(rng()*w,rng()*h,1+rng()*4,1+rng()*1.6);
     }
   });
+  const jointHeight=tex(512,512,(ctx,w,h)=>{
+    ctx.fillStyle='#777777';ctx.fillRect(0,0,w,h);
+    for(let row=0;row<4;row++)for(let col=-1;col<4;col++){
+      const x=col*128+(row%2)*64,y=row*128;
+      ctx.fillStyle='#b8b8b8';ctx.fillRect(x+1,y+1,126,126);
+      ctx.fillStyle='#d1d1d1';ctx.fillRect(x+3,y+3,122,122);
+    }
+  });jointHeight.colorSpace=T.NoColorSpace;
   const gravel=tex(256,256,(ctx,w,h)=>{
     noise(ctx,w,h,[83,79,71],44);
     for(let i=0;i<3300;i++){
@@ -38,7 +46,8 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   function repeating(map,x,y){map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(x,y);map.anisotropy=4;return map;}
   const concrete=mat(palette.concrete),coping=mat(palette.coping), steel=mat(palette.steel,{metalness:.35});
   const enamel=mat(palette.enamel), wood=mat(palette.wood), rust=mat(palette.rust), brass=mat(palette.brass);
-  const floor=mat(0xfff7ed,{map:repeating(paving,3,17)});
+  const floor=mat(0xfff7ed,{map:repeating(paving,3,17),bumpMap:repeating(jointHeight,3,17),
+    bumpScale:.017,roughness:.81,vertexColors:true});
   const trackbed=mat(0xffffff,{map:repeating(gravel,1,15)});
   const benchSteel=mat(0x343d37), rail=mat(0x92918b,{metalness:.48,roughness:.58});
   const glow=mat(0xffe3ad,{emissive:0xffcc70,emissiveIntensity:.52});
@@ -67,7 +76,18 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   });
   // Deck, drainage and safety dimensions follow train rather than the dream portals.
   box(scene,0,-.14,-6,15.6,.68,57,concrete);
-  const deck=new T.Mesh(new T.PlaneGeometry(15.6,57),floor);
+  const deckGeometry=new T.PlaneGeometry(15.6,57,22,66);
+  const deckPosition=deckGeometry.attributes.position, deckColors=[];
+  for(let i=0;i<deckPosition.count;i++){
+    const x=deckPosition.getX(i),z=-deckPosition.getY(i)-6;
+    const broad=Math.sin(x*.93+z*.12)*Math.sin(z*.41-x*.39);
+    const worn=Math.exp(-Math.pow((x+2.6)/1.55,2));
+    const edge=Math.exp(-Math.pow((x-7.2)/.68,2));
+    const shade=.939+.041*broad+.035*worn-.074*edge;
+    deckColors.push(shade,shade*.997,shade*(1-.022*worn));
+  }
+  deckGeometry.setAttribute('color',new T.Float32BufferAttribute(deckColors,3));
+  const deck=new T.Mesh(deckGeometry,floor);
   deck.rotation.x=-Math.PI/2;deck.position.set(0,.203,-6);scene.add(deck);
   const shadow=tex(128,128,(c,W,H)=>{
     const gradient=c.createRadialGradient(W/2,H/2,W*.12,W/2,H/2,W*.48);

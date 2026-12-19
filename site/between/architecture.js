@@ -2,7 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
-import { buildStation, stationSigns } from './station.js?v=cinema1';
+import { buildStation, stationSigns } from './station.js?v=cinema-art-2';
 import { buildInstitute } from './institute.js?v=cinema1';
 import { buildStreet, batchSolids } from './street.js?v=cinema1';
 const white = 0xe1e3dc;

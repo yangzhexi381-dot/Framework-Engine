@@ -42,6 +42,12 @@ function main(){
     d.position.set(x,y,z);d.scale.set(w,h,b);d.rotation.set(rx,ry,rz);d.updateMatrix();
     batches.get(m).push(d.matrix.clone());
   }
+  // Keep surface décor outside the rigid walking corridor and visual-only.
+  function hillside(x,z){
+    const fall=Math.max(0,Math.min(1,(Math.abs(x)-2.5)/14));
+    return -1.5+(Math.sin(x*.17+z*.07)+Math.sin(z*.24-x*.12)*.53+
+      Math.cos(x*.49+z*.57)*.13)*3.85*fall+2.1*Math.sin(z*.072)*fall;
+  }
   const steps=coast?38:42,slope=-Math.atan2(climb(length),length);
   for(let j=0;j<steps;j++){
     const z=(j+.5)/steps*length,H=climb(z);
@@ -72,28 +78,72 @@ function main(){
       for(let k=0;k<pos.count;k++){
         const x=pos.getX(k)+side*24.5,z=pos.getZ(k)+18;
         const ridge=(Math.sin(x*.17+z*.07)+Math.sin(z*.24-x*.12)*.53+Math.cos(x*.49+z*.57)*.13);
-        const edgeFall=Math.max(0,Math.min(1,(Math.abs(x)-2.5)/14));
-        pos.setXYZ(k,x,-1.5+ridge*3.85*edgeFall+2.1*Math.sin(z*.072)*edgeFall,z);
-        const c=sandColor.clone().lerp(green,Math.max(0,Math.min(1,.55+ridge*.3)));
+        pos.setXYZ(k,x,hillside(x,z),z);
+        const grain=Math.sin(x*2.73+z*1.27)*Math.sin(z*.83-x*1.96);
+        const c=sandColor.clone().lerp(green,Math.max(0,Math.min(1,.64+ridge*.28+grain*.16)));
+        c.multiplyScalar(1+grain*.07);
         colors.push(c.r,c.g,c.b);
       }
       ground.setAttribute('color',new T.Float32BufferAttribute(colors,3));ground.computeVertexNormals();
       const surface=sand.clone();surface.color.set(0xffffff);surface.vertexColors=true;scene.add(new T.Mesh(ground,surface));
     }
-    const shrubs=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),color(0xffffff),44);
-    for(let j=0;j<44;j++){
-      const z=rand()*35-4,side=j%2?1:-1,x=center(z)+side*(2.3+rand()*4.2),r=.17+rand()*.66;
-      d.position.set(x,-.88+rand()*.62,z);d.scale.set(r,r*.68,r*.8);d.rotation.set(rand()*.2,rand()*3,0);d.updateMatrix();
-      shrubs.setMatrixAt(j,d.matrix);shrubs.setColorAt(j,new T.Color([0x68774a,0x7b8b5a,0xb2975d,0x839363][j%4]));
+    // Clumped dune grass: overlapping bent blades with a muted olive base
+    // and straw tips. One instanced draw, vertically rooted on the real slope.
+    const grassPositions=[],grassColors=[],lower=new T.Color(0x526135),upper=new T.Color(0xb5ad68);
+    for(let j=0;j<9;j++){
+      const angle=rand()*Math.PI*2,x=Math.cos(angle),z=Math.sin(angle);
+      const w=.025+rand()*.031,h=.29+rand()*.48,b=.12+rand()*.23;
+      grassPositions.push(-z*w,0,x*w,z*w,0,-x*w,x*b*.5+z*w*.6,h*.58,z*b*.5-x*w*.6,
+        -z*w,0,x*w,x*b*.5+z*w*.6,h*.58,z*b*.5-x*w*.6,x*b,h,z*b);
+      for(const c of [lower,lower,upper,lower,upper,upper])grassColors.push(c.r,c.g,c.b);
     }
-    shrubs.computeBoundingSphere();scene.add(shrubs);
+    const grassGeo=new T.BufferGeometry();
+    grassGeo.setAttribute('position',new T.Float32BufferAttribute(grassPositions,3));
+    grassGeo.setAttribute('color',new T.Float32BufferAttribute(grassColors,3));
+    grassGeo.computeVertexNormals();
+    const grass=new T.InstancedMesh(grassGeo,color(0xffffff,{vertexColors:true,side:T.DoubleSide}),248);
+    for(let j=0;j<grass.count;j++){
+      const grove=Math.floor(j/8),s=grove%2===0?-1:1;
+      const along=(grove%16)*2.28-5, z=along+rand()*2.3;
+      const x=center(z)+s*(2.62+Math.pow(rand(),2)*7.4+Math.sin(along*.48)*.27);
+      const r=.48+rand()*.69;
+      d.position.set(x,hillside(x,z)-.02,z);d.scale.set(r,r,r);d.rotation.set(0,rand()*6.28,0);d.updateMatrix();
+      grass.setMatrixAt(j,d.matrix);
+    }
+    grass.computeBoundingSphere();scene.add(grass);
+    const scrub=new T.InstancedMesh(new T.IcosahedronGeometry(1,2),color(0xffffff),92);
+    const olive=[0x6e7448,0x80895a,0x7e8250,0x958e58].map(x=>new T.Color(x));
+    for(let j=0;j<23;j++){
+      const z=rand()*41-8,side=j%2?1:-1,x=center(z)+side*(3.42+rand()*10),r=.34+rand()*.74;
+      for(let k=0;k<4;k++){
+        const zz=z+(rand()-.5)*r*1.3,xx=x+(rand()-.5)*r*1.5,rr=r*(.35+rand()*.52);
+        d.position.set(xx,hillside(xx,zz)+rr*.28,zz);d.scale.set(rr,rr*(.38+rand()*.32),rr*.78);
+        d.rotation.set(rand()*.25,rand()*6,rand()*.21);d.updateMatrix();
+        scrub.setMatrixAt(j*4+k,d.matrix);scrub.setColorAt(j*4+k,olive[(j+k)%4]);
+      }
+    }
+    scrub.computeBoundingSphere();scene.add(scrub);
   }else{
+    const metal=color(0x495361,{metalness:.44,roughness:.58});
+    function brace(x,ya,za,yb,zb,width=.085){
+      const dx=center(zb)-center(za),dy=yb-ya,dz=zb-za;
+      if(!batches.has(metal))batches.set(metal,[]);
+      d.position.set(x+(center(za)+center(zb))*.5,(ya+yb)*.5,(za+zb)*.5);
+      d.scale.set(width,Math.hypot(dx,dy,dz),width*1.22);
+      d.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),new T.Vector3(dx,dy,dz).normalize());
+      d.updateMatrix();batches.get(metal).push(d.matrix.clone());
+    }
     for(let j=0;j<5;j++){
       const z=4.8+j*5,H=climb(z),h=2.9+1.2*Math.sin(j*Math.PI/4);
-      for(const s of [-1,1]){
-        box(rail,s*(half+.14)+center(z),H+h*.5,z,.15,h,.18);
-        box(j<2?lampWarm:lampCool,s*(half-.11)+center(z),H+1.34,z,.24,.105,.12);
-        box(edge,s*(half+.1)+center(z),H+h*.79,z+1.05,.064,2.22,.065,.54);
+      for(const side of [-1,1]){
+        const x=side*(half+.14),X=x+center(z);
+        box(rail,X,H+(h-.68)*.5,z,.15,h+.68,.18);
+        box(metal,X,H-.08,z,.27,.10,.34);
+        box(metal,X,H+h-.17,z,.24,.31,.26);
+        box(rail,X-side*.07,H+1.35,z,.255,.16,.19);
+        box(j===0||j===4?lampWarm:lampCool,X-side*.21,H+1.33,z,.021,.062,.105);
+        const za=z+(j===4?-.96:.96);
+        brace(x,H+h-.79,z,H+.92,za,.075);
       }
       box(rail,center(z),H+h,z,half*2+.43,.15,.16);
     }
@@ -143,16 +193,45 @@ function main(){
     finally{renderer.setRenderTarget(saved);sky.position.copy(camera.position);water.visible=true}
   }
   water.rotation.x=-Math.PI/2;water.position.set(0,-2.1,length*.5);scene.add(water);
-  for(let j=0;j<(coast?23:66);j++){
-    const s=j%2===0?-1:1;
-    const x=s*((coast?17:13)+rand()*65),z=rand()*112-37;
-    const h=coast?.75+rand()*3.8:1.8+rand()*21, w=rand()*4+2, depth=2+rand()*4;
-    box(walls[j%walls.length],x,h*.5-1.4,z,w,h,depth);
-    if(!coast)for(let band=.4;band<h-1;band+=1.9){
-      const y=band-1.15,m=rand()>.55?lampWarm:lampCool;
-      for(const sign of [-1,1]){
-        box(m,x,y,z+sign*(depth*.5+.012),w*.64,.19,.024);
-        box(m,x+sign*(w*.5+.013),y,z,.026,.17,depth*.55);
+  if(coast){
+    // Pair low, distant rooflines with the land instead of standing isolated
+    // cuboids against the far water, keeping the sunset silhouette open.
+    const renderRoof=color(0x8c674e),plaster=color(0xae9880);
+    for(const [x,z,w,h] of [[-24,35,3.4,1.6],[-29,41,4.5,2],[-35,43,3.8,1.9],[-39,49,4.2,2.1],[-43,52,3.6,1.6],[22,60,4.2,1.8],[25,64,4,1.6]]){
+      const y=hillside(x,z)-.3;
+      box(plaster,x,y+h*.39,z,w,h,2.8);
+      box(renderRoof,x,y+h*.94,z,w+.25,.11,3.14,.018);
+    }
+  }else{
+    const bankStone=color(0x323b49),bankCap=color(0x555c66),headhouse=color(0x394452);
+    const windows=[color(0xb5a57b,{emissive:0x785528,emissiveIntensity:.72}),color(0x7591ad,{emissive:0x405877,emissiveIntensity:.59})];
+    for(const side of [-1,1]){
+      const x=side*32;
+      box(bankStone,x,-1.94,12,41,.66,133);
+      box(bankCap,side*11.72,-1.54,12,.68,.24,132.6);
+      box(bankStone,side*13.05,-1.56,12,.89,.26,132.6);
+      // A few old quay lamps, smaller and warmer than the bridge hardware.
+      for(let j=0;j<16;j++){
+        const z=-46+j*7.75+rand()*1.4, u=side*12.7;
+        box(rail,u,-.56,z,.072,1.72,.072);
+        box(windows[0],u,.34,z,.123,.081,.11);
+      }
+    }
+    for(let j=0;j<60;j++){
+      const side=j%2===0?-1:1,depth=rand()*38;
+      const x=side*(15+depth),z=rand()*116-46;
+      const near=depth<17,h=(near?1.55:4.1)+rand()*(near?5.7:13.9),w=rand()*4+2.5,d=2.6+rand()*4.2;
+      const shell=walls[j%walls.length], y=-1.54;
+      box(shell,x,y+h*.5,z,w,h,d);
+      box(headhouse,x+.13*w,y+h+.28,z-.2,w*.44,.56,d*.57);
+      if(near)box(bankStone,x,y+h-.18,z,w+.22,.19,d+.2);
+      for(let band=1.1;band<h-.55;band+=1.18){
+        for(let col=0;col<Math.floor(d/.85);col++){
+          const v=rand();
+          if(v<.75)continue;
+          const zz=z-d*.5+.45+col*.85;
+          box(windows[v>.9?0:1],x-side*(w*.5+.016),y+band,zz,.022,.26,.35);
+        }
       }
     }
   }
@@ -172,7 +251,7 @@ function main(){
   const skyUniforms={
     nearTint:{value:new T.Color()},farTint:{value:new T.Color()},
     sunDirection:{value:new T.Vector3(coast?-.31:-.49,coast?.15:.21,coast?.9:-.84).normalize()},
-    daylight:{value:coast?1:.34}
+    daylight:{value:coast?1:.34}, drift:{value:0}
   };
   const sky=new T.Mesh(new T.SphereGeometry(125,32,20),new T.ShaderMaterial({
     uniforms:skyUniforms,side:T.BackSide,depthWrite:false,
@@ -180,7 +259,7 @@ function main(){
     fragmentShader:`
       varying vec3 ray;
       uniform vec3 nearTint,farTint,sunDirection;
-      uniform float daylight;
+      uniform float daylight,drift;
       float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float n(vec2 p){vec2 f=fract(p),i=floor(p),u=f*f*(3.-2.*f);
         return mix(mix(h(i),h(i+vec2(1.,0.)),u.x),mix(h(i+vec2(0.,1.)),h(i+1.),u.x),u.y);}
@@ -191,7 +270,7 @@ function main(){
         col+=vec3(.39,.19,.064)*pow(s,22.)*daylight;
         col+=vec3(1.,.72,.29)*smoothstep(.99916,.99955,s)*daylight;
         vec2 p=d.xz/(.22+max(d.y,0.))*4.;
-        float cloud=.64*n(p)+.24*n(p*2.1+6.)+.12*n(p*5.7);
+        float cloud=.64*n(p+vec2(drift,.1*drift))+.24*n(p*2.1+6.+vec2(drift*.63,0.))+.12*n(p*5.7);
         float sheet=smoothstep(.51,.73,cloud)*smoothstep(-.07,.085,d.y)*(1.-smoothstep(.59,.84,d.y));
         col=mix(col,nearTint*1.18+vec3(.09,.06,.043),sheet*.38);
         gl_FragColor=vec4(col,1.);
@@ -204,6 +283,7 @@ function main(){
   const first=new T.Color(coast?0xf0d2a1:0x433f67),last=new T.Color(coast?0x9db9ab:0x172e56),skylight=new T.Color(0xd8e4ef),zenith=new T.Color(coast?0x648db9:0x0e1b3c);
   const keys=new Set();let pos=direction>0?1.05:length-1.05,px=0,yaw=direction>0?Math.PI:0,pitch=0,drag=null,held=0,done=false,prev=performance.now();
   let tap=0,tapSign=1;
+  const prevCloud=performance.now();
   function size(moving=false){
     const w=innerWidth,h=innerHeight;
     renderer.setPixelRatio(feCinema.ratio(renderer,w,h,Math.min(devicePixelRatio||1,1.8,Math.sqrt((moving===true?420000:1450000)/(w*h))),moving===true));
@@ -242,6 +322,7 @@ function main(){
     scene.fog.color.copy(scene.background);
     sun.intensity=(coast?2.5:1.27)-(coast?.66:.48)*(pos/length);
     light.color.copy(scene.background).lerp(skylight,.44);
+    skyUniforms.drift.value=calm?0:(ms-prevCloud)*.000012;
     skyUniforms.nearTint.value.copy(scene.background);
     skyUniforms.farTint.value.copy(scene.background).lerp(zenith,.76);
     camera.position.set(px+center(pos),climb(pos)+1.68,pos);

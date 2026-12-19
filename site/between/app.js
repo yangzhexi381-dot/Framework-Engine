@@ -634,7 +634,7 @@ async function startScene() {
   loading = true;
   display('loading', 'Opening the Between…');
   try {
-    const { createScene } = await import('./scene.js?v=cinema1');
+    const { createScene } = await import('./scene.js?v=cinema-art-2');
     scene = createScene({
       sky: climate.value,
       host, stick, low, anomaly:()=>emergence.active(), archiveAnomaly:()=>sfEmergence.active(), invertTouch: () => inverted,
