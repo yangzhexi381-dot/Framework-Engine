@@ -31,6 +31,10 @@
       : quality==='low'?[1.25,820000]:quality==='high'?[2.25,4200000]:[1.75,2200000];
     return Math.max(original,Math.min(Math.max(1,dpr),limit,Math.sqrt(budget/(width*height))));
   }
+  // Fit the viewport inside a landscape or portrait UHD frame, even at DPR 1.
+  function uhdRatio(w,h){
+    return Math.min(3840/Math.max(1,w,h),2160/Math.max(1,Math.min(w,h)));
+  }
   function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots}){
     blocks.push(...fixtures);
     const pi=Math.PI,tau=2*pi,low=(quality.vegetation??1)<.65;
@@ -698,15 +702,16 @@
       }
     }
     update(0);
+    const uhd=document.getElementById('last-day-uhd');
     let moving=false,restAt=0;
     function motion(player,paused,resize){
       const now=performance.now();
       if(Math.hypot(player.vx,player.vz)>.12)restAt=now+380;
       const active=!paused&&now<restAt;
-      if(active!==moving){moving=active;resize();}
+      if(active!==moving){moving=active;if(!uhd.checked)resize();}
     }
-    const ratio=(w,h,dpr,mode,base)=>pixelRatio(w,h,dpr,mode,base,moving);
+    const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,moving);
     return {update,interaction,blocked,ratio,motion};
   }
-  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,pixelRatio,build});
+  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,pixelRatio,uhdRatio,build});
 })();

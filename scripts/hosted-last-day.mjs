@@ -29,9 +29,25 @@ export function hostedLastDay(html){
   const draw='function Fg(){';
   if(html.split(draw).length!==2)throw Error('Last Day draw hook changed');
   return (html.slice(0,start)+city+html.slice(end))
+    .replace('<label><input type="checkbox" id="mute">','<label id="last-day-setting" hidden><input type="checkbox" id="last-day-uhd" checked> 4K UHD</label><label><input type="checkbox" id="mute">')
+    .replace('we("view").append(Ft.domElement)', `we("view").append(Ft.domElement),(()=>{
+      const toggle=we("last-day-uhd");
+      const gl=Ft.getContext(),info=gl.getExtension("WEBGL_debug_renderer_info");
+      const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):"";
+      toggle.checked=!/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer);
+      try{
+        const saved=localStorage.getItem("fe.lastDay.uhd");
+        if(saved!==null)toggle.checked=saved==="on";
+      }catch{}
+      toggle.onchange=()=>{
+        try{localStorage.setItem("fe.lastDay.uhd",toggle.checked?"on":"off")}catch{}
+        Ug();
+      };
+    })()`)
+    .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.resolutionMotion,we("place").textContent=Si[xt].label')
     .replace(draw,draw+'$e?.resolutionMotion?.(Ie,hn||En,Ug);')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
-    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=4"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=5"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }
