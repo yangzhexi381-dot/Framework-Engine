@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import { studio } from './art.js';
+import { studio } from './art.js?v=cinema1';
 
 export const bend = (z) => 0.74 * Math.sin(z * 0.31);
 export const fork = (z) => Math.min(3.7, Math.max(0, (-z - 27) * 0.36));
@@ -27,7 +27,8 @@ export function reflector(s, renderer, camera) {
       uv+=vec2(grain-.32,texture2D(stone,p*vec2(.8,4.)).r-.32)*vec2(.029,.091)
           +.003*sin(ripple*180.)*exp(-abs(ripple)*35.);
       vec3 color=texture2D(reflection,uv).rgb;
-      color=color*(.19+wet*.6)*smoothstep(.02,.17,grain)+vec3(.087,.104,.12)*grain;
+      float grazing=pow(1.-clamp(abs(normalize(cameraPosition-pos).y),0.,1.),5.);
+      color=color*(.14+wet*(.48+.3*grazing))*smoothstep(.02,.17,grain)+vec3(.087,.104,.12)*grain;
       if(pos.z < -27.){
         float edge=abs(abs(p.x)-min(3.7,(-p.y-27.)*.36));
         color*=1.-.94*smoothstep(1.86,2.14,edge);
@@ -50,6 +51,9 @@ export function reflector(s, renderer, camera) {
     update(time) {
       mat.uniforms.time.value = time;
       floor.position.z = camera.position.z;
+      const limit=high?(window.feCinema?.enabled?1536:896):320;
+      const ratio=camera.aspect;
+      target.setSize(Math.max(1,Math.round(limit*Math.min(1,ratio))),Math.max(1,Math.round(limit*Math.min(1,1/ratio))));
       mirror.copy(camera);
       mirror.position.y *= -1;
       mirror.rotation.x *= -1;

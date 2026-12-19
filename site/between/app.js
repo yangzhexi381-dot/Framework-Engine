@@ -1,3 +1,4 @@
+import '../cinema.js?v=1';
 import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=valley-route1';
 
 import { createBrowserEmergence } from '../emergence/browser.js?v=2';
@@ -17,6 +18,7 @@ const plan = byId('map-plan');
 const status = byId('scene-status');
 const hint = byId('movement-hint');
 const sceneToggle = byId('scene-toggle');
+const cinemaToggle=byId('cinema-toggle');
 const qualityToggle = byId('quality-toggle');
 const index = byId('index');
 const archive = byId('narrative-archive');
@@ -251,7 +253,16 @@ touchToggle.addEventListener('click', () => {
   showPitch();
 });
 
-let low = stored('quality') === null ? mobile || reduced : stored('quality') === 'low';
+let low = !feCinema.enabled && (stored('quality') === null ? mobile || reduced : stored('quality') === 'low');
+cinemaToggle.setAttribute('aria-pressed',String(feCinema.enabled));
+cinemaToggle.addEventListener('click',()=>{
+  feCinema.set(!feCinema.enabled);
+  cinemaToggle.setAttribute('aria-pressed',String(feCinema.enabled));
+  low=false;
+  remember('quality','standard');
+  qualityToggle.setAttribute('aria-pressed','false');
+  scene?.setQuality(false);
+});
 
 function appHref(space) {
   return space.href ?? appLinks.get(space.app);
@@ -583,7 +594,7 @@ help.addEventListener('click', () => {
 function display(state, message = '') {
   viewport.dataset.state = state;
   const ready = state === 'ready';
-  qualityToggle.hidden = !ready;
+  qualityToggle.hidden = cinemaToggle.hidden = !ready;
   climate.hidden = !ready;
   touchToggle.hidden = !ready;
   if (!ready) hint.hidden = true;
@@ -623,7 +634,7 @@ async function startScene() {
   loading = true;
   display('loading', 'Opening the Between…');
   try {
-    const { createScene } = await import('./scene.js?v=valley-route1');
+    const { createScene } = await import('./scene.js?v=cinema1');
     scene = createScene({
       sky: climate.value,
       host, stick, low, anomaly:()=>emergence.active(), archiveAnomaly:()=>sfEmergence.active(), invertTouch: () => inverted,
@@ -692,6 +703,7 @@ sceneToggle.addEventListener('click', () => {
 qualityToggle.setAttribute('aria-pressed', String(low));
 qualityToggle.addEventListener('click', () => {
   low = !low;
+  if(low){feCinema.set(false);cinemaToggle.setAttribute('aria-pressed','false')}
   remember('quality', low ? 'low' : 'standard');
   qualityToggle.setAttribute('aria-pressed', String(low));
   scene?.setQuality(low);

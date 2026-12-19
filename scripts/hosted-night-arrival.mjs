@@ -58,6 +58,15 @@ export function hostedNightArrival(source) {
       float gutters=(1.-smoothstep(.045,.46,abs(side-4.23)))*float(mainRoad);
       float canopyShelter=smoothstep(5.18,6.82,side)*float(!road&&!lane);
       float patchyWet=(mix(.075,.54,pools)+gutters*.14)*wet*(1.-canopyShelter*.59);`);
+  hook('vec2 wave=vec2(wobble*(.002+rain*.007), (cracks-.22)*.014);',`
+      vec2 wave=vec2(wobble*(.002+rain*.007), (cracks-.22)*.014);
+      vec2 cell=floor(p*1.26);
+      float phase=fract(tick*.67+noise(cell));
+      vec2 local=fract(p*1.26)-.5;
+      float radius=length(local);
+      float ring=radius-.41*phase;
+      wave+=local*(.006*rain*pools)*sin(ring*98.)*exp(-abs(ring)*42.)*(1.-phase);
+      patchyWet*=1.+.11*grazing*(.5-noise(p*23.));`);
   hook('mix(vec3(gray),r,1.28)', 'mix(vec3(gray),r,1.13)');
   // One inhabited noodle shop in the foreground, rather than repeating the same detail everywhere.
   const shop='function ge(P,C,B,S,U,q,te=50){';

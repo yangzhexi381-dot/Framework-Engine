@@ -2,15 +2,35 @@
 window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   function soil(r,steps){
     const rand=sg(8194);
-    const map=kn(r,256,256,c=>{
-      c.fillStyle='#dfdcce';c.fillRect(0,0,256,256);
-      for(let i=0;i<14000;i++){
-        c.fillStyle=rand()<.48?'rgba(60,46,36,.29)':'rgba(255,255,240,.47)';
-        c.fillRect(rand()*256,rand()*256,.7+rand()*3,1+rand()*2);
+    const map=kn(r,512,512,(ctx,w,h)=>{
+      ctx.fillStyle='#dfdcce';ctx.fillRect(0,0,w,h);
+      for(let i=0;i<18500;i++){
+        ctx.fillStyle=rand()<.48?'rgba(48,36,29,.22)':'rgba(255,252,240,.43)';
+        ctx.fillRect(rand()*w,rand()*h,.7+rand()*2.7,.6+rand()*1.9);
+      }
+      for(let i=0;i<1550;i++){
+        const x=6+rand()*(w-12),y=5+rand()*(h-10),size=.65+rand()**4*4.8;
+        ctx.fillStyle=i%3?'#9c887355':'#8e969962';
+        ctx.beginPath();ctx.ellipse(x+.3,y+.49,size*1.13,size*.66,-.29,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle=i%4?'#f2e5c794':'#dadccebd';
+        ctx.beginPath();ctx.moveTo(x-size,y);ctx.lineTo(x-.12*size,y-size*.65);
+        ctx.lineTo(x+size,y-size*.35);ctx.lineTo(x+size*.62,y+size*.29);ctx.fill();
       }
     });
     map.wrapS=map.wrapT=r.RepeatWrapping;
+    map.anisotropy=4;
     map.repeat.set(1,steps/6);return map;
+  }
+  function path(r,mesh){
+    const {geometry,material}=mesh,count=geometry.attributes.position.count;
+    const uv=new Float32Array(count*2),cross=[0,.11,.81,1];
+    for(let i=0;i<count;i++){
+      uv[i*2]=cross[i%4];
+      uv[i*2+1]=4*Math.floor(i/4)/(count-4);
+    }
+    geometry.setAttribute('uv',new r.BufferAttribute(uv,2));
+    material.bumpMap=material.map;material.bumpScale=.037;
+    terrain(material);
   }
   function valleyPlants(r,clock){
     const rand=sg(41363),tau=Math.PI*2;
@@ -246,18 +266,22 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   // Separate bent leaves for the first few metres along the footpath and lake.
   // Local y controls bend, wind and the dark-to-light gradient from root to tip.
   function foreground(r,parent,density,clock,clear){
-    const random=sg(6281),points=[],indices=[],colors=[],poses=[];
+    const random=sg(6281),points=[],indices=[],colors=[],poses=[],heads=[];
     for(let j=0;j<4;j++){
       const yaw=j*2.4,side=Math.cos(yaw),depth=Math.sin(yaw);
-      const h=.42+.58*random(),base=points.length/3;
-      for(const [t,w] of [[0,.034],[.6,.018],[1,0]]){
-        const bend=.13+.57*t*t;
+      const h=.46+.69*random(),base=points.length/3,arch=.29+.11*j;
+      for(const [t,w] of [[0,.023],[.35,.037],[.71,.021],[1,0]]){
+        const bend=.06+arch*t*t;
         for(const sign of [-1,1]){
           points.push(side*bend-depth*w*sign,h*t,depth*bend+side*w*sign);
-          const c=.22+.75*t;colors.push(c,c*.99,c*.9);
+          const c=(.25+.75*t)*(sign===1?.82:1);colors.push(c,c*.99,c*.89);
         }
       }
-      indices.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4);
+      for(let k=0;k<3;k++){
+        const a=base+k*2;
+        indices.push(a,a+1,a+2);
+        if(k!==2)indices.push(a+1,a+3,a+2);
+      }
     }
     const g=new r.BufferGeometry();
     g.setAttribute('position',new r.Float32BufferAttribute(points,3));
@@ -278,13 +302,35 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const h=(.12+.42*random())*(.46+.54*edge);
       const c=new r.Color('#496336').lerp(new r.Color('#e7cc78'),random()**2*.75);
       poses.push([x,_n(x,z)-.035,z,h,random()*6.28,c]);
+      if(j%11===0&&h>.29&&edge>.55)heads.push([x,_n(x,z),z,h,j*2.399,c]);
     }
-    const mesh=new r.InstancedMesh(g,m,poses.length),pose=new r.Object3D();
-    poses.forEach(([x,y,z,h,angle,c],i)=>{
-      pose.position.set(x,y,z);pose.rotation.y=angle;pose.scale.setScalar(h);pose.updateMatrix();
-      mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,c);
-    });
-    mesh.layers.set(1);mesh.computeBoundingSphere();parent.add(mesh);
+    function plant(geometry,list){
+      const mesh=new r.InstancedMesh(geometry,m,list.length),pose=new r.Object3D();
+      list.forEach(([x,y,z,h,angle,c],i)=>{
+        pose.position.set(x,y,z);pose.rotation.y=angle;pose.scale.setScalar(h);pose.updateMatrix();
+        mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,c);
+      });
+      mesh.layers.set(1);mesh.computeBoundingSphere();parent.add(mesh);
+    }
+    plant(g,poses);
+    if(heads.length){
+      const stems=[],tones=[];
+      const triangle=(a,b,c,tone)=>{stems.push(...a,...b,...c);tones.push(...tone,...tone,...tone);};
+      for(let j=0;j<3;j++){
+        const a=j*2.4,x=Math.cos(a),z=Math.sin(a),h=1.05+j*.24;
+        const point=(t,w)=>[x*t*t*.29-z*w,t*h,z*t*t*.29+x*w];
+        triangle(point(0,-.014),point(0,.014),point(1,.013),[.63,.66,.38]);
+        triangle(point(0,-.014),point(1,.013),point(1,-.013),[.63,.66,.38]);
+        for(let k=0;k<5;k++){
+          const t=.67+k*.059,side=k%2?1:-1;
+          triangle(point(t,0),point(t+.073,side*(.074-k*.007)),point(t+.087,0),[1.1,.94,.57]);
+        }
+      }
+      const seedStems=new r.BufferGeometry();
+      seedStems.setAttribute('position',new r.Float32BufferAttribute(stems,3));
+      seedStems.setAttribute('color',new r.Float32BufferAttribute(tones,3));
+      plant(seedStems,heads);
+    }
   }
   // One continuous shoreline. The viaduct spans the unwalkable part of the lake.
   function panorama(r,parent,grove,trees,clock,blocks,density){
@@ -637,7 +683,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       });
     }};
   }
-  return {rail:valleyRail,field:valleyField,soil,terrain};
+  return {rail:valleyRail,field:valleyField,soil,terrain,path};
 };
 // Apply exactly the same smooth rise to walkers, the terrain and path.
 window.atlasValley.rise=(x,z)=>{
@@ -674,7 +720,7 @@ vec3 valleySky(vec3 ray,vec3 sun,vec3 base,float daylight){
 // plane reverses pitch and the vertical image coordinate. Cache still views.
 window.atlasValley.lake=function(scene,water,level,Target,density){
   const material=water.material,uniforms=material.uniforms;
-  const width=density>.9?768:448;
+  const width=window.feCinema?.enabled?1536:density>.9?768:448;
   const target=new Target(width,width);
   const inverseSize={x:1,y:1};
   uniforms.bankImage={value:target.texture};

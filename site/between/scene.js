@@ -1,7 +1,7 @@
 import { stickVector } from './joystick.js';
 import { lookAngles } from './look.js';
 import * as THREE from './vendor/three.module.min.js';
-import { buildArchitecture, surfaceAt } from './architecture.js?v=valley-route1';
+import { buildArchitecture, surfaceAt } from './architecture.js?v=cinema1';
 import { contains, passage } from './network.js?v=valley-route1';
 
 const movementKeys = new Set([
@@ -13,7 +13,7 @@ export function createScene({ host, stick, low, sky, invertTouch, anomaly, archi
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', 'First-person exploration');
   canvas.setAttribute('aria-describedby', 'movement-hint');
-  const context = canvas.getContext('webgl2', { antialias: !low, powerPreference: 'low-power' });
+  const context = canvas.getContext('webgl2', { antialias: true, powerPreference: low ? 'low-power' : 'high-performance' });
   if (!context) throw new Error('WebGL 2 unavailable');
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   const scene = new THREE.Scene();
@@ -125,6 +125,7 @@ export function createScene({ host, stick, low, sky, invertTouch, anomaly, archi
       renderer.shadowMap.needsUpdate = !low;
     }
     sceneAssets.detail(room, low, nearStreet);
+    feCinema.finish(THREE,renderer,scene,'between');
     renderer.render(scene, camera);
     onPose(room, [x, z, heading], floor);
     last = move || strafe || turn ? time : 0;
@@ -141,7 +142,7 @@ export function createScene({ host, stick, low, sky, invertTouch, anomaly, archi
     if (joystick !== undefined) centerStick();
     camera.aspect = Math.max(bounds.width, 1) / Math.max(bounds.height, 1);
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(low ? 0.78 : Math.min(window.devicePixelRatio, 1.35));
+    renderer.setPixelRatio(feCinema.ratio(renderer,bounds.width,bounds.height,low ? .78 : Math.min(devicePixelRatio,1.6),low));
     renderer.setSize(bounds.width, bounds.height, false);
     schedule();
   }

@@ -1,3 +1,4 @@
+import '../../cinema.js?v=1';
 import * as T from '../../between/vendor/three.module.min.js';
 const api=window.fePassage,q=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const route=params.get('route'),names=Object.hasOwn(api.pairs,route)?api.pairs[route]:null;
@@ -97,7 +98,50 @@ function main(){
       box(rail,center(z),H+h,z,half*2+.43,.15,.16);
     }
   }
-  const water=new T.Mesh(new T.PlaneGeometry(260,220),new T.MeshStandardMaterial({color:coast?0x668e8c:0x30406e,roughness:.36,metalness:.32}));
+  // Reflect the actual bridge and skyline; the shallow bed is sampled along
+  // the refracted ray. Only the surface ripples when the viewpoint is still.
+  const bank=new T.WebGLRenderTarget(1,1),mirror=camera.clone();
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const water=new T.Mesh(new T.PlaneGeometry(260,220),new T.ShaderMaterial({
+    uniforms:{bank:{value:bank.texture},time:{value:0},bed:{value:wear},
+      tint:{value:new T.Color(coast?0x457f81:0x1f355f)}},
+    vertexShader:`varying vec3 wp; varying vec4 clip;
+      void main(){wp=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=clip=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+    fragmentShader:`uniform sampler2D bank,bed;uniform float time;uniform vec3 tint;
+      varying vec3 wp;varying vec4 clip;
+      void main(){
+        vec3 v=normalize(cameraPosition-wp);
+        vec2 ripple=vec2(sin(dot(wp.xz,vec2(2.4,3.9))+time),cos(wp.z*6.-time*.7+sin(wp.x*.85)));
+        ripple+=.46*sin(wp.zx*vec2(21.,15.)+time*1.4);
+        vec3 n=normalize(vec3(.035*ripple.x,1.,.051*ripple.y));
+        vec3 r=refract(-v,n,.751);
+        vec3 below=tint*(.73+.42*texture2D(bed,(wp.xz+r.xz/max(.1,-r.y))*.14).r);
+        vec2 uv=clip.xy/clip.w*vec2(.5,-.5)+.5;
+        vec3 sky=texture2D(bank,clamp(uv+ripple*vec2(.003,.012),.002,.998)).rgb;
+        float edge=pow(1.-clamp(dot(v,n),0.,1.),5.);
+        gl_FragColor=vec4(mix(below,sky,.23+.62*edge),1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }));
+  let previous='',lastMirror=0;
+  function reflect(ms){
+    if(!calm)water.material.uniforms.time.value=ms*.00072;
+    const pose=[pos,px,yaw,pitch,camera.aspect].join('/');
+    if(previous===pose)return;
+    if(previous&&held&&!drag&&!feCinema.enabled&&ms-lastMirror<115)return;
+    lastMirror=ms;
+    previous=pose;
+    const limit=feCinema.enabled?1280:320;
+    bank.setSize(Math.round(limit*Math.min(1,camera.aspect)),Math.round(limit*Math.min(1,1/camera.aspect)));
+    mirror.copy(camera);mirror.position.y=2*water.position.y-camera.position.y;
+    mirror.rotation.x=-camera.rotation.x;
+    const saved=renderer.getRenderTarget();
+    water.visible=false;
+    try{sky.position.copy(mirror.position);renderer.setRenderTarget(bank);renderer.render(scene,mirror)}
+    finally{renderer.setRenderTarget(saved);sky.position.copy(camera.position);water.visible=true}
+  }
   water.rotation.x=-Math.PI/2;water.position.set(0,-2.1,length*.5);scene.add(water);
   for(let j=0;j<(coast?23:66);j++){
     const s=j%2===0?-1:1;
@@ -160,9 +204,9 @@ function main(){
   const first=new T.Color(coast?0xf0d2a1:0x433f67),last=new T.Color(coast?0x9db9ab:0x172e56),skylight=new T.Color(0xd8e4ef),zenith=new T.Color(coast?0x648db9:0x0e1b3c);
   const keys=new Set();let pos=direction>0?1.05:length-1.05,px=0,yaw=direction>0?Math.PI:0,pitch=0,drag=null,held=0,done=false,prev=performance.now();
   let tap=0,tapSign=1;
-  function size(){
+  function size(moving=false){
     const w=innerWidth,h=innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.8,Math.sqrt(1450000/(w*h))));
+    renderer.setPixelRatio(feCinema.ratio(renderer,w,h,Math.min(devicePixelRatio||1,1.8,Math.sqrt((moving===true?420000:1450000)/(w*h))),moving===true));
     renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
   }
   addEventListener('resize',size);size();
@@ -202,8 +246,12 @@ function main(){
     skyUniforms.farTint.value.copy(scene.background).lerp(zenith,.76);
     camera.position.set(px+center(pos),climb(pos)+1.68,pos);
     camera.rotation.set(pitch,yaw+Math.atan(tangent(pos)),0,'YXZ');sky.position.copy(camera.position);
-    document.body.toggleAttribute('data-walking',!!(forward||side));
-    renderer.render(scene,camera);requestAnimationFrame(draw);
+    const walking=!!(forward||side);
+    if(document.body.hasAttribute('data-walking')!==walking){
+      document.body.toggleAttribute('data-walking',walking);
+      if(!feCinema.enabled)size(walking);
+    }
+    feCinema.finish(T,renderer,scene,route,size);reflect(ms);renderer.render(scene,camera);requestAnimationFrame(draw);
   }
   document.body.dataset.passageReady='true';requestAnimationFrame(draw);
 }

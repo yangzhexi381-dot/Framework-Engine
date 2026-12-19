@@ -52,7 +52,7 @@
       const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
     }
     // Orthographic pools of light, broken by the window mullions and leaves.
-    const tile=paint(1024,1536,(ctx,w,h)=>{
+    const tile=paint(1536,2048,(ctx,w,h)=>{
       ctx.scale(w/15,h/24);ctx.translate(7.5,10);
       const wash=ctx.createLinearGradient(-7.5,0,7.5,0);
       for(const [x,c] of [[0,'#8eaaa4'],[.11,'#dbe2d9'],[.4,'#bccdc9'],[.87,'#abbcba'],[1,'#7c918c']])wash.addColorStop(x,c);
@@ -78,6 +78,16 @@
         ctx.fillStyle=ao;ctx.fillRect(x-r,z-r,r*2,r*2);
       }
       for(let i=0;i<55000;i++){ctx.fillStyle=i%2?'#ffffff21':'#3a645a18';ctx.fillRect(rnd()*15-7.5,rnd()*24-10,.022,.022)}
+      // Angular stone aggregate gives highlights and shadows different detail at close range.
+      let grit=93453;
+      const chip=()=>((grit=Math.imul(grit,1664525)+1013904223>>>0)/4294967296);
+      const stones=['#344c4560','#65574a39','#fffae78c','#516b603e','#e9e5cf9c'];
+      for(let i=0;i<12700;i++){
+        const x=chip()*15-7.5,z=chip()*24-10,size=.009+.044*chip()**2;
+        ctx.fillStyle=stones[i%stones.length];
+        ctx.beginPath();ctx.moveTo(x-size,z);ctx.lineTo(x+.15*size,z-size);
+        ctx.lineTo(x+size,z+.28*size);ctx.lineTo(x+.24*size,z+.84*size);ctx.fill();
+      }
     });
     const terrazzo=new T.MeshPhongMaterial({map:tile,shininess:26,specular:'#5e6c6c'});
     const slab=new T.Shape();slab.moveTo(-7.5,-10);slab.lineTo(7.5,-10);slab.lineTo(7.5,14);slab.lineTo(-7.5,14);slab.closePath();
@@ -199,6 +209,17 @@
         float cove=smoothstep(0.,.63,min(y,${H}-y));
         float wall=smoothstep(5.9,7.3,abs(room.x));
         float shade=1.-wall*(.31-.31*cove);
+        // Flush brass inlays and edge mouldings share the wall's draw call.
+        float z=abs(mod(room.z+2.,4.)-2.);
+        float panel=max(z-.51,abs(y-1.65)-.42);
+        float inset=max(z-.51,abs(y-.68)-.36);
+        float jamb=min(abs(panel),abs(inset));
+        float width=max(fwidth(jamb),.003);
+        float frame=1.-smoothstep(.009,.009+width,jamb);
+        float door=smoothstep(7.,7.09,room.x)*(1.-smoothstep(7.22,7.32,room.x));
+        outgoingLight=mix(outgoingLight,vec3(.36,.22,.093),door*frame*.82);
+        float lip=1.-smoothstep(.005,.017+fwidth(y),abs(y-.275));
+        outgoingLight+=vec3(.19,.12,.052)*lip*smoothstep(7.13,7.24,-room.x);
         float glow=length(vec2(mod(room.z+11.71,4.)-2.,y-2.06));
         outgoingLight=outgoingLight*shade+vec3(.41,.245,.105)*smoothstep(6.7,7.,room.x)*exp(-glow*3.1);
         #include <opaque_fragment>`);
