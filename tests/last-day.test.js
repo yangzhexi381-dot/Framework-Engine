@@ -63,3 +63,24 @@ test('002 fits UHD in both orientations without changing shared adaptive tiers',
   assert.ok(html.includes('we("last-day-setting").hidden=xt!=="city"'));
   assert.ok(html.includes('toggle.onchange='));
 });
+test('street birds give bikes more space, wait above a walker and return to a quiet stop',()=>{
+  const {flight}=window.lastDay;
+  const bird=()=>({x:0,y:0,z:0,delay:0,progress:0,away:false,last:0,clear:0,duration:1.5});
+  const b=bird(),p={x:3.6,y:0,z:0,mode:'walk'};
+  assert.equal(flight(b,.1,p),false);
+  assert.equal(flight(bird(),.1,{...p,mode:'bike'}),true);
+  p.x=1;
+  assert.equal(flight(b,.2,p),true);
+  p.x=2.7;
+  for(let i=3;i<=80;i++)assert.equal(flight(b,i/10,p),false);
+  assert.equal(b.progress,1);
+  p.seated=true;
+  for(let i=81;i<=110;i++)flight(b,i/10,p);
+  assert.equal(b.progress,1);
+  for(let i=111;i<=150;i++)flight(b,i/10,p);
+  assert.equal(b.progress,0);
+  assert.equal(b.away,false);
+  const high=bird();
+  flight(high,1,{...p,seated:false,x:0,y:9});
+  assert.equal(high.progress,0);
+});

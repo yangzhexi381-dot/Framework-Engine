@@ -35,6 +35,25 @@
   function uhdRatio(w,h){
     return Math.min(3840/Math.max(1,w,h),2160/Math.max(1,Math.min(w,h)));
   }
+  // Each bird has two real landing sites. Hysteresis prevents repeated starts at the curb.
+  function flight(b,u,p){
+    const distance=p?Math.hypot(p.x-b.x,p.z-b.z,p.y-b.y):Infinity;
+    const radius=(p?.mode==='bike'?4.65:2.24)+b.delay;
+    const quiet=p?.seated||distance>radius+1.25;
+    const near=p&&!p.seated&&distance<radius;
+    if(!quiet)b.clear=u;
+    if(!b.away&&near){
+      b.away=true;
+      b.clear=u;
+    }else if(b.away&&quiet&&u-b.clear>3.8+b.delay*5){
+      b.away=false;
+    }
+    const dt=Math.max(0,Math.min(.25,u-b.last));
+    b.last=u;
+    const old=b.progress;
+    b.progress=Math.min(1,Math.max(0,old+dt*(b.away?1:-.76)/b.duration));
+    return old===0&&b.progress>0;
+  }
   function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots}){
     blocks.push(...fixtures);
     const pi=Math.PI,tau=2*pi,low=(quality.vegetation??1)<.65;
@@ -326,6 +345,27 @@
         add(leaf,pick(['#ffbdab','#f18795','#f6e1ec','#afabef']),cx+.15*Math.sin(a),cy+.19,cz+.14*Math.cos(a),.14,.12,.16,basic);
       }
     }
+    // Laundry pinned above a few inhabited balconies. The top edge stays on the line.
+    const linen=new T.PlaneGeometry(1,1,10,10);
+    const weave=canvas(128,128,g=>{
+      g.fillStyle='#fffcf3';g.fillRect(0,0,128,128);
+      g.fillStyle='#aca998';for(const y of [109,116])g.fillRect(0,y,128,3);
+    });
+    const cloth=new T.MeshLambertMaterial({map:weave,side:T.DoubleSide});
+    cloth.onBeforeCompile=shader=>{
+      shader.uniforms.dayTime=t;
+      shader.vertexShader=windGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 pin=instanceMatrix[3].xyz;
+        float drop=1.-uv.y;
+        float wave=air(pin.z)+.25*sin(dayTime*.93+pin.z+uv.x*4.);
+        float fold=sin(uv.x*19.+drop*wave);
+        transformed.z+=drop*(.16*wave+.044*fold);
+        transformed.y+=drop*(.023*wave*wave+.013*fold);
+        vColor.rgb*=.94+.095*fold;
+      `);
+    };
+    let balcony=0;
     for(const lot of lots){
       const {x,z,width,depth,floors}=lot,s=Math.sign(x),front=x-s*depth/2,y=height(x,z);
       const top=y+.58+floors*3.04;
@@ -350,6 +390,19 @@
           box(ink,front-s*.72,Y+.75,Z,.056,.054,2.16);
           for(let k=-3;k<=3;k++)box(ink,front-s*.72,Y+.39,Z+k*.34,.037,.73,.036);
           box(cream,front-s*.39,Y,Z,.79,.12,2.24);
+        }
+      }
+      if(floors>=2&&(balcony++%4===1||Math.abs(z+46.1)<.2)){
+        const Y=y+5.26,X=front-s*1.04,Z=z+(z< -40?-1:1)*width*.29;
+        for(const j of [-1,1]){
+          line([front,Y,Z+j*1.31],[X,Y,Z+j*1.31],.024,ink);
+        }
+        line([X,Y,Z-1.31],[X,Y,Z+1.31],.009,wood);
+        for(let k=0;k<3;k++){
+          const h=[.64,1.06,.48][k],w=[.54,.86,.41][k],q=Z+[-.82,0,.8][k];
+          add(linen,[cream,balcony%8===2?'#97c5de':'#ffb694','#fcf7df'][k],
+            X,Y-h/2,q,w,h,1,cloth,[0,pi/2,0]);
+          for(const j of [-1,1])box('#ac7244',X,Y-.015,q+j*w*.39,.044,.103,.026);
         }
       }
       if(z>0||z< -65)for(let i=0;i<5;i++)flowers(front-s*.32,y+.46+i*.66,z+width*.44+.27*Math.sin(i),.39);
@@ -809,9 +862,103 @@
       }
       petals.instanceMatrix.needsUpdate=true;
     }
-    function update(time){
+    // Street birds share two batches, including their contact shadows.
+    const flock=[];
+    function feeding(x,z,perch,count,curb=0){
+      for(let i=0;i<count;i++){
+        const X=x+(i-1)*.45,Z=z+[.42,-.38,.12][i],y=height(X,Z)+curb;
+        const [px,py,pz]=perch(i);
+        flock.push({x:X,y,z:Z,px,py,pz,phase:flock.length*2.39,delay:i*.23,
+          duration:1.42+.13*i,progress:0,away:false,last:0,clear:0});
+      }
+    }
+    // A pair of landing points on each lamp's curved arm.
+    for(const [index,z] of [[0,29],[5,3],[9,-18],[15,-56],[18,-71],[21,-91]]){
+      const [s,treeZ]=trees[index],Z=treeZ-2.12,X=axis(Z)+s*5.36;
+      feeding(axis(z)+s*1.1,z,i=>[X-s*.315*(1-Math.cos((i+1)*pi/3)),
+        height(X,Z)+3.61+.32*Math.sin((i+1)*pi/3),Z],2);
+    }
+    feeding(-5.48,-46,i=>[-6.84,stop+3.42,-46+(i-1)*.56],3,.14);
+    const birds=new T.InstancedMesh(new T.SphereGeometry(1,10,7),lit,flock.length*24);
+    const footprints=new T.InstancedMesh(plane,soft,flock.length);
+    for(const m of [birds,footprints]){m.frustumCulled=false;root.add(m)}
+    const pose=new T.Object3D(),pigment=new T.Color();
+    let drawn=0,nextCall=0;
+    function part(color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+      obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(rx,ry,rz);
+      obj.updateMatrix();obj.matrix.premultiply(pose.matrix);
+      birds.setColorAt(drawn,pigment.set(color));birds.setMatrixAt(drawn++,obj.matrix);
+    }
+    // Short descending calls use the existing ambient gain, with no timers or new context.
+    function chirp(audio,gain,distance){
+      if(!audio||!gain||audio.state!=='running'||gain.gain.value<.001)return;
+      for(let j=0;j<2;j++){
+        const note=audio.createOscillator(),envelope=audio.createGain(),at=audio.currentTime+j*.128;
+        note.frequency.setValueAtTime(2150+j*420,at);
+        note.frequency.exponentialRampToValueAtTime(3170+j*200,at+.031);
+        note.frequency.exponentialRampToValueAtTime(1980+j*240,at+.095);
+        envelope.gain.setValueAtTime(0,at);
+        envelope.gain.linearRampToValueAtTime(.065/(1+distance*.18),at+.013);
+        envelope.gain.exponentialRampToValueAtTime(.0001,at+.102);
+        note.connect(envelope).connect(gain);note.start(at);note.stop(at+.11);
+      }
+    }
+    function animateBirds(u,player,audio,gain){
+      drawn=0;let shadows=0;
+      for(const b of flock){
+        const startled=flight(b,u,still?null:player);
+        const distance=player?Math.hypot(player.x-b.x,player.z-b.z):0;
+        if(distance>32)continue;
+        if(startled&&u>=nextCall){
+          chirp(audio,gain,distance);nextCall=u+6;
+        }
+        const a=u+b.phase,q=b.progress,s=q*q*(3-2*q),lift=Math.sin(pi*q);
+        const step=a%5.7,hop=step<.68?Math.abs(Math.sin(step*pi/.34)):0;
+        const peck=Math.max(0,Math.sin(a*3.6))**8*(1-s)*(1-lift);
+        const x=b.x+(b.px-b.x)*s+.13*Math.cos(Math.min(1,step/.68)*2*pi)*(1-s);
+        const z=b.z+(b.pz-b.z)*s;
+        const y=b.y+(b.py-b.y)*s+.76*lift+.063*hop*(1-s);
+        const heading=Math.atan2(b.px-b.x,b.pz-b.z);
+        const turn=b.away?Math.max(0,1-6*q):Math.min(1,6*(1-q));
+        const flying=Math.min(1,lift*5);
+        pose.position.set(x,y,z);
+        pose.rotation.set(0,heading+pi*turn+(1-flying)*(.72*Math.sin(a*.84)+.32*Math.sin(a*2.1)),0);
+        pose.updateMatrix();
+        const chest='#f5ddae',cap='#93502e',dark='#34272a',wing='#764730';
+        part(wing,0,.124,0,.076,.079,.139,-.23);
+        part(chest,0,.108,.038,.069,.063,.108,-.17);
+        part(dark,0,.13,-.15,.046,.015,.098,.18);
+        const head=.215-.112*peck-.025*flying+.006*Math.sin(a*5);
+        part(chest,0,head,.091,.065,.061,.062);
+        part(cap,0,head+.024,.084,.067,.051,.068);
+        part(dark,0,head-.003,.158,.022,.016,.039,peck*.8);
+        for(const side of [-1,1]){
+          part(dark,side*.057,head+.005,.113,.013,.012,.013);
+          part('#fffbde',side*.066,head+.01,.118,.004,.004,.004);
+          part(dark,side*.061,head-.017,.082,.009,.016,.02);
+          part('#a36737',side*.029,.039,.012,.007,.046,.007,-.26);
+          part('#964f31',side*.029,.007,.03,.009,.007,.034);
+          const flap=Math.sin(q*41)*1.02,span=.066+.088*flying;
+          const dx=side*span*Math.cos(flap)*flying,dy=span*Math.sin(flap)*flying;
+          const angle=side*(pi/2*(1-flying)+flying*flap);
+          part(wing,side*.062+dx,.144+dy,-.029,.069+.1*flying,.022,.117-.05*flying,0,0,angle);
+          part(dark,side*.064+dx*2,.145+2*dy,-.091,.042+.065*flying,.017,.082-.045*flying,0,0,angle);
+          part('#e4bb88',side*.083+dx,.153+dy,-.032,.049+.067*flying,.024,.012,0,0,angle);
+        }
+        if(q<.42){
+          const k=1-q/.42;
+          obj.position.set(x,b.y+.016,z);obj.rotation.set(-pi/2-.059,0,0);
+          obj.scale.set(.52*k,.4*k,1);obj.updateMatrix();footprints.setMatrixAt(shadows++,obj.matrix);
+        }
+      }
+      birds.count=drawn;footprints.count=shadows;
+      birds.instanceMatrix.needsUpdate=footprints.instanceMatrix.needsUpdate=true;
+      if(birds.instanceColor)birds.instanceColor.needsUpdate=true;
+    }
+    function update(time,player,audio,gain){
       const u=still?0:time;t.value=u;
       breeze(u);
+      animateBirds(u,player,audio,gain);
       for(let i=0;i<bubbles.length;i++){
         const {x,z,phase,r}=bubbles[i];
         const gust=gustAt(u,z);
@@ -834,5 +981,5 @@
     const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,moving);
     return {update,interaction,blocked,ratio,motion};
   }
-  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,pixelRatio,uhdRatio,build});
+  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,build});
 })();
