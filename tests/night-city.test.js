@@ -99,7 +99,7 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-haven.js?v=2','night-sky.js?v=sidereal3','nightSky?.update(R,y,A)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-haven.js?v=3','night-sky.js?v=sidereal4','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
 
 test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
@@ -251,4 +251,27 @@ test('observatory shares the sky with the eyepiece and respects reduced motion',
   sky.update(1,false,false);
   assert.ok(root.children.every(m=>!m.visible));
   assert.equal(epoch.value,0);
+});
+
+test('ascent locks its pole, rotates independently of the roof and restores street stars',async()=>{
+  const T=await import('../site/between/vendor/three.module.min.js');
+  const motion={matches:false},window={matchMedia:()=>motion};
+  runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-sky.js',import.meta.url),'utf8'),{window});
+  const sky=new T.ShaderMaterial({uniforms:{starAngle:{value:0},starReveal:{value:0},darkness:{value:1}}});
+  const scene=new T.Scene(),stars=new T.Points();
+  const {update}=window.atlasNightSky.create(T,scene,stars,sky,{particles:false});
+  const count=stars.geometry.drawRange.count;
+  update(.1,3,.6,-2.12);
+  const axis=sky.uniforms.pole.value.clone();
+  for(let i=0;i<9;i++)update(.1,4,1,0);
+  assert.ok(sky.uniforms.pole.value.equals(axis));
+  assert.ok(Math.abs(sky.uniforms.starAngle.value-Math.PI/5)<1e-6);
+  assert.equal(stars.geometry.drawRange.count,count*1.5);
+  motion.matches=true;
+  update(.1,4,1,0);
+  assert.equal(sky.uniforms.starAngle.value,0);
+  assert.equal(scene.children[0].visible,false);
+  update(.1,2,0,0);
+  assert.equal(sky.uniforms.starReveal.value,0);
+  assert.equal(stars.geometry.drawRange.count,count);
 });

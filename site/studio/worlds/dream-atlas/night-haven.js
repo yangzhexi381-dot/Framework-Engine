@@ -250,10 +250,17 @@
         float hue=.5+.5*sin(b*2.1+time*.38);
         return mix(vec3(.024,.62,1.),vec3(.78,.069,1.),hue);
       }
-      float elapsed(float shell){return mod(time,14.)-1.8-shell*.67;}
-      vec3 shellColor(float shell){return mix(vec3(1.,.35,.09),vec3(.30,.68,1.),shell);}
+      // Interleave the central and right-bank salvos. Both passes use the same clock.
+      float elapsed(float shell){return mod(time,8.)-.28-shell*1.14+.41*mod(shell,2.);}
+      vec3 shellColor(float shell){
+        if(shell==1.||shell==4.)return vec3(.26,.69,1.);
+        if(shell==2.||shell==5.)return vec3(1.,.21,.39);
+        return vec3(1.,.49,.11);
+      }
       vec3 origin(float shell){
-        return vec3(87.,24.-shell*3.6,-141.+7.*sin(floor(time/14.)*2.4)-shell*5.);
+        float cycle=floor(time/8.);
+        float z=shell<2.?-115.:(shell<4.?-143.:-122.);
+        return vec3(87.,25.+3.2*sin(shell*2.+cycle),z+4.*sin(cycle*2.4+shell)-mod(shell,2.)*8.);
       }`;
     const basin=new T.Mesh(new T.PlaneGeometry(67,72),new T.ShaderMaterial({
       uniforms:{time,night,tint:{value:colors.map(c=>new T.Color(c))}},
@@ -284,7 +291,7 @@
         float broken=sin(1.7*p.x+.21*p.z+time*.68)+.55*sin(4.8*p.x-.22*p.z-time);
         c+=lightAt(bank)*trail*(1.-smoothstep(1.,3.3,edge))*
           (.63+.72*wave+.22*broken)*heightAt(bank)*.105;
-        for(int j=0;j<2;j++){
+        for(int j=0;j<6;j++){
           float age=elapsed(float(j));
           float dz=z+11.*d.z/max(.08,d.x)-origin(float(j)).z;
           c+=shellColor(float(j))*smoothstep(0.,.22,age)*(1.-smoothstep(.52,1.82,age))*
@@ -363,9 +370,9 @@
     }));
     spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);
 
-    // A pair of shells, each spark sampled back along its own falling path.
+    // Three pairs of shells, each spark sampled back along its own falling path.
     const sparks=[],tails=[];
-    for(let shell=0;shell<2;shell++)for(let i=0;i<78;i++){
+    for(let shell=0;shell<6;shell++)for(let i=0;i<78;i++){
       const a=rand()*Math.PI*2,y=rand()*2-1,r=Math.sqrt(1-y*y),speed=3.+rand()*5.;
       for(let j=0;j<16;j++){
         sparks.push(r*Math.cos(a)*speed,y*speed,r*Math.sin(a)*speed);
@@ -381,6 +388,7 @@
       ${banks}
       void main(){
         float age=elapsed(tail.x);
+        if(age<0.||age>1.83){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         float t=max(0.,age-.49*tail.y);
         vec3 p=origin(tail.x)+position*(1.-exp(-1.55*t));
         p.y-=1.78*t*t;
@@ -403,11 +411,12 @@
       items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
       mesh.computeBoundingSphere();root.add(mesh);
     }
-    const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
     return {update(p,dt,darkness){
+      const still=motion?.matches;
       root.visible=p.z< -71;
       cores.visible=spray.visible=p.x>7;
-      fireworks.visible=!still&&time.value%14>=1.8&&time.value%14<4.4;
+      fireworks.visible=!still&&time.value%8>=.28&&time.value%8<7.41;
       if(root.visible&&!still)time.value+=Math.min(dt,.1);
       night.value=darkness;
     }};
