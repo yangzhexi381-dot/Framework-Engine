@@ -203,7 +203,7 @@ export function bindArchive(dialog) {
   });
 
   find('#archive-remove').addEventListener('click', () => {
-    if (!state.active || !confirm('删除书架上的这一份本地副本及进度？不会修改原文件、收藏或游戏存档。')) return;
+    if (!state.active || !confirm(window.feLanguage.translate('删除书架上的这一份本地副本及进度？不会修改原文件、收藏或游戏存档。'))) return;
     const id = state.active;
     const entries = state.entries.filter(e => e.id !== id);
     // Retired v1 copies must not retain removed content on shared computers.
@@ -243,7 +243,7 @@ export function bindArchive(dialog) {
       if (token === pending) status.textContent = '备份无效，当前书架未改动。';
       return;
     }
-    if (token !== pending || !confirm('用此备份替换本机书架？不影响探索记录和游戏存档。')) return;
+    if (token !== pending || !confirm(window.feLanguage.translate('用此备份替换本机书架？不影响探索记录和游戏存档。'))) return;
     if (!write(next.state, { restoring: true })) return;
     positions = Object.assign(Object.create(null), next.positions);
     search.value = '';
