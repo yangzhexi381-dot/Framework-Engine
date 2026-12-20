@@ -9,7 +9,12 @@ export function cinemaPage(id,html){
   }
   const script=summer?'<script>'+readFileSync(new URL('../site/cinema.js',import.meta.url),'utf8')+'</script>':
     '<script src="../../../cinema.js?v=2"></script>';
-  hook('</head>',script+'</head>');
+  const dictionary=atlas?'atlas-language':'studio-language';
+  const language=['language','studio/'+dictionary].map(name=>summer?
+    '<script>'+readFileSync(new URL('../site/'+name+'.js',import.meta.url),'utf8')+'</script>':
+    '<script defer src="../../../'+name+'.js"></script>').join('');
+  hook('</head>',script+language+'</head>');
+  if(summer)html=html.replace('B.textContent===M','B.textContent===feLanguage.translate(M)');
   const renderer=atlas?'Ft':summer?'s':'t';
   const dims=atlas?'r,e':summer?'M,B':'innerWidth,innerHeight';
   const start=renderer+'.setPixelRatio(',end='),'+renderer+'.setSize('+dims+',!1)';

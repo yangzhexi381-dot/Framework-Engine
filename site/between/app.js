@@ -4,9 +4,9 @@ import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './netw
 import { createBrowserEmergence } from '../emergence/browser.js?v=2';
 import { archivePossibility } from '../emergence/engine.js?v=2';
 import { bindEmergence } from './emergence.js?v=2';
-import { bindArchive } from './archive.js?v=2';
+import { bindArchive } from './archive.js?v=3';
 import { archiveWorks, validateArchiveWorks } from './archive-catalog.js?v=2';
-import { bindVisits } from './visits.js?v=52';
+import { bindVisits } from './visits.js?v=53';
 
 const byId = id => document.getElementById(id);
 const host = byId('scene-host');
@@ -463,7 +463,11 @@ function filterIndex() {
     const inLayer = query || group.dataset.indexLayer === selectedLayer;
     let matches = 0;
     for (const [item, text] of entries) {
-      item.hidden = !inLayer || !text.includes(query);
+      const matchesLabel = text.includes(query) || item.textContent.toLowerCase().includes(query)
+        || (query==='train' && text.includes('列车'))
+        || [...item.querySelectorAll('strong,span')].some(node =>
+          ['zh','en'].some(lang => window.feLanguage.translate(node.textContent,lang).toLowerCase().includes(query)));
+      item.hidden = !inLayer || !matchesLabel;
       if (!item.hidden) matches++;
     }
     group.hidden = matches === 0;
@@ -497,6 +501,7 @@ function bindIndex() {
     byId('index-layers').append(button);
   }
   indexSearch.addEventListener('input', filterIndex);
+  window.addEventListener('fe-language', filterIndex);
   for (const link of index.querySelectorAll('a[data-index-layer]')) {
     link.addEventListener('click', event => {
       if (modifiedClick(event)) return;

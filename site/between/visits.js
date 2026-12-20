@@ -82,11 +82,11 @@ export function bindVisits(index, moveTo) {
     try {
       if (file.size > 32768) throw new Error('Oversized file');
       const next = validateVisits(JSON.parse(await file.text()), links);
-      if (confirm('用备份替换本机的 FE 探索记录与收藏？')) persist(next);
+      if (confirm(window.feLanguage.translate('用备份替换本机的 FE 探索记录与收藏？'))) persist(next);
     } catch { status.textContent = '备份格式或世界编号无效，已保留原记录。'; }
   };
   byId('visit-clear').onclick = () => {
-    if (!confirm('清除 FE 探索记录与收藏？各作品存档独立保存。')) return;
+    if (!confirm(window.feLanguage.translate('清除 FE 探索记录与收藏？各作品存档独立保存。'))) return;
     try {
       record.remove();
       state = empty();
