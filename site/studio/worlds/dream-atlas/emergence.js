@@ -98,19 +98,7 @@ function drawTrain(scene,camera,route,duration){
   }
   if(lastTrain!==trainEvent.id&&Math.abs(camera.position.z)<13){
     lastTrain=trainEvent.id;train.discover(trainEvent);
-    broadcast(trainBroadcast(trainEvent));
   }
-}
-function broadcast(lines){
-  // Use a local voice when available; the in-car panel always carries the same text.
-  if(!document.getElementById('mute')?.checked||!window.speechSynthesis)return;
-  try{
-    const voice=speechSynthesis.getVoices().find(v=>v.localService&&/^zh/i.test(v.lang));
-    if(!voice||speechSynthesis.speaking)return;
-    const cue=new SpeechSynthesisUtterance(lines.join('。'));
-    cue.voice=voice;cue.lang=voice.lang;cue.rate=.85;cue.volume=.35;
-    speechSynthesis.speak(cue);
-  }catch{}
 }
 window.atlasEmergence=Object.freeze({
   carriage,

@@ -20,6 +20,21 @@ test('static build preserves the demo route and local module graph without publi
     });
     assert.equal(result.status, 0, result.stderr);
 
+    // Check the published bundles, including legacy links and the train shortcut.
+    // Three.js contains its unused AudioContext class even in silent scenes.
+    for (const file of [
+      'between/app.js','between/endless/index.html','between/endless/main.js',
+      'playground/story-runtime.js','studio/worlds/dream-atlas/emergence.js',
+      ...['dream-atlas/index','dream-atlas/lightbound','two-seventeen/index',
+        'two-seventeen/legacy','last-summer/index','last-summer/legacy'].map(name=>'studio/worlds/'+name+'.html'),
+      'studio/worlds/dream-atlas/night-haven.js'
+    ]) {
+      const published = await readFile(path.join(output,file),'utf8');
+      assert.doesNotMatch(published, /new AudioContext|new Audio\(|speechSynthesis|<audio\b|<video\b|id="(?:audio|sound|mute|music)"|soundToggle|=window\.AudioContext/,file);
+    }
+
+    const atlasPage = await readFile(path.join(output,"studio/worlds/dream-atlas/index.html"),"utf8");
+    assert.match(atlasPage, /let feLanding;function Ug/);
     const rootPage = await readFile(path.join(output, 'index.html'), 'utf8');
     const catalog = JSON.parse(await readFile(path.join(output, 'apps.json'), 'utf8'));
     assert.deepEqual(catalog, JSON.parse(await readFile(path.join(projectRoot, 'portal/apps.json'), 'utf8')));

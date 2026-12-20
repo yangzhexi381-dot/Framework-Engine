@@ -251,16 +251,17 @@
         return mix(vec3(.024,.62,1.),vec3(.78,.069,1.),hue);
       }
       // Interleave the central and right-bank salvos. Both passes use the same clock.
-      float elapsed(float shell){return mod(time,8.)-.28-shell*1.14+.41*mod(shell,2.);}
+      float elapsed(float shell){float since=time-.28-shell*1.14+.41*mod(shell,2.);
+        return since<0.?-1.:mod(since,8.);}
       vec3 shellColor(float shell){
         if(shell==1.||shell==4.)return vec3(.26,.69,1.);
         if(shell==2.||shell==5.)return vec3(1.,.21,.39);
         return vec3(1.,.49,.11);
       }
       vec3 origin(float shell){
-        float cycle=floor(time/8.);
+        float cycle=floor((time-elapsed(shell)+.01)/8.);
         float z=shell<2.?-115.:(shell<4.?-143.:-122.);
-        return vec3(87.,25.+3.2*sin(shell*2.+cycle),z+4.*sin(cycle*2.4+shell)-mod(shell,2.)*8.);
+        return vec3(87.,28.+4.*sin(shell*2.+cycle),z+4.*sin(cycle*2.4+shell)-mod(shell,2.)*8.);
       }`;
     const basin=new T.Mesh(new T.PlaneGeometry(67,72),new T.ShaderMaterial({
       uniforms:{time,night,tint:{value:colors.map(c=>new T.Color(c))}},
@@ -294,8 +295,8 @@
         for(int j=0;j<6;j++){
           float age=elapsed(float(j));
           float dz=z+11.*d.z/max(.08,d.x)-origin(float(j)).z;
-          c+=shellColor(float(j))*smoothstep(0.,.22,age)*(1.-smoothstep(.52,1.82,age))*
-            (.43+wave)*smoothstep(.24,.8,d.x)/(1.+.19*dz*dz);
+          c+=shellColor(float(j))*smoothstep(0.,.22,age)*(1.-smoothstep(.65,mod(float(j),3.)==0.?2.9:2.,age))*
+            (.43+wave)*smoothstep(.24,.8,d.x)/(1.+.072*dz*dz);
         }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -370,33 +371,70 @@
     }));
     spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);
 
-    // Three pairs of shells, each spark sampled back along its own falling path.
-    const sparks=[],tails=[];
-    for(let shell=0;shell<6;shell++)for(let i=0;i<78;i++){
-      const a=rand()*Math.PI*2,y=rand()*2-1,r=Math.sqrt(1-y*y),speed=3.+rand()*5.;
-      for(let j=0;j<16;j++){
-        sparks.push(r*Math.cos(a)*speed,y*speed,r*Math.sin(a)*speed);
-        tails.push(shell,j/15,rand());
+    // Sample each ember's path back in time. A single batch includes the low
+    // fans, so their trails share the same perspective and clock as the crowns.
+    const sparks=[],tails=[],styles=[];
+    const steps=detail<.65?21:32;
+    function ember(shell,kind,vx,vy,vz,seed){
+      for(let j=0;j<steps;j++){
+        sparks.push(vx,vy,vz);
+        tails.push(shell,j/(steps-1),seed);
+        styles.push(kind);
+      }
+    }
+    for(let shell=0;shell<6;shell++){
+      const willow=shell===0||shell===3;
+      const total=detail<.65?120:192;
+      for(let i=0;i<total;i++){
+        const angle=i*2.39996323;
+        const y=willow?rand()*1.32-.34:1-(i+.5)*2/total;
+        const r=Math.sqrt(1-y*y);
+        const inner=!willow&&i%4===0;
+        const speed=(inner?6.8:willow?14.8:13.2)*(.84+.2*rand());
+        ember(shell,willow?1:inner?2:0,r*Math.cos(angle)*speed,y*speed,r*Math.sin(angle)*speed,rand());
+      }
+      if(shell%2===0){
+        for(let i=-4;i<=4;i++)for(let k=0;k<4;k++){
+          const a=i*.162+rand()*.025;
+          ember(shell,3,-.5+rand(),Math.cos(a)*(17+rand()*2),Math.sin(a)*19,rand());
+        }
       }
     }
     const bursts=new T.BufferGeometry();
     bursts.setAttribute('position',new T.Float32BufferAttribute(sparks,3));
     bursts.setAttribute('tail',new T.Float32BufferAttribute(tails,3));
+    bursts.setAttribute('kind',new T.Float32BufferAttribute(styles,1));
     const fireworks=new T.Points(bursts,new T.ShaderMaterial({
       uniforms:{time,resolution},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-      vertexShader:`uniform float time,resolution;attribute vec3 tail;varying vec3 color;
+      vertexShader:`uniform float time,resolution;attribute vec3 tail;attribute float kind;varying vec3 color;
       ${banks}
       void main(){
+        bool willow=kind==1.,fan=kind==3.;
         float age=elapsed(tail.x);
-        if(age<0.||age>1.83){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
-        float t=max(0.,age-.49*tail.y);
-        vec3 p=origin(tail.x)+position*(1.-exp(-1.55*t));
-        p.y-=1.78*t*t;
+        float life=(willow?2.95:fan?1.62:2.05)-.32*tail.z;
+        float lag=tail.y*(willow?1.04:fan?.79:.5);
+        float t=age-lag;
+        if(t<0.||age>life){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+        vec3 p=origin(tail.x);
+        if(fan){
+          p.y=1.;
+          p+=position*t;
+          p.y-=5.4*t*t;
+        }else{
+          p+=position*(1.-exp(-(willow?1.74:2.15)*t));
+          p.y-=(willow?3.48:2.28)*t*t;
+          p.z+=.52*t*t;
+        }
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-        gl_PointSize=clamp(resolution*(tail.y==0.?.013:.006),1.,52.);
-        float fade=step(.49*tail.y,age)*(1.-smoothstep(.64,1.83,age+tail.z*.25));
-        color=mix(shellColor(tail.x),vec3(1.,.94,.78),step(tail.y,.01)*.79)*
-          fade*(1.-tail.y)*(.55+.75*tail.z);
+        float head=1.-smoothstep(0.,.09,tail.y);
+        float width=fan?.0056:.0048;
+        gl_PointSize=clamp(resolution*width*(1.+1.34*head),1.,52.);
+        float glitter=.73+.27*sin(71.*tail.z+age*15.+tail.y*38.);
+        float fade=(1.-smoothstep(.42*life,life,age))*pow(1.-tail.y,willow?.84:1.32);
+        vec3 tint=kind==2.?vec3(1.,.78,.31):shellColor(tail.x);
+        if(fan)tint=mix(vec3(.13,.86,1.),vec3(1.,.04,.18),step(0.,position.z));
+        color=mix(tint,vec3(1.,.94,.78),head*(willow?.52:.34))*
+          fade*glitter*(.46+head*.94)*smoothstep(0.,.115,t);
       }`,fragmentShader:softPoint
     }));
     fireworks.onBeforeRender=resize;fireworks.frustumCulled=false;root.add(fireworks);
@@ -416,8 +454,9 @@
       const still=motion?.matches;
       root.visible=p.z< -71;
       cores.visible=spray.visible=p.x>7;
-      fireworks.visible=!still&&time.value%8>=.28&&time.value%8<7.41;
-      if(root.visible&&!still)time.value+=Math.min(dt,.1);
+      fireworks.visible=!still;
+      if(still)time.value=0;
+      else if(root.visible)time.value+=Math.min(dt,.1);
       night.value=darkness;
     }};
   }

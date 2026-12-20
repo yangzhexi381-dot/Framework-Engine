@@ -5,8 +5,7 @@ import { setupReader, chapterText } from './reader.js';
 
 import { sequence, step, track, transitions } from './narrative.js';
 const $ = (id) => document.getElementById(id);
-const canvas = document.querySelector('canvas'),
-  audio = document.querySelector('audio');
+const canvas = document.querySelector('canvas');
 const saveKey = 'fe-endless-v1';
 let state = {};
 try {
@@ -18,9 +17,7 @@ let active = false,
   chapter,
   mode,
   photo = false,
-  busy = false,
-  ambient,
-  url;
+  busy = false;
 const key = (n) => work.chapters[n - 1];
 const info = (n) => work.scenes[key(n)];
 function save() {
@@ -74,9 +71,6 @@ function home() {
   $('cover').hidden = false;
   $('hud').classList.remove('spatial-world');
   for (const b of $('gallery').children) b.title = state.visits?.[b.dataset.id] ? '已到访' : '自由探索';
-  audio.pause();
-  ambient?.suspend();
-  $('sound').textContent = '环境声 · 关';
 }
 function preview(n, message) {
   home();
@@ -346,30 +340,6 @@ $('quality').onclick = () => {
   $('menu').close();
   if(mode==='world') exploreWorld(chapter,game.pose());
   else visit(chapter, mode, game.pose(), index, true);
-};
-$('music').onchange = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  if (url) URL.revokeObjectURL(url);
-  audio.src = url = URL.createObjectURL(file);
-};
-$('sound').onclick = async () => {
-  if (!ambient) {
-    ambient = new AudioContext();
-    const noise = ambient.createBuffer(1, ambient.sampleRate * 3, ambient.sampleRate);
-    const samples = noise.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() - 0.5) * 0.047;
-    const source = ambient.createBufferSource(),
-      filter = ambient.createBiquadFilter();
-    filter.frequency.value = 740;
-    source.buffer = noise;
-    source.loop = true;
-    source.connect(filter).connect(ambient.destination);
-    source.start();
-    await ambient.resume();
-  } else if (ambient.state === 'running') await ambient.suspend();
-  else await ambient.resume();
-  $('sound').textContent = '环境声 · ' + (ambient.state === 'running' ? '开' : '关');
 };
 $('photo').onclick = () => {
   save();
