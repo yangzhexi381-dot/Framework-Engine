@@ -1,10 +1,10 @@
-import { pole, sidereal } from './atlas-sidereal.mjs';
+import { sidereal } from './atlas-sidereal.mjs';
 export function hostedNightCity(html){
   const patch=(anchor,replacement)=>{
     if(html.split(anchor).length!==2)throw Error('Atlas night city hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   };
-  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal3"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal4"> </script><script>/* Three.js');
   patch('const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim',
     'const nightCity=feFilm()&&feFilmMode!=="legacy-film"&&window.atlasNightCity?window.atlasNightCity.create(r,n,t):null;const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim');
   // Consume the original random sequence even on replaced lots. Only suppress their geometry.
@@ -27,14 +27,14 @@ export function hostedNightCity(html){
     'sky=normalize(position);vec4 clip=projectionMatrix*viewMatrix*vec4(position,0.0);');
   patch('varying vec3 sky; uniform float darkness;', `varying vec3 sky; uniform float darkness,starAngle,starReveal;
       uniform sampler2D grain;
-      uniform vec3 galacticPole;
+      uniform vec3 galacticPole,pole;
       float noiseField(vec2 uv){return texture2D(grain,uv/256.).r;}`);
   const originalDust=`float galaxy=dot(d,normalize(vec3(.45,.86,.34)));
         float dust=.56+.2*sin(d.x*29.+d.z*41.)+.13*sin(d.x*67.-d.z*93.);
         color+=vec3(.075,.068,.12)*darkness*dust*exp(-galaxy*galaxy*85.)*smoothstep(.04,.28,a);`;
   patch(originalDust, `
         #ifdef NIGHT_GRAIN
-        vec3 pole=normalize(${pole});
+
         vec3 sidereal=${sidereal('d','starAngle')};
         /* NIGHT_BAND */
         #else
@@ -44,7 +44,7 @@ export function hostedNightCity(html){
   patch('E.position.z=-21,E.renderOrder=-10,e.add(E);let b=kn',
     'E.position.z=-21,E.renderOrder=-10,e.add(E);const nightSky=nightCity&&window.atlasNightSky?.create(r,e,nightPoints,Ue,t);let b=kn');
   patch('Le.opacity=.39+C*.6;for(let fe of D)',
-    'Le.opacity=.39+C*.6;nightSky?.update(R,y,A);for(let fe of D)');
+    'Le.opacity=.39+C*.6;nightSky?.update(R,y,A,he.yaw);for(let fe of D)');
   patch('let Re=1-Math.max(0,Math.min(1,C*2.45-(fe.z+70)*.013))*.99',
     'let Re=nightCity?window.atlasNightCity.eveningLight(C,fe.z).avenue:1-Math.max(0,Math.min(1,C*2.45-(fe.z+70)*.013))*.99');
   patch('y=3,q=R.z,R.vx=R.vz=0,R.pitch=Math.max(R.pitch,.2)',
@@ -58,11 +58,11 @@ export function hostedNightCity(html){
   patch('interaction(R,H){return y===0&&Math.hypot(R.x+1.55',
     'interaction(R,H){if(y<3&&nightCity&&window.nightHaven){const seat=window.nightHaven.interaction(R);if(seat)return seat}if(y<3&&nightCity?.scope&&window.atlasObservatory.near(R))return nightCity.scope.offer(R,St);if(y<3&&nightCity&&window.nightQuay?.inside(R.x,R.z))return window.nightQuay.interaction(R);if(y<3&&nightCity&&window.starryRiver?.inside(R.x,R.z))return window.starryRiver.interaction(R);return y===0&&Math.hypot(R.x+1.55');
   patch('<script src="./night-city.js?v=street4">',
-    '<script src="./night-haven.js?v=2"> </script><script src="./night-quay.js?v=lamplight2"> </script><script src="./night-observatory.js?v=3"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-avenue.js?v=lamplight2"> </script><script src="./night-city.js?v=lamplight2">');
+    '<script src="./night-haven.js?v=3"> </script><script src="./night-quay.js?v=lamplight2"> </script><script src="./night-observatory.js?v=3"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-avenue.js?v=lamplight2"> </script><script src="./night-city.js?v=lamplight2">');
   patch('nightCity?.updateLight(C)','nightCity?.updateLight(C,he,R,y)');
   patch('pitch:Ie.pitch,worldState:', 'pitch:Ie.pitch,...(xt==="night"&&Ie.seated),worldState:');
   // Share the drawing-buffer resize with Last Day; keep older art modes untouched.
-  patch('<script src="./night-sky.js?v=sidereal3">','<script src="./night-resolution.js?v=lamplight2"> </script><script src="./night-sky.js?v=sidereal3">');
+  patch('<script src="./night-sky.js?v=sidereal4">','<script src="./night-resolution.js?v=lamplight2"> </script><script src="./night-sky.js?v=sidereal4">');
   patch('return{spawn:{x:.1,z:12.6,yaw:0}',
     'return{...nightCity&&window.atlasNightResolution?.create(),spawn:{x:.1,z:12.6,yaw:0}');
   return html;
