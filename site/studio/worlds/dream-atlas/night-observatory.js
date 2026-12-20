@@ -154,12 +154,58 @@
     return {offer,update};
   }
 
+  // A single sky-space batch. Tracks are timed in seconds, angles in radians.
+  function meteorShower(T,uniforms){
+    const vertices=[],tracks=[];
+    for(const track of [
+      [.55,.24,.61,.56],[1.04,-.31,.72,.41],[2.3,1.45,.59,.51],
+      [4.5,-.29,.46,.48],[5.2,-1.9,.76,.48],[6.7,.65,.84,.62],
+      [7.13,.13,.49,.43],[7.42,-.36,.62,.58],[8.1,2.93,.46,.39],
+      [10.8,-.72,.83,.55],[12.4,.02,.66,.59],[13.6,1.93,.54,.41],
+      [15.2,-.38,.39,.38],[15.43,.42,.55,.48],[16.7,-1.24,.72,.55]
+    ]){
+      for(const [x,y] of [[-.28,-1],[.04,-1],[.04,1],[-.28,-1],[.04,1],[-.28,1]]){
+        vertices.push(x,y,0);tracks.push(...track);
+      }
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geo.setAttribute('track',new T.Float32BufferAttribute(tracks,4));
+    return new T.Mesh(geo,new T.ShaderMaterial({
+      uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,blending:T.AdditiveBlending,
+      vertexShader:`attribute vec4 track;uniform float epoch;varying vec2 trail;varying float light;
+        void main(){
+          float age=mod(epoch-track.x,18.);
+          if(age>1.5){gl_Position=vec4(2.,2.,2.,1.);return;}
+          float az=track.y+.13*sin(floor((epoch-track.x)/18.)*3.7+track.x);
+          vec3 right=vec3(cos(az),0.,sin(az));
+          vec3 origin=vec3(sin(az)*cos(track.z),sin(track.z),-cos(az)*cos(track.z));
+          vec3 path=normalize(-right-cross(right,origin)*(.65+.37*sin(track.x*3.)));
+          float theta=(age-.65)*track.w;
+          trail=position.xy*vec2(1.,.032);
+          vec3 dir=origin*cos(theta)+path*(sin(theta)+trail.x)+cross(origin,path)*trail.y;
+          light=smoothstep(0.,.22,age)*(1.-smoothstep(.78,1.5,age))*smoothstep(.08,.26,dir.y);
+          vec4 q=projectionMatrix*viewMatrix*vec4(dir,0.);
+          gl_Position=vec4(q.xy,q.w*.99998,q.w);
+        }`,
+      fragmentShader:`uniform float fade;varying vec2 trail;varying float light;
+        void main(){
+          float y=abs(trail.y),r=length(trail);
+          float taper=smoothstep(-.28,0.,trail.x)*(1.-smoothstep(0.,.003,trail.x));
+          float wake=taper*taper*(.96*exp(-y*840.)+.23*exp(-y*155.));
+          float glint=exp(-r*130.)*(.58+exp(-min(abs(trail.x),y)*820.));
+          vec3 c=vec3(.29,.76,1.)*(wake+glint)+vec3(1.,.98,.86)*exp(-r*360.)*2.;
+          gl_FragColor=vec4(c,fade*light);
+        }`
+    }));
+  }
+
   function makeSky(T,parent,rand,detail){
     const pole=new T.Vector3(.11,.65,-.75).normalize();
     const normal=new T.Vector3(.48,-.73,-.47).normalize();
     const u=new T.Vector3().crossVectors(normal,pole).normalize(),v=new T.Vector3().crossVectors(normal,u);
     const spin=new T.Matrix3(),rot=new T.Matrix4(),motion=window.matchMedia('(prefers-reduced-motion: reduce)');
-    const uniforms={spin:{value:spin},fade:{value:0},focus:{value:0}};
+    const uniforms={spin:{value:spin},fade:{value:0},focus:{value:0},epoch:{value:0},density:{value:1}};
     const dome=new T.Mesh(new T.SphereGeometry(1,32,18),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,transparent:true,uniforms,
       vertexShader:`varying vec3 ray;
@@ -188,6 +234,13 @@
           float streak=exp(-abs(lane+.031*(dust-.5))*62.);
           vec3 nebula=mix(vec3(.075,.16,.37),vec3(.28,.15,.36),n);
           c+=nebula*band*pow(1.7*w,2.)*(.19+dust)*(.45+.55*n)*(1.-.78*streak)*(.68+focus*.28);
+          // Curl the outer emission fronts around the existing dark galactic lane.
+          float edge=abs(g+.42*(n-.5)+.11*(w-.5))-.21;
+          float veil=exp(-abs(edge)*9.)*smoothstep(.26,.79,w+.35*(dust-.5));
+          float rim=exp(-abs(edge+.023*(dust-.5))*66.);
+          float warm=smoothstep(.39,.73,noise(p*3.+9.)+.24*(.5-h));
+          vec3 gas=mix(vec3(.012,.32,.52),vec3(.55,.146,.19),warm);
+          c+=gas*(veil*(.58+.58*rim)+.064*rim)*smoothstep(.08,.33,h);
           gl_FragColor=vec4(c,fade);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -207,11 +260,11 @@
       geo.setAttribute(name,new T.Float32BufferAttribute(data,n));
     const field=new T.Points(geo,new T.ShaderMaterial({
       uniforms,vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-      vertexShader:`uniform mat3 spin;attribute float size;varying vec3 tint;varying float shine;
+      vertexShader:`uniform mat3 spin;uniform float density,epoch;attribute float size;varying vec3 tint;varying float shine;
         void main(){
           vec3 d=position*spin;vec4 q=projectionMatrix*viewMatrix*vec4(d,0.);
-          gl_Position=vec4(q.xy,q.w*.99999,q.w);gl_PointSize=size*clamp(sqrt(projectionMatrix[1][1])*.96,1.,3.8);
-          tint=color*smoothstep(0.,.18,d.y);shine=size;
+          gl_Position=vec4(q.xy,q.w*.99999,q.w);gl_PointSize=density*size*clamp(sqrt(projectionMatrix[1][1])*.96,1.,3.8);
+          tint=color*(.94+.12*sin(epoch*(1.2+position.x)+position.y*320.))*smoothstep(0.,.18,d.y);shine=size;
         }`,
       fragmentShader:`uniform float fade;varying vec3 tint;varying float shine;
         void main(){vec2 p=abs(gl_PointCoord*2.-1.);float a=exp(-dot(p,p)*4.);
@@ -220,15 +273,23 @@
           #include <colorspace_fragment>
         }`
     }));
-    for(const m of [dome,field]){
-      m.frustumCulled=false;m.visible=false;m.layers.enable(layer);m.renderOrder=m===dome?-9:-8;parent.add(m);
+    const buffer=new T.Vector2();
+    field.onBeforeRender=renderer=>{
+      renderer.getDrawingBufferSize(buffer);
+      uniforms.density.value=bound(Math.min(buffer.x,buffer.y)/720,1,3);
+    };
+    const meteors=meteorShower(T,uniforms);
+    for(const m of [dome,field,meteors]){
+      m.frustumCulled=false;m.visible=false;m.layers.enable(layer);m.renderOrder=m===dome?-9:m===field?-8:-7;parent.add(m);
     }
     let angle=0;
     return {update(dt,on,viewing){
       const f=uniforms.fade;
       f.value=viewing?1:bound(f.value+(on?1:-1)*dt*1.6,0,1);
       dome.visible=field.visible=f.value>0;
-      if(!dome.visible)return;
+      meteors.visible=dome.visible&&!motion.matches;
+      if(!dome.visible){uniforms.epoch.value=0;return;}
+      if(meteors.visible)uniforms.epoch.value+=dt;
       if(!motion.matches)angle=window.atlasNightSky.advance(angle,dt,viewing?.24:.45);
       spin.setFromMatrix4(rot.makeRotationAxis(pole,-angle));
       uniforms.focus.value=viewing?1:0;
