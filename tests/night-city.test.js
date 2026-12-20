@@ -161,7 +161,7 @@ test('roof scenery clears the rear of Starry River including projecting windows'
     }
     assert.equal(skylineDepth(-68,half),-68);
   }
-  assert.ok(hostedAtlas(source).includes('night-observatory.js?v=2'));
+  assert.ok(hostedAtlas(source).includes('night-observatory.js?v=3'));
 });
 
 test('fluorescent décor is bounded to river and quay, uses no new collision or route hooks',()=>{
@@ -228,4 +228,27 @@ test('the far bank winds down in stages while a reading light stays on',()=>{
   const solid=(x,z)=>obstacles.some(b=>x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ);
   assert.ok(solid(13.44,-108.36)&&solid(23.8,-112));
   assert.ok(!solid(13.44,-112)&&!solid(14.2,-112));
+});
+
+test('observatory shares the sky with the eyepiece and respects reduced motion',async()=>{
+  const T=await import('../site/between/vendor/three.module.min.js');
+  const motion={matches:false},window={matchMedia:()=>motion,atlasNightSky:{advance:a=>a}};
+  const src=readFileSync(new URL('../site/studio/worlds/dream-atlas/night-observatory.js',import.meta.url),'utf8');
+  runInNewContext(src.replace('window.atlasObservatory={','window.atlasObservatory={makeSky,'),{window});
+  const root=new T.Group();
+  const sky=window.atlasObservatory.makeSky(T,root,()=>.42,.5);
+  const [,stars,meteors]=root.children;
+  const {density,epoch}=stars.material.uniforms;
+  stars.onBeforeRender({getDrawingBufferSize:v=>v.set(3840,2160)});
+  assert.equal(density.value,3);
+  sky.update(.1,false,true);
+  assert.ok(root.children.every(m=>m.visible&&m.layers.isEnabled(5)));
+  assert.equal(epoch.value,.1);
+  motion.matches=true;
+  sky.update(.1,true,false);
+  assert.ok(stars.visible&&!meteors.visible);
+  assert.equal(epoch.value,.1);
+  sky.update(1,false,false);
+  assert.ok(root.children.every(m=>!m.visible));
+  assert.equal(epoch.value,0);
 });
