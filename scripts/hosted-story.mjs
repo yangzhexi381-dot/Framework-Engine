@@ -18,7 +18,14 @@ export function prepareHostedStory(source) {
   const importPattern = /import \{ createStorySaveStore \} from "data:text\/javascript;base64,[A-Za-z0-9+/=]+";/;
   const original = modules[0][1];
   if (!importPattern.test(original)) throw new Error('Story bootstrap import missing');
-  const runtime = original.replace(importPattern, "import { createStorySaveStore } from '../src/adapters/story/save-store.js';") +
+  // Keep visual story effects and the reading controls even for old sound-on saves.
+  const silent = original
+    .replace(/const SOUND=\{ctx:null,[\s\S]*?\n\};/, '')
+    .replace(/function renderSettings\(root\)\{[\s\S]*?const row3=/,'function renderSettings(root){const row3=')
+    .replace(/if\(which==='(?:strike|rumble|whistle)'\)SOUND\.\w+\(\);/g,'')
+    .replace(/SOUND\.(?:tap|match|glitch|ensureOnInteraction)\(\);/g,'');
+  if (/SOUND\.|AudioContext|soundToggle/.test(silent)) throw Error('Unexpected story audio hook');
+  const runtime = silent.replace(importPattern, "import { createStorySaveStore } from '../src/adapters/story/save-store.js';") +
     "\nconst startupStatus = document.getElementById('story-startup');\nif (startupStatus) startupStatus.hidden = true;\ndocument.querySelector('.menu-actions')?.removeAttribute('inert');\nconst archiveReturn = document.getElementById('story-archive-return');\nif (new URL(location.href).searchParams.get('from') === 'archive' && archiveReturn) {\n  archiveReturn.href = '../#archive=NA-006';\n  const root = new URL('../', location.href);\n  const previous = document.referrer ? new URL(document.referrer) : null;\n  if (previous?.origin === root.origin && previous.pathname === root.pathname) {\n    archiveReturn.addEventListener('click', e => {\n      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || history.length < 2) return;\n      e.preventDefault(); history.back();\n    });\n  }\n}\n";
   let html = unpacked.replace(pattern, '<script type="module" data-framework-engine="story" src="./story-runtime.js"></script>');
   if (!html.includes('<nav class="menu-actions" aria-label="主菜单操作">')) throw new Error('Story menu missing');

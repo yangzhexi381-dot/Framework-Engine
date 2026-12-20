@@ -133,20 +133,6 @@ function anomalyPanel(){
   };
   label.append(input);details.append(label,status);return details;
 }
-function stationTone() {
-  // A brief distant resonant cue when the user walks in; no persistent audio graph.
-  try{
-    const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
-    const audio=new C();
-    if(audio.state!=='running'){audio.close();return;}
-    const wave=audio.createOscillator(), gain=audio.createGain();
-    wave.type='sine';wave.frequency.value=138.59;gain.gain.setValueAtTime(.0001,audio.currentTime);
-    gain.gain.exponentialRampToValueAtTime(.035,audio.currentTime+.09);
-    gain.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+1.24);
-    wave.connect(gain).connect(audio.destination);wave.start();wave.stop(audio.currentTime+1.25);
-    wave.onended=()=>audio.close();
-  }catch{}
-}
 const appLinks = new Map(Array.from(document.querySelectorAll('[data-portal-app]'),
   link => [link.dataset.portalApp, link.getAttribute('href')]));
 function destinationLink(link, world) {
@@ -655,7 +641,7 @@ async function startScene() {
         }
       },
       onEnter(room, current) {
-        if(room==='zero'){emergence.enter();stationTone();}
+        if(room==='zero'){emergence.enter();}
         if(id==='zero'&&room==='station')leaveZero=true;
         id = room;
         visits.room(room);

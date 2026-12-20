@@ -7,6 +7,23 @@ export function cinemaPage(id,html){
     if(html.split(from).length!==2)throw Error('Cinema hook changed: '+id+' '+from);
     html=html.replace(from,()=>to);
   }
+  // Remove the audio paths from hosted bundles, including direct legacy links.
+  function omit(start,end,replacement=''){
+    const a=html.indexOf(start),b=html.indexOf(end,a);
+    if(a<0||b<=a)throw Error('Missing audio boundary in '+id);
+    hook(html.slice(a,b),replacement);
+  }
+  if(atlas){
+    hook('<label><input type="checkbox" id="mute">环境音</label>','');
+    hook('Dg(),ci(),','ci(),');
+    omit('function Dg(){if(!(li||!window.AudioContext)', 'let feLanding;function Ug(){');
+    omit(',zl&&zl.gain.setTargetAtTime(', '}let n=Ie.seated');
+    hook('we("mute").onchange=Dg,','');
+  }else if(id==='two-seventeen'){
+    hook('<button class="btn" id="audio" aria-pressed="false">Sound off</button>','');
+    omit('function P1(){let s,e,t,n,i,r=0,o=!1;', 'function L1(){','function P1(){return{update(){}}}');
+    omit('Ke("audio").onclick=', 'Ke("hideUI").onclick=');
+  }
   const script=summer?'<script>'+readFileSync(new URL('../site/cinema.js',import.meta.url),'utf8')+'</script>':
     '<script src="../../../cinema.js?v=2"></script>';
   const dictionary=atlas?'atlas-language':'studio-language';

@@ -21,7 +21,7 @@ export function hostedLastDay(html){
   hook('for(let B=-119;B<=-104','for(let B=day?-114:-119;B<=-104');
   hook('Ue(U*6.32,-111.5,.55,15)','Ue(U*6.32,day?-108.8:-111.5,.55,day?12:15)');
   city=city.replaceAll('de(-118,52,','de(day?-116:-118,52,');
-  hook('function Oe(U,B){','const coast=day&&day.build(r,e,c,t,{road:Pe,sky:y,sun:h,fill:l,axis:f,blocks:o,lots:L});function Oe(U,B,service,player){coast?.update?.(B,player,li,we("mute").checked?zl:null);');
+  hook('function Oe(U,B){','const coast=day&&day.build(r,e,c,t,{road:Pe,sky:y,sun:h,fill:l,axis:f,blocks:o,lots:L});function Oe(U,B,service,player){coast?.update?.(B,player);');
   hook('return{height:p,update:Oe','return{pixelRatio:coast?.ratio,resolutionMotion:coast?.motion,blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
   const ratio='Math.min(devicePixelRatio||1,Ca.ratio)';
   if(html.split(ratio).length!==2)throw Error('Atlas resolution hook changed');

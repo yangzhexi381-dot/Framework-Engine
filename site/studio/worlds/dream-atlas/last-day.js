@@ -929,35 +929,18 @@
     const footprints=new T.InstancedMesh(plane,soft,flock.length);
     for(const m of [birds,footprints]){m.frustumCulled=false;root.add(m)}
     const pose=new T.Object3D(),pigment=new T.Color();
-    let drawn=0,nextCall=0;
+    let drawn=0;
     function part(color,x,y,z,w,h,d,rx=0,ry=0,rz=0){
       obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(rx,ry,rz);
       obj.updateMatrix();obj.matrix.premultiply(pose.matrix);
       birds.setColorAt(drawn,pigment.set(color));birds.setMatrixAt(drawn++,obj.matrix);
     }
-    // Short descending calls use the existing ambient gain, with no timers or new context.
-    function chirp(audio,gain,distance){
-      if(!audio||!gain||audio.state!=='running'||gain.gain.value<.001)return;
-      for(let j=0;j<2;j++){
-        const note=audio.createOscillator(),envelope=audio.createGain(),at=audio.currentTime+j*.128;
-        note.frequency.setValueAtTime(2150+j*420,at);
-        note.frequency.exponentialRampToValueAtTime(3170+j*200,at+.031);
-        note.frequency.exponentialRampToValueAtTime(1980+j*240,at+.095);
-        envelope.gain.setValueAtTime(0,at);
-        envelope.gain.linearRampToValueAtTime(.065/(1+distance*.18),at+.013);
-        envelope.gain.exponentialRampToValueAtTime(.0001,at+.102);
-        note.connect(envelope).connect(gain);note.start(at);note.stop(at+.11);
-      }
-    }
-    function animateBirds(u,player,audio,gain){
+    function animateBirds(u,player){
       drawn=0;let shadows=0;
       for(const b of flock){
-        const startled=flight(b,u,still?null:player);
+        flight(b,u,still?null:player);
         const distance=player?Math.hypot(player.x-b.x,player.z-b.z):0;
         if(distance>32)continue;
-        if(startled&&u>=nextCall){
-          chirp(audio,gain,distance);nextCall=u+6;
-        }
         const a=u+b.phase,q=b.progress,s=q*q*(3-2*q),lift=Math.sin(pi*q);
         const step=a%5.7,hop=step<.68?Math.abs(Math.sin(step*pi/.34)):0;
         const peck=Math.max(0,Math.sin(a*3.6))**8*(1-s)*(1-lift);
@@ -1001,10 +984,10 @@
       birds.instanceMatrix.needsUpdate=footprints.instanceMatrix.needsUpdate=true;
       if(birds.instanceColor)birds.instanceColor.needsUpdate=true;
     }
-    function update(time,player,audio,gain){
+    function update(time,player){
       const u=still?0:time;t.value=u;
       breeze(u);
-      animateBirds(u,player,audio,gain);
+      animateBirds(u,player);
       for(let i=0;i<bubbles.length;i++){
         const {x,z,phase,r}=bubbles[i];
         const gust=gustAt(u,z);
