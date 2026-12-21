@@ -39,24 +39,18 @@
           mix(vec3(.11,.19,.31),vec3(.56,.38,.53),core)*exp(-g*g*254.))*
           dust*(.84+.5*darkness+.32*starReveal)*smoothstep(.025,.19,a);
         if(starReveal>0.){
-          // Tangent coordinates in the rotating sky. Twist the dust lanes around
-          // the direction of ascent, leaving a dark pocket at the pole.
+          // A broken, oblique dust lane against a dark sky. No radial warp.
           vec3 east=normalize(cross(pole,vec3(0.,1.,0.)));
-          vec2 plane=vec2(dot(sidereal,east),dot(sidereal,cross(east,pole)));
-          float radius=length(plane);
-          float twist=radius*3.8;
-          vec2 st=mat2(cos(twist),sin(twist),-sin(twist),cos(twist))*plane;
-          vec2 cloud=st*7.+31.;
-          cloud+=vec2(noiseField(cloud),noiseField(cloud+13.))*1.3;
-          float gas=noiseField(cloud)*.48+noiseField(cloud*3.7)*.28+
-            noiseField(cloud*14.)*.16+noiseField(cloud*46.)*.08;
-          float ridges=abs(st.y+.42*(gas-.5)+.06*(n-.5));
-          float arms=exp(-ridges*5.)+.48*exp(-abs(st.x+.24*(gas-.5))*8.);
-          float holes=smoothstep(.012,.087,ridges)*.76+.24;
-          float cloudLight=arms*holes*pow(gas*1.86,3.)*(.42+1.32*n);
-          vec3 glow=mix(vec3(.035,.46,.82),vec3(.69,.23,.54),smoothstep(.32,.89,noiseField(st*4.+8.)));
-          float reveal=starReveal*smoothstep(.015,.32,a);
-          color=mix(color,color*.58+glow*cloudLight/(1.+.48*cloudLight)+vec3(.18,.21,.39)*gas*gas,reveal);
+          vec2 st=vec2(dot(sidereal,east),dot(sidereal,cross(east,pole)));
+          vec2 cloud=st*8.+31.;
+          float gas=.45*noiseField(cloud)+.28*noiseField(3.3*cloud)
+            +.17*noiseField(13.*cloud)+.10*noiseField(62.*cloud);
+          float ridge=dot(st,vec2(.54,.84))-.23+.28*(gas-.5)+.08*(n-.5);
+          float mist=exp(-ridge*ridge*34.)*pow(1.6*gas,3.)*(.12+1.9*n*n);
+          float rift=smoothstep(.004,.065,abs(ridge+.025+.04*(filament-.5)));
+          vec3 haze=mix(vec3(.038,.115,.32),vec3(.25,.11,.23),smoothstep(.41,.86,gas));
+          vec3 deep=color*.27+vec3(.001,.004,.019)+haze*mist*(.2+.8*rift);
+          color=mix(color,deep,starReveal*smoothstep(.015,.24,a));
         }
     `);
     sky.uniforms.grain={value:noise};
@@ -98,18 +92,21 @@
     points.frustumCulled=false;
     points.material.dispose();
     points.material=new THREE.ShaderMaterial({
-      uniforms:{scale,clock,starReveal:sky.uniforms.starReveal,darkness:sky.uniforms.darkness},transparent:true,depthWrite:false,
+      uniforms:{scale,clock,pole:sky.uniforms.pole,starReveal:sky.uniforms.starReveal,darkness:sky.uniforms.darkness},transparent:true,depthWrite:false,
       blending:THREE.AdditiveBlending,vertexColors:true,
-      vertexShader:`attribute float flux;uniform float scale,clock,darkness,starReveal;
+      vertexShader:`attribute float flux;uniform vec3 pole;uniform float scale,clock,darkness,starReveal;
       varying vec3 hue;varying float power;
       void main(){
         vec3 d=mat3(modelMatrix)*position;
+        bool anchor=gl_VertexID==${field*3-1};
+        if(anchor)d=pole;
         gl_Position=(projectionMatrix*viewMatrix*vec4(d,0.)).xyww;
         gl_PointSize=scale*(1.75+flux*3.+flux*flux*10.);
         power=flux;
         hue=color*smoothstep(.012,.14,d.y)*(.83+.30*darkness)*
           (.91+.09*sin(clock*1.6+position.x*793.))*(.31+flux);
         if(gl_VertexID>=${field*2})hue*=starReveal*1.65;
+        if(anchor){gl_PointSize=scale*19.;power=1.;hue=vec3(1.1,1.24,1.35)*starReveal;}
       }`,
       fragmentShader:`varying vec3 hue;varying float power;
       void main(){
@@ -119,34 +116,58 @@
         gl_FragColor=vec4(hue,exp(-r*(3.+42.*power))+.19*power*exp(-4.*r)+.13*gleam);
       }`
     });
-    const coords=[],colors=[],offsets=[];
-    const v=new THREE.Vector3();
-    const steps=quality?.particles?5:3;
-    // Sparse trails share the pole and follow their actual stars rather than
-    // painting an unrelated spiral over the sky.
-    for(let i=4;i<source.count;i+=quality?.particles?13:21){
-      if(flux[i]<.48)continue;
-      v.fromBufferAttribute(source,i);
-      for(let j=0;j<steps;j++){
-        for(const [slice,gain] of [[j,1-j/steps],[j+1,1-(j+1)/steps]]){
-          offsets.push(-.038*slice/steps);
-          coords.push(v.x,v.y,v.z);
-          colors.push(tint.getX(i)*gain,tint.getY(i)*gain,tint.getZ(i)*gain);
-        }
-      }
+    // One ribbon per selected star, sampled back along its own small circle.
+    // Shared topology keeps the vertex buffers static even while the camera turns.
+    const geo=new THREE.InstancedBufferGeometry();
+    const strip=[],indices=[],directions=[],spectra=[],profiles=[];
+    const steps=quality?.particles?32:22;
+    for(let j=0;j<=steps;j++){
+      strip.push(j/steps,-1,0,j/steps,1,0);
+      const k=j*2;
+      if(j)indices.push(k-2,k-1,k,k,k-1,k+1);
     }
-    const geo=new THREE.BufferGeometry();
-    geo.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
-    geo.setAttribute('arc',new THREE.Float32BufferAttribute(offsets,1));
-    geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-    const material=new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:false,blending:THREE.AdditiveBlending});
-    const streaks=new THREE.LineSegments(geo,material);
-    material.onBeforeCompile=shader=>{
-      shader.uniforms.pole=sky.uniforms.pole;
-      shader.vertexShader='uniform vec3 pole;attribute float arc;\n'+shader.vertexShader.replace('#include <project_vertex>',
-        `vec3 lag=transformed*cos(arc)+cross(pole,transformed)*sin(arc)+pole*dot(pole,transformed)*(1.-cos(arc));
-         gl_Position=(projectionMatrix*modelViewMatrix*vec4(lag,0.)).xyww;`);
-    };
+    geo.setIndex(indices);
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(strip,3));
+    for(let i=0;i<source.count-1;i++){
+      const brightness=flux[i];
+      if(brightness<.065||rand()>(quality?.particles ? .53 : .68))continue;
+      directions.push(source.getX(i),source.getY(i),source.getZ(i));
+      spectra.push(tint.getX(i),tint.getY(i),tint.getZ(i));
+      profiles.push(.19+.53*rand()+.50*brightness,brightness);
+    }
+    geo.instanceCount=directions.length/3;
+    for(const [key,data,n] of [['star',directions,3],['spectrum',spectra,3],['profile',profiles,2]])
+      geo.setAttribute(key,new THREE.InstancedBufferAttribute(new Float32Array(data),n));
+    const material=new THREE.ShaderMaterial({
+      transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
+      blending:THREE.AdditiveBlending,
+      uniforms:{pole:sky.uniforms.pole,amount:sky.uniforms.starReveal,scale},
+      vertexShader:`uniform vec3 pole;uniform float amount,scale;
+        attribute vec3 star,spectrum;attribute vec2 profile;
+        varying vec3 light;varying vec2 path;
+        void main(){
+          float arc=-profile.x*position.x*amount;
+          vec3 center=pole*dot(pole,star);
+          vec3 radius=(star-center)*cos(arc)+cross(pole,star)*sin(arc);
+          vec3 d=center+radius;
+          vec3 outward=normalize(cross(cross(pole,d),d)+vec3(1.e-8));
+          float power=profile.y;
+          float width=max(.0026/scale,.00185+.0021*power*power);
+          vec3 edge=d+position.y*width*outward;
+          gl_Position=(projectionMatrix*modelViewMatrix*vec4(edge,0.)).xyww;
+          path=position.xy;
+          float altitude=(mat3(modelMatrix)*d).y;
+          light=spectrum*mix(vec3(.43,.73,1.35),vec3(1.,.94,.84),power)*smoothstep(.02,.19,altitude)*
+            smoothstep(0.,.045,length(radius))*amount*(.26+.75*power*power);
+        }`,
+      fragmentShader:`varying vec3 light;varying vec2 path;
+        void main(){
+          float falloff=(1.-smoothstep(.15,1.,path.x))*(1.-path.x*.48);
+          float r=path.y*path.y;
+          gl_FragColor=vec4(light,falloff*(exp(-10.*r)+.14*exp(-3.6*r)));
+        }`
+    });
+    const streaks=new THREE.Mesh(geo,material);
     streaks.frustumCulled=false;streaks.visible=false;scene.add(streaks);
     let angle=0,active=false;
     function update(dt,stage,progress,yaw=0){
@@ -166,7 +187,6 @@
       sky.uniforms.starReveal.value=amount;
       streaks.quaternion.copy(spin);
       streaks.visible=amount>0&&!reduce.matches;
-      material.opacity=.29*amount;
     }
     return {update};
   }

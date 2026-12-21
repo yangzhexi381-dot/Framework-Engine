@@ -4,7 +4,7 @@ export function hostedNightCity(html){
     if(html.split(anchor).length!==2)throw Error('Atlas night city hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   };
-  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal4"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./night-city.js?v=street4"> </script><script src="./night-sky.js?v=sidereal5"> </script><script>/* Three.js');
   patch('const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim',
     'const nightCity=feFilm()&&feFilmMode!=="legacy-film"&&window.atlasNightCity?window.atlasNightCity.create(r,n,t):null;const feFilmGlass=feFilm()?feFilmWindow(r):null;const feNightTrim');
   // Consume the original random sequence even on replaced lots. Only suppress their geometry.
@@ -62,7 +62,7 @@ export function hostedNightCity(html){
   patch('nightCity?.updateLight(C)','nightCity?.updateLight(C,he,R,y)');
   patch('pitch:Ie.pitch,worldState:', 'pitch:Ie.pitch,...(xt==="night"&&Ie.seated),worldState:');
   // Share the drawing-buffer resize with Last Day; keep older art modes untouched.
-  patch('<script src="./night-sky.js?v=sidereal4">','<script src="./night-resolution.js?v=lamplight2"> </script><script src="./night-sky.js?v=sidereal4">');
+  patch('<script src="./night-sky.js?v=sidereal5">','<script src="./night-resolution.js?v=lamplight2"> </script><script src="./night-sky.js?v=sidereal5">');
   patch('return{spawn:{x:.1,z:12.6,yaw:0}',
     'return{...nightCity&&window.atlasNightResolution?.create(),spawn:{x:.1,z:12.6,yaw:0}');
   return html;
