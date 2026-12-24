@@ -12,6 +12,8 @@ export function hostedLastDay(html){
   hook('function p(U,B){return','function p(U,B){if(day)return day.height(U,B);return');
   hook('de(-138,62,','de(day?-116:-138,62,');
   hook('let Pe=de(-123,53','let Pe=de(day?-115:-123,53');
+  hook('for(let U=-112;U<50;U+=2.45)','if(!day)for(let U=-112;U<50;U+=2.45)');
+  hook('for(let U of[25,-32,-84])','if(!day)for(let U of[25,-32,-84])');
   hook('for(let U of[34,27,18,10','if(!day)for(let U of[34,27,18,10');
   hook('for(let U of L){','if(!day)for(let U of L){');
   hook('function q(U,B,Z,le=!1){','function q(U,B,Z,le=!1){if(day&&!le)return;');
@@ -49,7 +51,7 @@ export function hostedLastDay(html){
     .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.resolutionMotion,we("night-setting").hidden=xt!=="night"||!$e.resolutionMotion,we("place").textContent=Si[xt].label')
     .replace(draw,draw+'$e?.resolutionMotion?.(Ie,hn||En,Ug);')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
-    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=7"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=8"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }
