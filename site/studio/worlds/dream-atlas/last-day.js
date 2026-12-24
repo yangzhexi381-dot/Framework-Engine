@@ -54,7 +54,7 @@
     b.progress=Math.min(1,Math.max(0,old+dt*(b.away?1:-.76)/b.duration));
     return old===0&&b.progress>0;
   }
-  function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots}){
+  function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots,palms=[],spires=[]}){
     blocks.push(...fixtures);
     const pi=Math.PI,tau=2*pi,low=(quality.vegetation??1)<.65;
     const still=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -224,7 +224,14 @@
         float gust=air(stem.z);
         float tip=clamp(length(position.xy)*1.55,0.,1.);
         float flutter=sin(dayTime*.74+stem.x*1.7+stem.y+stem.z);
+        #ifdef AVENUE_CROWN
+        float heightWeight=1.;
+        float high=smoothstep(3.,10.,stem.y+8.12-.059*max(0.,stem.z+99.));
+        float rim=dot(normalize(mat3(instanceMatrix)*vec3(position.xy,.18)),normalize(vec3(-34.,68.,-106.)));
+        vColor.rgb*=mix(vec3(.6,.77,.83),vec3(1.45,1.39,1.18),high)*(.96+.26*rim);
+        #else
         float heightWeight=smoothstep(.2,6.,stem.y);
+        #endif
         vec3 sway=vec3(.08*gust+.042*flutter*tip,.033*flutter*tip,.032*gust);
         // Convert the world-space breeze into the local frame of each spray.
         mat3 basis=mat3(instanceMatrix);
@@ -235,43 +242,170 @@
         vColor.rgb+=heightWeight*scatter*vec3(.25,.17,.052)*(.3+tip);
       `);
     };
-    const barkMap=canvas(256,512,(g,w,h)=>{
-      g.fillStyle='#baa895';g.fillRect(0,0,w,h);
-      for(let i=0;i<1600;i++){
-        g.fillStyle=['#82746491','#4b423840','#eee2bc99','#685c4f8a'][i%4];
-        const r=i<140?18:3;
-        g.beginPath();g.ellipse(next()*w,next()*h,1+next()*r,next()*r*2.6,.12*next(),0,tau);g.fill();
+    // A forked spray with paired, folded leaves. Leave pockets of open sky
+    // between the tips so that light can pass through successive layers.
+    const crown=canvas(low?512:1024,low?512:1024,(g,w)=>{
+      g.scale(w/512,w/512);
+      function blade(x,y,a,r){
+        const c=Math.floor(178+next()*77);
+        g.save();g.translate(x,y);g.rotate(a);g.scale(r,r);
+        g.fillStyle='rgb('+c+','+c+','+(c*.93)+')';
+        g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.29,-.38,.64,-.27,1,-.045);
+        g.bezierCurveTo(.7,.19,.37,.38,0,0);g.fill();
+        g.fillStyle='#46372b32';g.beginPath();g.moveTo(0,0);
+        g.quadraticCurveTo(.46,-.12,1,-.045);g.bezierCurveTo(.7,.19,.37,.38,0,0);g.fill();
+        g.restore();
+      }
+      g.lineCap='round';
+      for(let i=0;i<11;i++){
+        const a=i*2.4,l=118+next()*93;
+        const stem=(u,b)=>[256+l*u*Math.cos(a)-b*Math.sin(a),256+l*u*Math.sin(a)+b*Math.cos(a)];
+        g.lineWidth=2.4;g.strokeStyle='#ada385';g.beginPath();g.moveTo(...stem(.12,-5));
+        g.quadraticCurveTo(...stem(.45,-22),...stem(1,0));g.stroke();
+        for(let j=0;j<7;j++){
+          const s=j%2?1:-1,u=.23+j*.103;
+          const base=stem(u,-44*u*(1-u)),b=a+s*(.59+next()*.72),d=34+next()*46;
+          const dx=d*Math.cos(b),dy=d*Math.sin(b);
+          g.lineWidth=1.25;g.beginPath();g.moveTo(...base);g.lineTo(base[0]+dx,base[1]+dy);g.stroke();
+          for(let q=0;q<11;q++){
+            const m=(q+1)/11;
+            blade(base[0]+m*dx,base[1]+m*dy,b+(q%2?1:-1)*(.53+next()*.79),11+next()*14);
+          }
+        }
       }
     });
-    const bark=new T.MeshLambertMaterial({map:barkMap});
-    const limb=new T.CylinderGeometry(.63,1,1,low?6:10);
-    function branch(a,b,r){
-      const v=new T.Vector3(...b).sub(new T.Vector3(...a));
-      add(limb,'#c7b9a6',(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,v.length()+r*.44,r,bark,v.normalize());
+    const canopy=new T.MeshBasicMaterial({map:crown,side:T.DoubleSide,alphaTest:.27});
+    canopy.defines={AVENUE_CROWN:1};
+    canopy.onBeforeCompile=foliage.onBeforeCompile;
+    bud=1994758315; // Original crown seed keeps each tree in its own silhouette.
+    // Seamless bark. Broad exfoliating plates, twisting grooves and fine
+    // longitudinal fibres share one height/albedo field and one UV scale.
+    function barkTexture(w){
+      const h=2*w,bytes=new Uint8Array(w*h*4);
+      function noise(u,v,n,m){
+        const x=u*n,y=v*m,i=Math.floor(x),j=Math.floor(y);
+        const s=x-i,t=y-j,a=s*s*(3-2*s),b=t*t*(3-2*t);
+        const i0=i&(n-1),i1=(i+1)&(n-1),j0=(j&(m-1))*256,j1=((j+1)&(m-1))*256;
+        return ((1-b)*((1-a)*noiseTile[j0+i0]+a*noiseTile[j0+i1])+
+          b*((1-a)*noiseTile[j1+i0]+a*noiseTile[j1+i1]))/255;
+      }
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+        const v=j/h,u=i/w,k=(j*w+i)*4;
+        const x=u+.093*noise(u,v,4,8)+.015*noise(u,v,32,16);
+        const ripple=noise(x,v,128,64);
+        const plates=noise(x,v,8,16)+.37*noise(x,v,32,64)+.21*ripple;
+        const groove=Math.abs(noise(x+.005*ripple,v,32,16)-.5);
+        const fissure=Math.max(0,1-10*groove);
+        const fleck=noiseTile[(j%256)*256+i%256]/255;
+        const flake=plates>.98?48:plates>.76?18:plates>.73?-15:0;
+        const value=80+44*plates+flake+34*(ripple-.5)-fissure*42+22*fleck;
+        bytes[k]=value;bytes[k+1]=value*.9+flake*.08;bytes[k+2]=value*.78+8;bytes[k+3]=255;
+      }
+      const map=new T.DataTexture(bytes,w,h);
+      map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
+      map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;
+      map.magFilter=T.LinearFilter;map.anisotropy=4;map.needsUpdate=true;
+      return map;
+    }
+    const barkMap=barkTexture(low?256:1024);
+    const bark=new T.MeshStandardMaterial({map:barkMap,roughness:.93,vertexColors:true,
+      bumpMap:low?null:barkMap,bumpScale:.013});
+    // Broad patches span fork seams in world space. Fine grain remains
+    // tangent to each branch, even where the limb turns horizontal.
+    bark.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 treePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\ntreePoint=position;');
+      shader.fragmentShader='varying vec3 treePoint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+        vec3 fibre=texture2D(map,vMapUv).rgb;
+        vec2 base=treePoint.xy*vec2(.72,.39);
+        vec3 layer=texture2D(map,base+treePoint.z*vec2(.55,.013)).rgb;
+        vec3 plate=texture2D(map,base*vec2(-1.,1.)+treePoint.z*vec2(.63,-.014)).rgb;
+        diffuseColor.rgb*=(.53*fibre+.29*layer+.18*plate)*vec3(1.36,1.29,1.21);
+      `);
+    };
+    // Sweep rings along each curved limb. Transport the frame from one
+    // tangent to the next so that fluting, light and grain stay continuous.
+    const woodPos=[],woodUV=[],woodTint=[],woodIndex=[];
+    function limb(path,radii,sides,phase,palm=false){
+      const curve=new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)));
+      curve.arcLengthDivisions=Math.max(12,radii.length*2);
+      const count=radii.length-1,frame=curve.computeFrenetFrames(count,false);
+      const center=new T.Vector3(),offset=new T.Vector3(),prev=new T.Vector3();
+      let distance=0;
+      for(let j=0;j<=count;j++){
+        const q=j/count,start=woodPos.length/3;
+        curve.getPointAt(q,center);
+        if(j)distance+=center.distanceTo(prev);
+        prev.copy(center);
+        // Tuck the first ring into the parent and round off fork junctions.
+        if(!j&&!palm)center.addScaledVector(frame.tangents[j],-radii[j]*.49);
+        for(let i=0;i<=sides;i++){
+          const a=tau*i/sides,f=Math.cos(a*5+phase+q*1.5)+.54*Math.sin(a*3-q+phase);
+          const r=radii[j]*(1+f*(palm?.018:.046+.085*(1-q)**6));
+          offset.copy(frame.normals[j]).multiplyScalar(Math.cos(a)).addScaledVector(frame.binormals[j],Math.sin(a));
+          const edge=.78+.19*q+.06*f;
+          const occlusion=palm&&j%2===1?.71:1;
+          const l=edge*occlusion;
+          woodTint.push(l,l*.98,l*.9);
+          offset.multiplyScalar(r).add(center);
+          woodPos.push(offset.x,offset.y,offset.z);
+          woodUV.push(i/sides+phase,distance*.29+phase);
+          if(i>0&&i<sides-1&&(j===0||j===count)){
+            if(j===0)woodIndex.push(start,start+i+1,start+i);
+            else woodIndex.push(start,start+i,start+i+1);
+          }
+          if(i<sides&&j){
+            const b=start+i,c=b-sides-1;
+            woodIndex.push(c,c+1,b,b,c+1,b+1);
+          }
+        }
+      }
+    }
+    function finishWood(){
+      const shape=new T.BufferGeometry();
+      shape.setAttribute('position',new T.Float32BufferAttribute(woodPos,3));
+      shape.setAttribute('uv',new T.Float32BufferAttribute(woodUV,2));
+      shape.setAttribute('color',new T.Float32BufferAttribute(woodTint,3));
+      shape.setIndex(woodIndex);shape.computeVertexNormals();
+      root.add(new T.Mesh(shape,bark));
+      woodPos.length=woodTint.length=woodUV.length=woodIndex.length=0;
     }
     function tree(x,z,h,autumn){
       const y=height(x,z),lean=-Math.sign(x)*(.38+next()*.78);
       const fork=[x+lean*.56,y+h*.35,z+next()*.35];
       const bend=[x+lean*.14,y+h*.16,z-.15];
-      branch([x,y-.09,z],bend,.39);branch(bend,fork,.29);
       const blossom=z===26||z===22||z===-31||z===-36;
-      const hues=blossom?['#ad6275','#ef9bb4','#ffd3df','#fff2ed']:autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#255543','#568e47','#a8c947','#f1f587'];
+      const hues=blossom?['#a9616d','#e897ac','#ffcbd8','#fff3e5']:autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#336e4d','#74ae4f','#c0e15e','#f3ff99'];
+      const top=[fork[0]+lean*.46,fork[1]+1.17,fork[2]-.14];
+      const scale=.94+.12*Math.sin(z);
+      limb([[x,y-.13,z],bend,fork,top],
+        [.5,.406,.34,.303,.28,.27,.26,.268,.257,.18,.04].map(r=>r*scale),low?9:18,z);
       for(let j=0;j<5;j++){
         const a=j*2.4+next()*.47;
         const elbow=[x+lean+Math.cos(a)*1.04,y+h*(.47+next()*.14),z+Math.sin(a)*1.14];
-        branch(fork,elbow,.164);
+        const origin=[fork[0]+lean*(j-1)*.085,fork[1]-.48+j*.29,fork[2]-.026*j];
+        elbow[1]=Math.max(elbow[1],origin[1]+.87);
+        const mid=[(origin[0]+elbow[0])*.5+.15*Math.cos(a),origin[1]+(elbow[1]-origin[1])*.47,(origin[2]+elbow[2])*.5+.12*Math.sin(a)];
+        limb([origin,mid,elbow],[.19,.17,.137,.119,.1],low?6:10,z+j);
         for(let k=-1;k<=1;k++){
           const angle=a+k*.68,r=1.3+next()*2.08;
           const tip=[x+lean*1.78+Math.cos(angle)*r,y+h*(.71+next()*.36),z+Math.sin(angle)*r];
-          branch(elbow,tip,.079);
           const twig=tip.map((v,i)=>v*.67+elbow[i]*.33);
-          branch(twig,[tip[0]+.84*Math.sin(angle),tip[1]-.52,tip[2]-.86*Math.cos(angle)],.038);
+          twig[0]+=.29*Math.cos(angle);twig[2]+=.32*Math.sin(angle);
+          const end=[tip[0]+.84*Math.sin(angle),tip[1]-.52,tip[2]-.86*Math.cos(angle)];
+          limb([elbow,twig,tip],[.096,.071,.051,.032,.008],low?4:6,angle);
+          limb([twig,end],[.045,.01],4,angle);
           for(let b=0;b<(low?4:7);b++){
             const dy=next()*2.25-1.13,dx=next()*2.5-1.25;
             const tone=Math.max(0,Math.min(3,Math.floor(1.3+dy*.94-dx*.5+next())));
-            const size=1.73+next()*1.47;
-            add(spray,hues[tone],tip[0]+dx,tip[1]+dy,tip[2]+next()*2.5-1.25,size,size*.88,size,foliage,
+            const size=1.72+next()*1.49;
+            add(spray,hues[tone],tip[0]+dx,tip[1]+dy,tip[2]+next()*2.5-1.25,size,size*.9,size,canopy,
               [next()*2.9,angle+b,angle]);
+          }
+          // Short drooping lateral shoots break up the underside of the crown.
+          for(let b=0;b<(low?1:2);b++){
+            const p=b===1?end:twig;
+            add(spray,hues[b===0?0:1],p[0],p[1]-.24,p[2],1.65,1.34,1,canopy,[.39+b*.57,angle+2*b,.72]);
           }
         }
       }
@@ -282,6 +416,7 @@
       tree(x,z,7.38+rand()*2.57,z< -83);
       blocks.push(rect(x,z,.52,.52));
     }
+    finishWood();
     // Ribbed fronds stand out in silhouette as the road opens onto the water.
     const palmVertices=[],palmColors=[];
     const frondColor=new T.Color();
@@ -290,18 +425,29 @@
       frondColor.set(tone);
       palmColors.push(frondColor.r,frondColor.g,frondColor.b,frondColor.r,frondColor.g,frondColor.b,frondColor.r,frondColor.g,frondColor.b);
     }
-    for(let k=0;k<9;k++){
-      const yaw=k*2.4,x=Math.cos(yaw),z=Math.sin(yaw),length=1.9+.75*Math.sin(yaw)**2;
-      const stem=q=>[x*q*length,.25*Math.sin(q*pi)-(.46+.33*(k%3))*q*q,z*q*length];
-      const count=low?7:11;
+    // A fan of older, drooping fronds around a brighter upright centre.
+    for(let k=0;k<(low?11:16);k++){
+      const yaw=k*2.4,x=Math.cos(yaw),z=Math.sin(yaw);
+      const age=k/(low?10:15),length=1.05+1.48*Math.sin(age*2.22)+.26*Math.sin(k*17);
+      const stem=(q,w=0)=>[x*q*length-z*w,q*(2.74-age*1.8)-q*q*(.48+age*1.86),z*q*length+x*w];
+      const count=low?12:17;
+      const tone=age>.78?'#668448':age>.33?'#78aa44':'#bad557';
       for(let j=0;j<count;j++){
-        const q=.12+j*.79/count,a=stem(q),b=stem(q+.13);
-        const width=.07+.38*Math.sin(q*pi);
+        const q=j/count,u=(j+1)/count;
+        const a=stem(q),b=stem(u),c=stem(q,.048*(1-q)),d=stem(u,.048*(1-u));
+        leaflet(a,c,b,'#a9b663');leaflet(b,c,d,'#a9b663');
+        if(j<2)continue;
+        const width=(.27+.28*age)*Math.sin(q*pi)**.64;
         for(const sign of [-1,1]){
-          const tip=[b[0]-sign*z*width,b[1]-.2*width,b[2]+sign*x*width];
-          leaflet(a,tip,b,(j+k+sign)%3?'#639954':'#a1bf60');
+          const spread=width*(1+.21*Math.sin(j*35+k*3+sign)+.08*Math.cos(4*j+k));
+          const tip=stem(q+.1+.11*(1-q)+.024*Math.sin(k+j*12),sign*spread);
+          tip[1]-=spread*(.64+age*.43+.18*Math.cos(j*13));
+          const fold=stem((q+u)*.5+.041,sign*spread*.58);
+          fold[1]-=spread*.22;
+          leaflet(a,fold,b,tone);
+          leaflet(a,tip,fold,j%4?tone:'#9dbc4d');
+          leaflet(fold,tip,b,age>.7?'#537540':'#689348');
         }
-        leaflet(a,[a[0]+z*.019,a[1],a[2]-x*.019],b,'#9caa5d');
       }
     }
     const fan=new T.BufferGeometry();
@@ -313,19 +459,39 @@
       shader.vertexShader=windGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float flex=smoothstep(.4,2.6,length(position.xz));
-        transformed.y+=flex*.19*air(instanceMatrix[3].z+position.z*1.5);
+        float wave=air(instanceMatrix[3].z+position.z*1.5);
+        transformed.y+=flex*.19*wave;
+        vColor.rgb*=1.+flex*(.35+.11*wave);
+        vColor.rgb+=vec3(.035,.07,.014)*flex;
         transformed.z+=flex*.12*sin(dayTime*1.65+position.x);
       `);
     };
+    function palm(x,z,h,lean){
+      const y=height(x,z),size=h/6.8;
+      const knot=q=>[x+lean*q*q,y+q*h,z+.34*q];
+      const rings=low?28:52;
+      limb([knot(0),knot(.42),knot(1)],Array.from({length:rings+1},(_,j)=>
+        size*(.255-.11*j/rings+.023*(j%2))),low?7:10,z,true);
+      add(oval,'#716040',x+lean,y+h-.06,z+.34,.29,.37,.29);
+      add(fan,'#ffffff',x+lean,y+h,z+.34,size,size,size,palmLeaf,[0,z,0]);
+    }
     for(const [side,z,size] of [[1,-79,.91],[-1,-86,1.08],[1,-98,1.17],[-1,-109,.91],[1,-112,1.03]]){
-      const x=axis(z)+side*7.25,y=height(x,z),lean=-side*.78*size;
-      for(let j=0;j<4;j++){
-        const knot=q=>[x+lean*q*q,y+q*6.8*size,z+.34*q];
-        branch(knot(j/4),knot((j+1)/4),(.26-j*.025)*size);
-      }
-      add(fan,'#ffffff',x+lean,y+6.8*size,z+.34,size,size,size,palmLeaf,[0,z,0]);
+      const x=axis(z)+side*7.25;
+      palm(x,z,6.8*size,-side*.78*size);
       blocks.push(rect(x,z,.45,.45));
     }
+    for(const args of palms)palm(...args);
+    // The small evergreens at the quay retain a narrow silhouette.
+    for(const [x,z,h] of spires){
+      const y=height(x,z);
+      limb([[x,y,z],[x+.1,y+h*.5,z],[x+.19,y+h*.95,z+.12]],[.19,.13,.06,.005],7,z);
+      for(let j=0;j<(low?14:24);j++){
+        const u=j/(low?14:24),a=j*2.4+z,r=h*(.105-.088*u);
+        add(spray,['#377352','#618c41','#85a957'][j%3],x+.13+r*Math.sin(a),y+h*(.42+.49*u),
+          z+r*Math.cos(a),.72+2*r,1.5+r,1,canopy,[-.48,a,.17]);
+      }
+    }
+    finishWood();
     for(let z=26;z>=-97;z-=5.7){
       const x=axis(z)+(rand()-.5)*2.2;
       box('#f7e5ac',axis(z),height(x,z)+.024,z,.085,.009,1.63,lit,[-.059,0,0]);
@@ -965,7 +1131,7 @@
     for(const mesh of root.children){
       const m=mesh.material;
       if(!mesh.isMesh||!m||m.transparent)continue;
-      mesh.castShadow=(mesh.isInstancedMesh&&m!==glass)||m===palmLeaf;
+      mesh.castShadow=(mesh.isInstancedMesh&&m!==glass)||m===palmLeaf||m===bark;
       mesh.receiveShadow=(!low||!mesh.isInstancedMesh)&&(m.isMeshLambertMaterial||m.isMeshStandardMaterial);
     }
     asphalt.addEventListener('dispose',()=>sh.dispose());
