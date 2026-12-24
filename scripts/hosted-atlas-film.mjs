@@ -30,6 +30,18 @@ const filmGrade = `
             vec3 light=texture2D(image,clamp(point+axis*texel*clamp(.012/texel.y,8.,24.),0.,1.)).rgb;
             glow+=light*smoothstep(.68,1.,max(light.r,max(light.g,light.b)));
           }
+          // Gather only sky pixels towards the projected sun. Nearby objects
+          // stay crisp and the screen border fades when the sun goes off axis.
+          if(cityEdges&&sunUV.z<1.){
+            vec2 v=sunUV.xy*.5+.5-point;
+            float a=0.;
+            float j=fract(dot(gl_FragCoord.xy,vec2(.75488,.56984)));
+            for(int i=0;i<10;i++){
+              vec2 u=point+v*(float(i)+j)*.038;
+              if(all(lessThan(abs(u-.5),vec2(.5))))a+=step(.99999,texture2D(depth,u).r);
+            }
+            c.rgb+=vec3(.013,.01,.005)*a*exp(-2.7*dot(v,v))*smoothstep(1.,12.,d);
+          }
           float lum=dot(base,vec3(.2126,.7152,.0722));
           float dusk=(1.-smoothstep(.07,.48,lum))*min(1.,film);
           float bright=smoothstep(.17,.76,lum);
@@ -229,8 +241,8 @@ export function hostedAtlasFilm(source) {
   patch('return feDreamSchool(r,t),o(),{spawn:{x:.95', 'return feFilmBatch(r,t,feSchoolDesk),feFilmBatch(r,t,feSchoolSeat),feDreamSchool(r,t),o(),{spawn:{x:.95');
   // Bounded film finishing in the built-in offscreen depth pass. Never blur
   // during play, and keep the original direct draw on low quality or mobile.
-  patch('farPlane:{value:360}},vertexShader:', 'farPlane:{value:360},film:{value:0},cityEdges:{value:false},shadowTint:{value:new Cu.Vector3(1,1,1)},lightTint:{value:new Cu.Vector3(1,1,1)}},vertexShader:');
-  patch('uniform float focus,strength,farPlane;', 'uniform float focus,strength,farPlane,film; uniform bool cityEdges; uniform vec3 shadowTint,lightTint;');
+  patch('farPlane:{value:360}},vertexShader:', 'farPlane:{value:360},film:{value:0},cityEdges:{value:false},sunUV:{value:new Cu.Vector3()},shadowTint:{value:new Cu.Vector3(1,1,1)},lightTint:{value:new Cu.Vector3(1,1,1)}},vertexShader:');
+  patch('uniform float focus,strength,farPlane;', 'uniform float focus,strength,farPlane,film; uniform bool cityEdges;uniform vec3 sunUV; uniform vec3 shadowTint,lightTint;');
   patch('vec4 c=texture2D(image,point)*.24;', 'vec4 c=texture2D(image,point);if(radius>.01){c*=.24;');
   patch('gl_FragColor=c;\n        #include <tonemapping_fragment>', '}'+filmGrade.replace(/^[ \t]+/gm,'').replace(/\/\/[^\n]*/g,'')+'\n        gl_FragColor=c;\n        #include <tonemapping_fragment>');
   patch('function Fg(){hn&&Number(we("aperture").value)>0?(Ra.uniforms.focus.value=Number(we("focus").value),Ra.uniforms.strength.value=Number(we("aperture").value),Ra.uniforms.farPlane.value=St.far,Ft.setRenderTarget(us),Ft.render(cs,St),Ft.setRenderTarget(null),Ft.render(ff,mf)):Ft.render(cs,St)}',
@@ -244,7 +256,7 @@ export function hostedAtlasFilm(source) {
       Ra.uniforms.shadowTint.value.set(...tint[0]);Ra.uniforms.lightTint.value.set(...tint[1]);
       Ra.uniforms.focus.value=Number(we("focus").value);Ra.uniforms.strength.value=aperture;
       Ra.uniforms.farPlane.value=St.far;
-      Ft.setRenderTarget(us);Ft.render(cs,St);feFilmDraws=Ft.info.render.calls;feFilmTriangles=Ft.info.render.triangles;Ft.setRenderTarget(null);Ft.render(ff,mf);
+      Ft.setRenderTarget(us);Ft.render(cs,St);feFilmDraws=Ft.info.render.calls;feFilmTriangles=Ft.info.render.triangles;Ft.setRenderTarget(null);if(Ra.uniforms.cityEdges.value)Ra.uniforms.sunUV.value.set(-34,68,-106).add(St.position).project(St);Ft.render(ff,mf);
     }`);
   patch("draws:Ft.info.render.calls,triangles:Ft.info.render.triangles","draws:feFilmDraws,triangles:feFilmTriangles");
   // Keep mg's existing stair movement, level save and rail contract in both modes.
