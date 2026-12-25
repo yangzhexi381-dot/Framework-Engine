@@ -99,7 +99,7 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-haven.js?v=river6','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-haven.js?v=salvo7','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
 
 test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
@@ -294,4 +294,18 @@ test('folded timber crossing connects both piers without exposing the adjacent w
     }
     if(Math.abs(z+143)<5)for(const dx of [-1.3,1.3])assert.ok(blocked(x+dx,z));
   }
+});
+
+test('the river show has a symmetric finale, a dark interval and seamless launch timing',()=>{
+  const {period,score,showAge}=window.nightHaven;
+  assert.equal(score.length,19);
+  assert.ok(score.every(([t,z,h])=>t>=0&&t<period&&Math.abs(z)<=24&&h>0));
+  const active=t=>score.filter(([cue])=>showAge(t,cue)<2);
+  const finale=active(13.99);
+  assert.ok(finale.length>=8);
+  assert.ok(finale.every(([,z,h])=>finale.some(([,x,y])=>x===-z&&h===y)));
+  assert.ok(Math.max(...finale.map(row=>row[2]))>32);
+  assert.ok(score.every(([cue])=>showAge(17.8,cue)>3.6));
+  assert.equal(showAge(period-.25,1),period-1.25);
+  assert.equal(showAge(period+1,1),0);
 });

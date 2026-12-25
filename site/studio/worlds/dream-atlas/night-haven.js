@@ -10,7 +10,7 @@
     (onBoard(x,z)||onBridge(x,z)||[south,north].some(([a,b])=>z>=a&&z<=b));
   const height=(x,z)=>onBridge(x,z) ? .65*Math.max(0,1-((z+143)/5.4)**2):0;
   const seats=[
-    {x:57.8,z:-134.7,yaw:-1.34,pitch:.31,label:'看水'},
+    {x:57.8,z:-134.7,yaw:-1.31,pitch:.47,label:'看水'},
     {x:53,z:-153,yaw:2.52,label:'桥边花院'},
     {x:-18,z:-110,yaw:-.18,pitch:.34,label:'天台晚风'}
   ];
@@ -49,6 +49,24 @@
       vec3 horizon=mix(vec3(.145,.196,.31),vec3(.024,.052,.116),dusk);
       return mix(deep,horizon,.13+.75*grazing);
     }`;
+  // Times are burst times in seconds. Each row gives time, lateral offset,
+  // elevation, palette index, pattern and scale. Leave room for the embers to fall.
+  const period=18;
+  const score=[
+    [1,-11,23,0,'peony',.84],[1.38,11,23,1,'peony',.84],
+    [2.5,0,32,2,'willow',1.18],
+    [5,-23,19,3,'ring',.8],[5.38,-12,24,1,'peony',.82],
+    [5.76,0,29,0,'ring',1.08],[6.14,12,24,1,'peony',.82],[6.52,23,19,3,'ring',.8],
+    [8.75,-16,29,2,'willow',1.03],[8.75,16,29,2,'willow',1.03],
+    [10.2,0,24,3,'peony',.96],
+    [12,-24,18,0,'peony',.8],[12,24,18,0,'peony',.8],
+    [12.34,-14,26,1,'ring',1.05],[12.34,14,26,1,'ring',1.05],
+    [12.78,0,37,2,'willow',1.38],
+    [13.45,-20,20,2,'willow',.93],[13.45,20,20,2,'willow',.93],
+    [13.97,0,25,3,'peony',1.06]
+  ];
+  score.forEach(Object.freeze);Object.freeze(score);
+  const showAge=(clock,cue)=>(clock-cue+period)%period;
   function build(T,parent,detail){
     const root=new T.Group();parent.add(root);root.visible=false;
     const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,10,7),leaf=new T.OctahedronGeometry(1);
@@ -381,7 +399,7 @@
       box(teal,87.92,.27,z,.08,.13,10,true);
       for(let k=0;k<6;k++)box('#b09075',87.93,1.38,z+k*1.6-4,.1,1.97,.85,true);
     }
-    const time={value:0},night={value:0};
+    const time={value:12.35},night={value:0};
     const banks=`
       const float g=9.81;
       float heightAt(float b,float launch){
@@ -404,18 +422,34 @@
         float hue=.5+.5*sin(b*2.1+time*.38);
         return mix(vec3(.024,.62,1.),vec3(.78,.069,1.),hue);
       }
-      // Interleave the central and right-bank salvos. Both passes use the same clock.
-      float elapsed(float shell){float since=time+8.-.28-shell*1.14+.41*mod(shell,2.);
-        return since<0.?-1.:mod(since,8.);}
-      vec3 shellColor(float shell){
-        if(shell==1.||shell==4.)return vec3(.84,.22,1.);
-        if(shell==2.||shell==5.)return vec3(1.,.19,.49);
-        return vec3(1.,.49,.11);
+      // Seven vertical cannons, then two outwards-opening fans of six streams.
+      // Gate at emission time, never at observation time: the airborne column
+      // detaches from its nozzle and falls after the valve has closed.
+      float gate(float t,float start,float duration){
+        float a=mod(t-start,${period}.);
+        return smoothstep(0.,.18,a)*(1.-smoothstep(duration-.24,duration,a));
       }
-      vec3 origin(float shell){
-        float cycle=floor((time-elapsed(shell)+.01)/8.)+step(6.25,elapsed(shell));
-        float z=shell<2.?-121.:(shell<4.?-149.:-134.);
-        return vec3(85.,23.+4.*sin(shell*2.+cycle),z+4.*sin(cycle*2.4+shell)-mod(shell,2.)*8.);
+      float peak(float id){
+        if(id<7.)return 32.-5.3*abs(id-3.);
+        return 15.-1.35*mod(id-7.,6.);
+      }
+      float valve(float id,float launch){
+        float b=id-3.,wing=mod(id-7.,6.);
+        if(id>=7.)return max(gate(launch,3.1+.23*wing,2.6),gate(launch,10.4+.14*wing,3.15));
+        return max(max(gate(launch,-.88+.31*abs(b),1.84),
+                       gate(launch,4.6+.46*(b+3.),1.35)),
+                   gate(launch,10.8-.32*abs(b),3.05));
+      }
+      vec3 cannon(float id,float t,float vy){
+        float wing=mod(id-7.,6.),side=id<13.?-1.:1.;
+        float z=id<7.?5.88*(id-3.):side*(8.6+.39*wing+t*(.96+1.06*wing));
+        return vec3(id<7.?79.:73.6,.025+t*(vy-.5*g*t),-143.+z);
+      }
+      vec3 plumeColor(float id,float emission){
+        vec3 cool=mix(vec3(.024,.44,1.),vec3(.85,.08,.68),.5+.5*cos(1.2*id));
+        float gold=smoothstep(9.5,10.8,mod(emission,${period}.))*
+          (1.-smoothstep(.8,3.,abs(id-3.)));
+        return mix(cool,vec3(1.,.40,.037),gold);
       }`;
     // Reflect just the east basin group. Mirror eye and basis in y=.025,
     // reversing local X as well to preserve the camera's handedness.
@@ -517,11 +551,11 @@
     // Seven banks share their light and choreography with the water shader.
     const resolution={value:500},size=new T.Vector2();
     const resize=renderer=>{resolution.value=renderer.getRenderTarget()?.height??renderer.getDrawingBufferSize(size).y};
-    // 49 rising streams and 14 lower arcs share a single instanced draw.
+    // Keep the 49 streams, 14 low arches and 19 show jets in one draw.
     const tube=new T.CylinderGeometry(1,1,1,detail<.65?6:10,detail<.65?18:32,true);
     const cores=new T.InstancedMesh(tube,new T.ShaderMaterial({
       uniforms:{time},transparent:true,depthWrite:false,
-      vertexShader:`uniform float time;varying vec3 hue;varying vec4 flow;
+      vertexShader:`uniform float time;varying vec3 hue;varying vec4 flow;varying float density;
       ${banks}
       void main(){
         float i=float(gl_InstanceID)-24.;
@@ -535,7 +569,24 @@
         float f=sin(32.*u-9.*time+i)+.45*sin(5.*a+u*19.-6.*time);
         vec3 radial=vec3(sin(a),0.,cos(a));
         vec3 p;
-        if(arch){
+        density=1.;
+        hue=lightAt(bank);
+        if(i>=39.){
+          float id=i-39.,vy=sqrt(2.*g*peak(id));
+          // Fans stay coherent past their apex, thinning on the way down.
+          age=u*vy/g*(id<7.?1.:1.72);
+          density=valve(id,time-age);
+          p=cannon(id,age,vy);
+          float radius=id<7.?.48-.062*abs(id-3.):.143*(1.-.71*u);
+          if(id>=7.){
+            float side=id<13.?-1.:1.;
+            vec3 axis=normalize(vec3(0.,vy-g*age,side*(.96+1.06*mod(id-7.,6.))));
+            radial=vec3(sin(a),-cos(a)*axis.z,cos(a)*axis.y);
+          }
+          p+=radial*radius*(1.+.77*u+1.08*u*u*u)*(.98+.106*f);
+          hue=plumeColor(id,time-age)*.81;
+          arch=false;
+        }else if(arch){
           float lift=liftAt(bank,side);
           vec3 tangent=normalize(vec3(0.,4.*lift*(1.-2.*u),side*4.7));
           radial=vec3(sin(a),0.,0.)+cos(a)*vec3(0.,-tangent.z,tangent.y);
@@ -547,11 +598,10 @@
           u=min(1.,age*g/speed);
           p+=radial*(.102+.054*u+.126*u*u*u)*(.99+.10*f);
         }
-        hue=lightAt(bank);
         flow=vec4(uv.x,u,abs(dot(radial,normalize(cameraPosition-p))),arch?1.:0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
-      fragmentShader:`uniform float time;varying vec3 hue;varying vec4 flow;
+      fragmentShader:`uniform float time;varying vec3 hue;varying vec4 flow;varying float density;
       void main(){
         float u=flow.y,a=flow.x*6.2831853;
         float phase=u*41.-time*10.;
@@ -560,15 +610,19 @@
         float rim=pow(1.-flow.z,2.);
         float tip=flow.w>.5?0.:smoothstep(.62,.94+.06*foam,u);
         vec3 lit=mix(hue,vec3(.88,.97,1.),.16+.5*foam+.26*rim);
-        gl_FragColor=vec4(lit*(.56+.48*foam+.35*rim),(.56+.42*foam)*(1.-tip));
+        gl_FragColor=vec4(lit*(.56+.48*foam+.35*rim),density*(.56+.42*foam)*(1.-tip));
         #include <colorspace_fragment>
       }`
-    }),63);
+    }),82);
     cores.frustumCulled=false;cores.renderOrder=-1;root.add(cores);
     const jets=new T.BufferGeometry(),points=[];
     const count=detail<.65?190:370;
     for(let i=-24;i<=24;i++)for(let k=0;k<count;k++){
       points.push(i,(k+rand())/count,rand()*Math.PI*2);
+    }
+    for(let id=0;id<19;id++){
+      const amount=count*(id<7?5:1);
+      for(let j=0;j<amount;j++)points.push(25+id,(j+rand())/amount,rand()*Math.PI*2);
     }
     jets.setAttribute('position',new T.Float32BufferAttribute(points,3));
     const softPoint=`varying vec3 color;
@@ -582,6 +636,26 @@
       ${banks}
       void main(){
         float i=position.x,a=position.z;
+        if(i>=25.){
+          float id=i-25.,seed=fract(a*43.1);
+          float speed=sqrt(2.*g*peak(id))*(.91+.125*seed);
+          float duration=2.*speed/g;
+          float age=mod(position.y*duration+time,duration);
+          float on=valve(id,time-age);
+          if(on<.001){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+          float t=age/duration;
+          bool fog=fract(9.31*a)<.26;
+          float radius=id<7.?1.:.49;
+          vec3 p=cannon(id,age,speed);
+          p.xz+=radius*vec2(sin(a),cos(a))*(.08+age*(.16+.47*fract(a*3.7)))*(fog?1.54:1.);
+          vec4 eye=modelViewMatrix*vec4(p,1.);
+          gl_Position=projectionMatrix*eye;
+          float diameter=(fog?1.42:.14+.12*seed)*radius*(.74+t);
+          gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,112.);
+          vec3 tint=plumeColor(id,time-age);
+          color=mix(tint,vec3(1.),fog?.036:.22)*on*(fog?.028:.48)*(1.-.48*t)*${(370/count).toFixed(3)};
+          return;
+        }
         float bank=floor(i/7.+.5),offset=i-bank*7.;
         float seed=fract(a*12.31);
         bool arch=seed<.21;
@@ -620,53 +694,74 @@
     }));
     spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);
 
-    // Sample each ember's path back in time. A single batch includes the low
-    // fans, so their trails share the same perspective and clock as the crowns.
+    // Per-shell geometry lets us skip dormant salvos in both views.
+    const fireworks=new T.Group(),salvos=[];
+    root.add(fireworks);
+    const cues=score.map(([when,z,h,palette])=>new T.Vector4(when,z,h,palette));
     const sparks=[],tails=[],styles=[];
     const steps=detail<.65?21:32;
     function ember(shell,kind,vx,vy,vz,seed){
-      for(let j=0;j<steps;j++){
+      for(let j=0;j<(kind===5?1:steps);j++){
         sparks.push(vx,vy,vz);
         tails.push(shell,j/(steps-1),seed);
         styles.push(kind);
       }
     }
-    for(let shell=0;shell<6;shell++){
+    for(let shell=0;shell<score.length;shell++){
+      const [,,,,pattern,scale]=score[shell];
       // One ascending comet and a cluster of drifting, backlit smoke puffs.
       ember(shell,4,0,0,0,0);
       for(let j=0;j<8;j++)ember(shell,5,Math.cos(j*2.4),Math.sin(j*2.4),Math.cos(j*1.7),j/8);
-      const willow=shell===0||shell===3;
-      const total=detail<.65?120:192;
+      const willow=pattern==='willow';
+      const total=detail<.65?108:180;
+      if(pattern==='ring'){
+        for(let k=0;k<total;k+=2){
+          const a=2*Math.PI*k/total,v=scale*(15.2+.6*rand());
+          ember(shell,6,2.2*Math.sin(a),v*Math.cos(a),v*Math.sin(a),rand());
+        }
+      }
       for(let i=0;i<total;i++){
         const angle=i*2.39996323;
         const y=willow?rand()*1.32-.34:1-(i+.5)*2/total;
         const r=Math.sqrt(1-y*y);
         const inner=!willow&&i%4===0;
-        const speed=(inner?6.8:willow?14.8:13.2)*(.84+.2*rand());
+        const speed=scale*(inner?6.8:willow?15.4:pattern==="ring"?9.5:13.8)*(.84+.2*rand());
         ember(shell,willow?1:inner?2:0,r*Math.cos(angle)*speed,y*speed,r*Math.sin(angle)*speed,rand());
       }
-      if(shell%2===0){
+      if(shell%3===0||shell===11||shell===14){
         for(let i=-4;i<=4;i++)for(let k=0;k<4;k++){
           const a=i*.162+rand()*.025;
           ember(shell,3,-.5+rand(),Math.cos(a)*(17+rand()*2),Math.sin(a)*19,rand());
         }
       }
+      const bursts=new T.BufferGeometry();
+      bursts.setAttribute('position',new T.Float32BufferAttribute(sparks,3));
+      bursts.setAttribute('tail',new T.Float32BufferAttribute(tails,3));
+      bursts.setAttribute('kind',new T.Float32BufferAttribute(styles,1));
+      salvos.push(bursts);
+      sparks.length=tails.length=styles.length=0;
     }
-    const bursts=new T.BufferGeometry();
-    bursts.setAttribute('position',new T.Float32BufferAttribute(sparks,3));
-    bursts.setAttribute('tail',new T.Float32BufferAttribute(tails,3));
-    bursts.setAttribute('kind',new T.Float32BufferAttribute(styles,1));
-    const fireworks=new T.Points(bursts,new T.ShaderMaterial({
-      uniforms:{time,resolution},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    const fireMaterial=new T.ShaderMaterial({
+      uniforms:{time,resolution,cues:{value:cues}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
       vertexShader:`uniform float time,resolution;attribute vec3 tail;attribute float kind;varying vec3 color;
-      ${banks}
+      uniform vec4 cues[${score.length}];
+      const float g=9.81;
+      vec3 shellColor(float palette){
+        if(palette==0.)return vec3(.18,.63,1.);
+        if(palette==1.)return vec3(1.,.084,.53);
+        if(palette==2.)return vec3(1.,.48,.072);
+        return vec3(.72,.21,1.);
+      }
       void main(){
         bool willow=kind==1.,fan=kind==3.;
-        float age=elapsed(tail.x);
+        vec4 cue=cues[int(tail.x)];
+        float age=mod(time-cue.x,${period}.);
+        vec3 origin=vec3(85.,cue.z,-143.+cue.y);
+        if(age>3.6&&kind!=4.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         if(kind==4.){
-          float u=age-8.-tail.y*.34;
+          float u=age-${period}.-tail.y*.34;
           if(u< -1.75||u>0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
-          vec3 launch=origin(tail.x);
+          vec3 launch=origin;
           launch.y+=u*((launch.y-.2)/1.75-.5*g*1.75)-.5*g*u*u;
           gl_Position=projectionMatrix*viewMatrix*vec4(launch,1.);
           gl_PointSize=clamp(resolution*.009,1.,18.);
@@ -675,21 +770,21 @@
         }
         if(kind==5.){
           if(tail.y>0.||age<0.||age>3.6){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
-          vec3 smoke=origin(tail.x)+position*(1.+3.*tail.z)*(1.-exp(-2.*age));
+          vec3 smoke=origin+position*(1.+3.*tail.z)*(1.-exp(-2.*age));
           smoke.yz+=vec2(.46,.85)*age;
           gl_Position=projectionMatrix*viewMatrix*vec4(smoke,1.);
           gl_PointSize=clamp(resolution*(.1+.11*age)*27./distance(cameraPosition,smoke),1.,240.);
-          color=mix(shellColor(tail.x),vec3(.57,.62,.76),smoothstep(.2,1.6,age))*
-            (.048+.36*exp(-6.*age))*(1.-smoothstep(1.,3.6,age));
+          color=mix(shellColor(cue.w),vec3(.57,.62,.76),smoothstep(.2,1.6,age))*
+            (.038+.22*exp(-6.*age))*(1.-smoothstep(1.,3.6,age));
           return;
         }
-        float life=(willow?2.95:fan?1.62:2.05)-.32*tail.z;
-        float lag=tail.y*(willow?.77:fan?.57:.41);
+        float life=(willow?3.54:fan?1.62:2.15)-.32*tail.z;
+        float lag=tail.y*(willow?.92:fan?.57:.41);
         float t=age-lag;
         if(t<0.||age>life){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
-        vec3 p=origin(tail.x);
+        vec3 p=origin;
         // dv/dt = -g up - k(v-wind), integrated from the burst for each tail sample.
-        float drag=fan?.32:(willow?1.06:1.48);
+        float drag=fan?.32:(willow?1.12:1.48);
         vec3 terminal=vec3(.18,-g/drag,.85);
         vec3 initial=fan?position:position*(willow?1.32:1.58);
         if(fan)p.y=.23;
@@ -701,13 +796,19 @@
         gl_PointSize=clamp(resolution*width*(1.+1.34*head),1.,52.);
         float glitter=.73+.27*sin(71.*tail.z+age*15.+tail.y*38.);
         float fade=(1.-smoothstep(.42*life,life,age))*pow(1.-tail.y,willow?.84:1.32);
-        vec3 tint=kind==2.?vec3(1.,.78,.31):shellColor(tail.x);
+        vec3 tint=kind==2.?vec3(1.,.78,.31):shellColor(cue.w);
+        if(kind==6.)tint=mix(tint,vec3(1.,.79,.45),.74);
+        if(willow)tint=mix(tint,vec3(1.,.81,.37),.52*tail.z);
         if(fan)tint=mix(vec3(.13,.86,1.),vec3(1.,.04,.18),step(0.,position.z));
-        color=mix(tint,vec3(1.,.94,.78),head*(willow?.52:.34))*
-          fade*glitter*(.87+head*1.42)*smoothstep(0.,.047,t);
+        color=mix(tint,vec3(1.,.94,.78),head*(willow?.36:.23))*
+          fade*glitter*(.68+head*1.24)*smoothstep(0.,.047,t);
       }`,fragmentShader:softPoint
-    }));
-    fireworks.onBeforeRender=resize;fireworks.frustumCulled=false;root.add(fireworks);
+    });
+    for(const geometry of salvos){
+      const burst=new T.Points(geometry,fireMaterial);
+      burst.onBeforeRender=resize;burst.frustumCulled=false;
+      fireworks.add(burst);
+    }
     const wash=new T.InstancedMesh(plane,glow,spills.length);
     spills.forEach(([x,y,z,w,d,c],i)=>{
       obj.position.set(x,y,z);obj.rotation.set(-Math.PI/2,0,0);obj.scale.set(w,d,1);obj.updateMatrix();
@@ -725,10 +826,14 @@
       root.visible=p.z< -71;
       cores.visible=spray.visible=p.x>7;
       fireworks.visible=!still;
-      if(still)time.value=0;
-      else if(root.visible)time.value+=Math.min(dt,.1);
+      if(still)time.value=3.1;
+      else if(root.visible)time.value=(time.value+Math.min(dt,.1))%(period*60);
+      for(let j=0;j<score.length;j++){
+        const age=showAge(time.value,score[j][0]);
+        fireworks.children[j].visible=age<3.6||age>period-1.75;
+      }
       night.value=darkness;
     }};
   }
-  window.nightHaven=Object.freeze({waterGLSL,build,walkable,height,east,seats,solids,interaction});
+  window.nightHaven=Object.freeze({period,score,showAge,waterGLSL,build,walkable,height,east,seats,solids,interaction});
 })();
