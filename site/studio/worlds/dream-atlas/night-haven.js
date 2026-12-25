@@ -429,11 +429,22 @@
         float a=mod(t-start,${period}.);
         return smoothstep(0.,.18,a)*(1.-smoothstep(duration-.24,duration,a));
       }
+      // An always-on double crown in front of the high jets. Aim is sampled
+      // at launch. The free jet follows a chord, with no mid-air steering.
+      vec2 polar(float a){return vec2(cos(a),sin(a));}
+      vec3 crown(float id,float u,float flight){
+        float angle=(id-19.)*.392699082;
+        float twist=.92+.52*sin(1.04719755*(time-u*flight)+2.*angle);
+        vec2 q=mix(1.12*polar(angle),2.27*polar(angle+twist),u);
+        return vec3(67.7+q.x,.025+.5*g*flight*flight*u*(1.-u),-143.+q.y);
+      }
       float peak(float id){
+        if(id>=19.)return 3.12+2.63*mod(id,2.);
         if(id<7.)return 32.-5.3*abs(id-3.);
         return 15.-1.35*mod(id-7.,6.);
       }
       float valve(float id,float launch){
+        if(id>=19.)return 1.;
         float b=id-3.,wing=mod(id-7.,6.);
         if(id>=7.)return max(gate(launch,3.1+.23*wing,2.6),gate(launch,10.4+.14*wing,3.15));
         return max(max(gate(launch,-.88+.31*abs(b),1.84),
@@ -441,11 +452,16 @@
                    gate(launch,10.8-.32*abs(b),3.05));
       }
       vec3 cannon(float id,float t,float vy){
+        if(id>=19.)return crown(id,t*g/(2.*vy),2.*vy/g);
         float wing=mod(id-7.,6.),side=id<13.?-1.:1.;
         float z=id<7.?5.88*(id-3.):side*(8.6+.39*wing+t*(.96+1.06*wing));
         return vec3(id<7.?79.:73.6,.025+t*(vy-.5*g*t),-143.+z);
       }
       vec3 plumeColor(float id,float emission){
+        if(id>=19.){
+          float glint=.5+.5*cos(.78539816*id-2.0943951*emission);
+          return mix(vec3(.018,.73,.97),vec3(1.,.48,.11),pow(glint,3.));
+        }
         vec3 cool=mix(vec3(.024,.44,1.),vec3(.85,.08,.68),.5+.5*cos(1.2*id));
         float gold=smoothstep(9.5,10.8,mod(emission,${period}.))*
           (1.-smoothstep(.8,3.,abs(id-3.)));
@@ -541,6 +557,11 @@
         c+=wash*exp(-.47*abs(p.z+112.25))*(.38+3.1*slope.y)*
           smoothstep(54.,56.,p.x)*(1.-smoothstep(87.,89.,p.x));
         c+=vec3(.39,.61,.76)*(.34*exp(-5.*r)+.16*swell*(1.+sin(phase)));
+        vec2 crownDelta=p.xz-vec2(67.7,-143.);
+        float ring=abs(length(crownDelta)-2.27);
+        float glints=.5+.5*cos(8.*atan(crownDelta.y,crownDelta.x+.0001)-2.0943951*time);
+        c+=mix(vec3(.023,.38,.53),vec3(.68,.28,.056),glints)*
+          exp(-4.9*ring)*(.49+.25*cos(24.*ring-6.8*time)+.16*sin(39.*slope.x));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
@@ -551,7 +572,7 @@
     // Seven banks share their light and choreography with the water shader.
     const resolution={value:500},size=new T.Vector2();
     const resize=renderer=>{resolution.value=renderer.getRenderTarget()?.height??renderer.getDrawingBufferSize(size).y};
-    // Keep the 49 streams, 14 low arches and 19 show jets in one draw.
+    // Keep the 49 streams, 14 low arches and 35 show jets in one draw.
     const tube=new T.CylinderGeometry(1,1,1,detail<.65?6:10,detail<.65?18:32,true);
     const cores=new T.InstancedMesh(tube,new T.ShaderMaterial({
       uniforms:{time},transparent:true,depthWrite:false,
@@ -571,7 +592,17 @@
         vec3 p;
         density=1.;
         hue=lightAt(bank);
-        if(i>=39.){
+        if(i>=58.){
+          float id=i-39.,flight=sqrt(8.*peak(id)/g);
+          p=crown(id,u,flight);
+          vec3 axis=normalize(crown(id,u+.002,flight)-crown(id,u-.002,flight));
+          vec3 across=normalize(cross(axis,vec3(1.,0.,0.)));
+          radial=sin(a)*across+cos(a)*cross(across,axis);
+          p+=radial*(.047+.043*u+.013*f);
+          hue=plumeColor(id,time-u*flight);
+          density=1.-.57*smoothstep(.49,1.,u);
+          arch=true;
+        }else if(i>=39.){
           float id=i-39.,vy=sqrt(2.*g*peak(id));
           // Fans stay coherent past their apex, thinning on the way down.
           age=u*vy/g*(id<7.?1.:1.72);
@@ -613,15 +644,15 @@
         gl_FragColor=vec4(lit*(.56+.48*foam+.35*rim),density*(.56+.42*foam)*(1.-tip));
         #include <colorspace_fragment>
       }`
-    }),82);
+    }),98);
     cores.frustumCulled=false;cores.renderOrder=-1;root.add(cores);
     const jets=new T.BufferGeometry(),points=[];
     const count=detail<.65?190:370;
     for(let i=-24;i<=24;i++)for(let k=0;k<count;k++){
       points.push(i,(k+rand())/count,rand()*Math.PI*2);
     }
-    for(let id=0;id<19;id++){
-      const amount=count*(id<7?5:1);
+    for(let id=0;id<35;id++){
+      const amount=Math.ceil(count*(id<7?5:id<19?1:.58));
       for(let j=0;j<amount;j++)points.push(25+id,(j+rand())/amount,rand()*Math.PI*2);
     }
     jets.setAttribute('position',new T.Float32BufferAttribute(points,3));
@@ -645,9 +676,9 @@
           if(on<.001){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
           float t=age/duration;
           bool fog=fract(9.31*a)<.26;
-          float radius=id<7.?1.:.49;
+          float radius=id<7.?1.:id<19.?.49:.32;
           vec3 p=cannon(id,age,speed);
-          p.xz+=radius*vec2(sin(a),cos(a))*(.08+age*(.16+.47*fract(a*3.7)))*(fog?1.54:1.);
+          p.xz+=radius*vec2(sin(a),cos(a))*(.08+age*(.15+.69*fract(a*3.7)))*(fog?1.54:1.);
           vec4 eye=modelViewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*eye;
           float diameter=(fog?1.42:.14+.12*seed)*radius*(.74+t);

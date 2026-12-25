@@ -240,8 +240,9 @@ async function run() {
         await world(page, label);
       }
       await page.keyboard.press('Escape');
-      await page.reload();
-      await page.locator('#continue').click();
+      await page.reload({ timeout: 90000 });
+      // WebGL teardown may outlast Playwright’s default navigation budget.
+      await page.locator('#continue').click({ timeout: 60000 });
       await world(page, '四季原野');
     } else {
       for (const [id, label] of stops) {

@@ -58,7 +58,7 @@ export function hostedNightCity(html){
   patch('interaction(R,H){return y===0&&Math.hypot(R.x+1.55',
     'interaction(R,H){if(y<3&&nightCity&&window.nightHaven){const seat=window.nightHaven.interaction(R);if(seat)return seat}if(y<3&&nightCity?.scope&&window.atlasObservatory.near(R))return nightCity.scope.offer(R,St);if(y<3&&nightCity&&window.nightQuay?.inside(R.x,R.z))return window.nightQuay.interaction(R);if(y<3&&nightCity&&window.starryRiver?.inside(R.x,R.z))return window.starryRiver.interaction(R);return y===0&&Math.hypot(R.x+1.55');
   patch('<script src="./night-city.js?v=street4">',
-    '<script src="./night-haven.js?v=salvo7"> </script><script src="./night-quay.js?v=water5"> </script><script src="./night-observatory.js?v=3"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-avenue.js?v=lamplight2"> </script><script src="./night-city.js?v=lamplight2">');
+    '<script src="./night-haven.js?v=crown8"> </script><script src="./night-quay.js?v=water5"> </script><script src="./night-observatory.js?v=3"> </script><script src="./starry-river.js?v=1"> </script><script src="./night-avenue.js?v=lamplight2"> </script><script src="./night-city.js?v=lamplight2">');
   patch('nightCity?.updateLight(C)','nightCity?.updateLight(C,he,R,y)');
   patch('pitch:Ie.pitch,worldState:', 'pitch:Ie.pitch,...(xt==="night"&&Ie.seated),worldState:');
   // Share the drawing-buffer resize with Last Day; keep older art modes untouched.
