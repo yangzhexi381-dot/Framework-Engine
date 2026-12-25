@@ -27,6 +27,26 @@
       Object.assign(p,{x:seat.x,z:seat.z,yaw:seat.yaw,pitch:seat.pitch??-.06,vx:0,vz:0});
     }};
   }
+  // World-space slopes. Filter each frequency before it becomes sub-pixel.
+  const waterGLSL=`
+    vec3 waterNormal(vec2 q,float t){
+      vec4 phase=q.x*vec4(1.8,-3.4,8.7,19.3)+q.y*vec4(.87,2.8,4.2,-9.7)
+        +t*vec4(1.29,1.96,-2.72,4.1);
+      phase+=sin(phase.yxxy*.43+phase.xxyy*.3)*vec4(.45,.7,1.7,2.4);
+      vec4 s=cos(phase)*(1.-smoothstep(vec4(.48),vec4(3.),fwidth(phase)));
+      vec2 slope=vec2(dot(s,vec4(.016,-.019,.023,.017)),dot(s,vec4(.009,.016,.012,-.011)));
+      vec3 cap=q.x*vec3(4.3,24.8,-13.)+q.y*vec3(-26.7,16.2,43.)+t*vec3(4.,-5.,6.);
+      cap+=2.2*s.yxz;
+      vec3 ripple=sin(cap)*(1.-smoothstep(vec3(.7),vec3(4.),fwidth(cap)));
+      slope+=vec2(dot(ripple,vec3(.006,.013,-.007)),dot(ripple,vec3(-.021,.009,.012)));
+      return normalize(vec3(slope.x,1.,slope.y));
+    }
+    vec3 riverSky(vec3 d,vec3 n,float dusk){
+      float grazing=pow(1.-clamp(dot(-d,n),0.,1.),4.);
+      vec3 deep=mix(vec3(.009,.038,.055),vec3(.002,.011,.024),dusk);
+      vec3 horizon=mix(vec3(.145,.196,.31),vec3(.024,.052,.116),dusk);
+      return mix(deep,horizon,.13+.75*grazing);
+    }`;
   function build(T,parent,detail){
     const root=new T.Group();parent.add(root);root.visible=false;
     const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,10,7),leaf=new T.OctahedronGeometry(1);
@@ -268,35 +288,50 @@
       vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:`varying vec3 p;uniform float time,night;uniform vec3 tint[7];
       ${banks}
+      ${waterGLSL}
       void main(){
         vec3 d=normalize(p-cameraPosition);
-        vec3 wavePhase=vec3(38.*p.x+2.5*p.z+sin(8.*p.x-time)+time,
-          76.*p.x-3.*p.z+sin(p.z*6.)-time*1.3,p.z*37.+time);
-        vec3 footprint=fwidth(wavePhase);
-        float wave=dot(sin(wavePhase)*vec3(.38,.25,.18),1.-smoothstep(vec3(.35),vec3(2.9),footprint));
-        vec3 c=mix(vec3(.022,.054,.113),vec3(.007,.017,.048),night)*(1.+wave*.43);
-        float t=(88.-p.x)/max(.04,d.x);
-        float q=p.z+t*d.z+wave*(.38+.085*t)+173.;
+        vec3 n=waterNormal(p.xz,time);
+        // The two fans in each bank land on either side of its centre.
+        float local=clamp(floor((p.z+143.)/5.88+.5),-3.,3.);
+        vec2 delta=vec2(p.x-71.,abs(p.z+143.-local*5.88)-2.35);
+        float r=length(delta);
+        float phase=r*14.-time*6.4+local;
+        float swell=exp(-1.2*r)*(1.-smoothstep(.8,3.,fwidth(phase)));
+        n.xz+=.13*delta/max(.03,r)*vec2(1.,sign(p.z+143.-local*5.88))*swell*cos(phase);
+        n=normalize(n);
+        vec3 ray=reflect(d,n);
+        float wave=clamp((n.x+.42*n.z)*12.,-.8,.8);
+        vec3 c=riverSky(d,n,night);
+        float facing=smoothstep(.04,.5,ray.x);
+        float t=(88.-p.x)/max(.04,ray.x);
+        float q=p.z+t*ray.z+173.;
         int id=int(clamp(floor(q*.1+.5),0.,6.));
         float w=abs(q-10.*float(id));
         float b=abs(mod(q+.83,1.66)-.83);
-        float shine=smoothstep(.15,.9,d.x)*(1.-smoothstep(1.,4.1,w));
-        c+=shine*(.11+wave*.13)*(tint[id]+vec3(.36,.19,.08)/(.18+7.*b*b));
+        float level=max(0.,t*ray.y);
+        float shine=facing*(1.-smoothstep(32.,36.,abs(q-30.)))*(1.-smoothstep(2.4,4.2,w))*exp(-.11*level);
+        float stripe=abs(fract(level+.1)-.5);
+        c+=shine*((.043+.36*pow(2.*stripe,9.))*tint[id]+vec3(.21,.11,.045)/(.37+12.*b*b));
         float bridge=abs(p.x-46.+wave);
-        c+=vec3(.94,.43,.11)*.26/(.45+bridge*bridge)*(.8+wave);
-        float range=(76.-p.x)/max(.08,d.x);
-        float z=p.z+range*d.z+wave*(.9+.16*range);
+        c+=vec3(.94,.43,.11)*.21/(.45+bridge*bridge)*(.8+wave);
+        float range=(76.-p.x)/max(.08,ray.x);
+        float z=p.z+range*ray.z;
         float bank=clamp(floor((z+143.)/5.88+.5),-3.,3.);
         float edge=abs(z+143.-bank*5.88);
-        float trail=exp(-abs(range)*.089)*smoothstep(.2,.8,d.x);
-        float broken=sin(1.7*p.x+.21*p.z+time*.68)+.55*sin(4.8*p.x-.22*p.z-time);
-        c+=lightAt(bank)*trail*(1.-smoothstep(1.,3.3,edge))*
-          (.63+.72*wave+.22*broken)*heightAt(bank)*.105;
+        float h=heightAt(bank);
+        float y=range*ray.y/h;
+        float trail=facing*smoothstep(-.16,.12,y)*(1.-smoothstep(.65,1.1,y+.048*edge*edge));
+        float filament=abs(mod(edge+.42,.84)-.42);
+        c+=lightAt(bank)*trail*(1.-smoothstep(2.3,3.1,edge))*
+          (.095+.49/(1.+55.*filament*filament))*(.76+.55*wave);
+        c+=mix(lightAt(local),vec3(1.),.45)*(.48*exp(-5.*r)+.22*swell*(1.+sin(phase)));
+        c+=lightAt(local)*.32*exp(-abs(p.x-76.))*(1.-smoothstep(19.,21.,abs(p.z+143.)));
         for(int j=0;j<6;j++){
           float age=elapsed(float(j));
-          float dz=z+11.*d.z/max(.08,d.x)-origin(float(j)).z;
+          float dz=z+11.*ray.z/max(.08,ray.x)-origin(float(j)).z;
           c+=shellColor(float(j))*smoothstep(0.,.22,age)*(1.-smoothstep(.65,mod(float(j),3.)==0.?2.9:2.,age))*
-            (.43+wave)*smoothstep(.24,.8,d.x)/(1.+.072*dz*dz);
+            max(0.,.27+.42*wave)*facing*exp(-.055*abs(28.-(87.-p.x)*ray.y/max(.08,ray.x)))/(1.+.072*dz*dz);
         }
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -306,32 +341,52 @@
     // Seven banks share their light and choreography with the water shader.
     const resolution={value:500},size=new T.Vector2();
     const resize=renderer=>{resolution.value=renderer.getDrawingBufferSize(size).y};
-    // Translucent cores occlude the skyline. The mist and individual drops
-    // above them can stay additive without turning the bank white.
-    const cores=new T.InstancedMesh(plane,new T.ShaderMaterial({
-      uniforms:{time},transparent:true,depthWrite:false,side:T.DoubleSide,
-      vertexShader:`uniform float time;varying vec2 st;varying vec3 hue;
+    // 49 rising streams and 14 lower arcs share a single instanced draw.
+    const tube=new T.CylinderGeometry(1,1,1,detail<.65?6:10,detail<.65?18:32,true);
+    const cores=new T.InstancedMesh(tube,new T.ShaderMaterial({
+      uniforms:{time},transparent:true,depthWrite:false,
+      vertexShader:`uniform float time;varying vec3 hue;varying vec4 flow;
       ${banks}
       void main(){
-        float i=float(gl_InstanceID)-24.,bank=floor(i/7.+.5),offset=i-bank*7.;
+        float i=float(gl_InstanceID)-24.;
+        bool arch=i>24.;
+        float bank=arch?floor((i-25.)*.5)-3.:floor(i/7.+.5);
+        float side=mod(i,2.)*2.-1.;
+        float offset=i-bank*7.;
+        float u=uv.y;
         float h=heightAt(bank)*(1.-.048*offset*offset);
+        float a=uv.x*6.2831853;
+        float f=sin(32.*u-9.*time+i)+.45*sin(5.*a+u*19.-6.*time);
+        vec3 radial=vec3(sin(a),0.,cos(a));
+        vec3 p;
+        if(arch){
+          float lift=2.35+.63*cos(bank+time);
+          vec3 tangent=normalize(vec3(0.,4.*lift*(1.-2.*u),side*4.7));
+          radial=vec3(sin(a),0.,0.)+cos(a)*vec3(0.,-tangent.z,tangent.y);
+          p=vec3(71.,.035+4.*u*(1.-u)*lift,-143.+bank*5.88+side*4.7*(u-.5));
+          p+=radial*(.047+.012*f+.028*u);
+        }else{
+          p=vec3(76.,.035+u*h,-143.+i*.84);
+          p.xz+=u*u*vec2(.36*sin(bank+time*.65)+.09*f,.25*offset+.14*sin(i+time));
+          p+=radial*(.123+.085*u+.18*u*u*u)*(.99+.12*f);
+        }
         hue=lightAt(bank);
-        st=vec2(uv.x-.5,uv.y);
-        vec3 p=vec3(76.,.08+uv.y*h*1.08,-143.+i*.84+st.x*2.8);
+        flow=vec4(uv.x,u,abs(dot(radial,normalize(cameraPosition-p))),arch?1.:0.);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
-      fragmentShader:`uniform float time;varying vec2 st;varying vec3 hue;
+      fragmentShader:`uniform float time;varying vec3 hue;varying vec4 flow;
       void main(){
-        float y=st.y,x=st.x-.06*y*y;
-        float f=y*25.-time*8.;
-        x+=y*(.022*sin(f*.57)+.014*sin(f*2.7+17.*x));
-        float grain=.5+.23*sin(85.*x+f)+.14*sin(157.*x-f*.67)+.13*cos(57.*x+f*.24);
-        float w=.055+.18*y+.023*grain;
-        float density=exp(-x*x/(w*w))*(1.-smoothstep(.69,.88+.12*grain,y));
-        vec3 c=mix(sqrt(hue),vec3(.92,.89,1.),.28*y+.25*grain);
-        gl_FragColor=vec4(c,density*(.74+.26*grain));
+        float u=flow.y,a=flow.x*6.2831853;
+        float phase=u*41.-time*10.;
+        float thread=sin(11.*a+sin(phase*.64)+u*6.);
+        float foam=.5+.22*thread+.16*sin(phase+3.*a)+.11*cos(phase*1.7-7.*a);
+        float rim=pow(1.-flow.z,2.);
+        float tip=flow.w>.5?0.:smoothstep(.62,.94+.06*foam,u);
+        vec3 lit=mix(hue,vec3(.88,.97,1.),.16+.5*foam+.26*rim);
+        gl_FragColor=vec4(lit*(.56+.48*foam+.35*rim),(.56+.42*foam)*(1.-tip));
+        #include <colorspace_fragment>
       }`
-    }),49);
+    }),63);
     cores.frustumCulled=false;cores.renderOrder=-1;root.add(cores);
     const jets=new T.BufferGeometry(),points=[];
     const count=detail<.65?190:370;
@@ -352,21 +407,33 @@
         float i=position.x,a=position.z;
         float bank=floor(i/7.+.5),offset=i-bank*7.;
         float seed=fract(a*12.31);
-        bool arch=seed<.22;
-        bool mist=seed>.56;
-        float t=fract(position.y+time*(arch?.58:.35)+.07*sin(a));
-        float h=arch?2.2+.8*cos(bank+time):heightAt(bank)*(1.-.048*offset*offset);
-        h*=.92+.08*sin(a*23.)+.055*cos(4.*time+i);
-        float radius=t*(mist?2.35:.72)*(.45+.55*sin(a*37.));
-        vec3 p=vec3(arch?71.:76.,.09+4.*t*(1.-t)*h,-143.+i*.84);
-        p.xz+=vec2(cos(a),sin(a))*radius;
-        p.z+=arch?sign(offset)*4.*t:.63*t*t+.14*t*sin(3.*time+i);
+        bool arch=seed<.21;
+        bool mist=seed>.68;
+        float side=sin(a)>0.?1.:-1.;
+        float t=fract(position.y+time*(arch?.73:.36)+.07*sin(a));
+        float h=arch?2.35+.63*cos(bank+time):heightAt(bank)*(1.-.048*offset*offset);
+        vec2 dir=vec2(cos(a),sin(a));
+        float y=4.*t*(1.-t);
+        vec3 p=vec3(76.,.045+h*y,-143.+i*.84);
+        if(arch){
+          p.xz=vec2(71.,-143.+bank*5.88+side*4.7*(t-.5))+dir*(.04+.23*t*t);
+          p.y+=.12*y*sin(a*53.);
+          if(seed<.055){
+            float bounce=fract(position.y+time*2.3);
+            p.xz=vec2(71.,-143.+bank*5.88+side*2.35)+dir*bounce*(.31+.44*fract(a*31.));
+            p.y=.04+4.*bounce*(1.-bounce)*(.08+.33*fract(a*47.));
+          }
+        }else{
+          p.y*=.96+.089*sin(a*23.)+.04*cos(4.*time+i);
+          p.xz+=y*y*vec2(.36*sin(bank+time*.65),.25*offset+.14*sin(i+time));
+          p.xz+=dir*(.06+t*(mist?2.12:1.44)*(.65+.34*sin(a*37.)));
+        }
         vec4 eye=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*eye;
-        float diameter=arch?.16:(mist?.59+.82*t:.13+.22*t);
-        gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,165.);
-        vec3 tint=mix(lightAt(bank),vec3(.79,.84,1.),.14*p.y/h);
-        color=tint*(arch?.48:(mist?.039:.32))*(1.-.74*t)*${(370/count).toFixed(3)};
+        float diameter=arch?.108:(mist?.57+.83*t:.094+.133*t);
+        gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,112.);
+        vec3 tint=mix(lightAt(bank),vec3(.82,.92,1.),.19+.34*y);
+        color=tint*(arch?.37:(mist?.042:.54))*(1.-.49*t+.34*smoothstep(.91,1.,t))*${(370/count).toFixed(3)};
       }`,fragmentShader:softPoint
     }));
     spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);
@@ -460,5 +527,5 @@
       night.value=darkness;
     }};
   }
-  window.nightHaven=Object.freeze({build,walkable,height,east,seats,solids,interaction});
+  window.nightHaven=Object.freeze({waterGLSL,build,walkable,height,east,seats,solids,interaction});
 })();

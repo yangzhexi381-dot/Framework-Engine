@@ -536,28 +536,29 @@
       fragmentShader:`varying vec3 pos;uniform float time,night,homes[4];
         uniform vec2 lanternSites[${riverLanterns.length}];
         uniform vec3 lanternColors[${riverLanterns.length}];
+        ${window.nightHaven.waterGLSL}
         void main(){
           vec3 d=normalize(pos-cameraPosition);
-          float a=pos.z*47.+pos.x*3.7+time;
-          float wave=sin(a+sin(a*.33+time)*3.)*.14+sin(91.*pos.z+sin(pos.x*6.)-time*1.3)*.09;
-          float edge=d.z<0.?-152.:-137.;
-          float x=abs(pos.x+d.x*(edge-pos.z)/((d.z<0.?-1.:1.)*max(.08,abs(d.z)))+wave);
+          vec3 n=waterNormal(pos.xz,time);
+          vec3 ray=reflect(d,n);
+          float wave=clamp(5.*n.z+2.*n.x,-.28,.28);
+          float edge=ray.z<0.?-152.:-137.;
+          float x=abs(pos.x+ray.x*(edge-pos.z)/((ray.z<0.?-1.:1.)*max(.08,abs(ray.z))));
           float dist=abs(mod(x-6.2+3.25,6.5)-3.25);
           float lights=(.047/(.043+dist*dist))*(.35+wave*1.5)*smoothstep(0.,.38,abs(d.z));
           float rail=abs(abs(pos.x)-2.17+wave);
-          vec3 sky=mix(vec3(.029,.033,.073),vec3(.006,.014,.041),night);
-          vec3 rgb=sky*(1.+wave)*(1.-.64*abs(d.y))+vec3(.95,.59,.29)*(lights+.022/(.1+rail*rail));
+          vec3 rgb=riverSky(d,n,night)+vec3(.95,.59,.29)*(.63*lights+.009/(.1+rail*rail));
           // Project the lights on the far bank through the view ray, then break
           // their reflections into interrupted strands below each warm window.
-          if(d.z<-.06){
-            float hit=pos.x+d.x*(-158.8-pos.z)/d.z;
-            float level=abs(d.y*(-158.8-pos.z)/d.z);
+          if(ray.z<-.06){
+            float hit=pos.x+ray.x*(-158.8-pos.z)/ray.z;
+            float level=abs(ray.y*(-158.8-pos.z)/ray.z);
             float band=abs(mod(abs(hit)-6.+3.35,6.7)-3.35);
             float house=floor((abs(hit)-6.+3.35)/6.7);
             float light=homes[int(mod(house+(hit>0.?2.:0.),4.))];
-            float ripple=.5+.5*sin(a*.66+wave*9.);
+            float ripple=.5+.5*sin(wave*9.+n.x*33.);
             float strand=band+1.78*wave;
-            float tail=exp(-.23*level)*smoothstep(.06,.54,-d.z);
+            float tail=exp(-.23*level)*smoothstep(.06,.54,-ray.z);
             rgb+=vec3(.87,.45,.16)*tail*(.16+light)*(.1+.66*ripple)/ (1.+6.*strand*strand);
           }
           rgb+=vec3(.013,.032,.043)*(1.-night*.66)*(.8+wave);
@@ -571,14 +572,16 @@
             rgb+=lanternColors[i]*gleam*.29;
           }
           gl_FragColor=vec4(rgb,1.);
+          #include <colorspace_fragment>
         }`
     }));
+    const still=window.matchMedia?.('(prefers-reduced-motion: reduce)');
     water.rotation.x=-pi/2;water.position.set(0,.025,-143);root.add(water);
     root.visible=false;
     return {update(p,d,dt,homes){
       for(let i=0;i<4;i++)uniforms.homes.value[i]=homes[i].emissiveIntensity;
       root.visible=p.z< -62;
-      uniforms.time.value+=dt;uniforms.night.value=d;
+      uniforms.time.value=still?.matches?0:uniforms.time.value+dt;uniforms.night.value=d;
     }};
   }
   window.nightQuay=Object.freeze({build,inside,interaction,solids,riverLanterns,figurineColors});

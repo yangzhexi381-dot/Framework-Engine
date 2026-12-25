@@ -99,7 +99,7 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-haven.js?v=4','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-haven.js?v=water5','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
 
 test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
@@ -173,7 +173,7 @@ test('fluorescent décor is bounded to river and quay, uses no new collision or 
  assert.equal(new Set(figurineColors).size,4);
  assert.ok(Object.isFrozen(riverLanterns)&&riverLanterns.every(Object.isFrozen));
  const html=hostedAtlas(source);
- assert.ok(html.includes('src="./night-quay.js?v=lamplight2"'));
+ assert.ok(html.includes('src="./night-quay.js?v=water5"'));
  assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
 });
 
