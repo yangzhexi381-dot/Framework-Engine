@@ -99,7 +99,7 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-haven.js?v=water5','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-haven.js?v=river6','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
 
 test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
@@ -281,4 +281,17 @@ test('ascent locks its pole, rotates independently of the roof and restores stre
   update(.1,2,0,0);
   assert.equal(sky.uniforms.starReveal.value,0);
   assert.equal(stars.geometry.drawRange.count,count);
+});
+
+test('folded timber crossing connects both piers without exposing the adjacent water',()=>{
+  const {blocked,obstacles,height}=window.atlasNightCity;
+  for(let k=0;k<=240;k++){
+    const z=-149+k*.05,x=53.2+Math.min(2.4,.64*Math.abs(z+143));
+    for(const dx of [-.66,0,.66]){
+      assert.equal(blocked(x+dx,z),false);
+      assert.equal(height(x+dx,z),0);
+      assert.ok(!obstacles.some(b=>x+dx>b.minX-.21&&x+dx<b.maxX+.21&&z>b.minZ-.21&&z<b.maxZ+.21));
+    }
+    if(Math.abs(z+143)<5)for(const dx of [-1.3,1.3])assert.ok(blocked(x+dx,z));
+  }
 });

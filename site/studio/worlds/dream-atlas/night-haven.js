@@ -4,8 +4,10 @@
   const east=61,arch=46;
   const south=[-137.7,-131],north=[-155,-148.3];
   const onBridge=(x,z)=>Math.abs(x-arch)<=1.75&&Math.abs(z+143)<=5.4;
+  const boardX=z=>53.2+Math.min(2.4,Math.abs(z+143)*.64);
+  const onBoard=(x,z)=>Math.abs(z+143)<=5.4&&Math.abs(x-boardX(z))<=.95;
   const walkable=(x,z)=>x>=29.5&&x<=east&&
-    (onBridge(x,z)||[south,north].some(([a,b])=>z>=a&&z<=b));
+    (onBoard(x,z)||onBridge(x,z)||[south,north].some(([a,b])=>z>=a&&z<=b));
   const height=(x,z)=>onBridge(x,z) ? .65*Math.max(0,1-((z+143)/5.4)**2):0;
   const seats=[
     {x:57.8,z:-134.7,yaw:-1.34,pitch:.31,label:'看水'},
@@ -125,11 +127,12 @@
       }
       for(const k of [-1,1]){
         const edge=z+k*3.33;
-        const spans=(z> -140?k<0:k>0)?[[29.8,44.05],[47.95,61.25]]:[[29.8,61.25]];
+        const spans=(z> -140?k<0:k>0)?[[29.8,44.05],[47.95,54.28],[56.92,61.25]]:[[29.8,61.25]];
         for(const [a,b] of spans){
           for(const y of [.23,.78])box(iron,(a+b)/2,y,edge,b-a,.049,.047);
           box(gold,(a+b)/2,.74,edge,b-a,.018,.025,true);
-          for(let x=a;x<=b;x+=1.35)box(iron,x,.41,edge,.05,.82,.05);
+          box(iron,b,.41,edge,.055,.82,.055);
+          for(let x=a;x<b-.1;x+=1.35)box(iron,x,.41,edge,.05,.82,.05);
         }
       }
       for(const y of [.21,.8])box(iron,61.19,y,z,.05,.055,6.76);
@@ -142,6 +145,123 @@
         box(iron,x,h+.21,z,.28,.06,.28);pool(x,.061,z,4.5,6,gold);
       }
     }
+    // Folded timber crossing. Boards follow the very same centreline as collision.
+    const timber=['#92644a','#80553f','#865c41','#986946','#725043'];
+    const boards=new T.BufferGeometry(),vertices=[],uvs=[],stain=[],indices=[];
+    const grain=canvas(1024,512,(ctx,w,h)=>{
+      ctx.fillStyle='#f6eede';ctx.fillRect(0,0,w,h);
+      for(let i=0;i<2100;i++){
+        const x=(i*337)%w,y=(i*59.83)%h;
+        ctx.strokeStyle=i%3?'#40211229':'#94533d52';
+        ctx.lineWidth=.45+i%5*.18;
+        ctx.beginPath();ctx.moveTo(x,y);
+        ctx.bezierCurveTo(x+63,y+3,x+91,y-4,x+200+i%170,y+.8);ctx.stroke();
+      }
+    });
+    grain.anisotropy=4;
+    for(let j=0;j<54;j++){
+      const z=-148.4+.2*j,x=boardX(z+.1);
+      const tone=new T.Color(timber[(j*17+Math.floor(j/4))%5]);
+      for(const end of [0,1])for(const side of [-1,1]){
+        const v=z+.198*end;
+        vertices.push(boardX(v)+side*1.18,.06,v);
+        uvs.push(.5+.5*side,(j%8+end)/8);
+        stain.push(tone.r,tone.g,tone.b);
+      }
+      const n=4*j;
+      indices.push(n,n+2,n+1,n+2,n+3,n+1);
+      for(const side of [-1,1]){
+        const point=(v,h)=>[boardX(v)+side*1.12,h,v];
+        line(point(z,.09),point(z+.2,.09),.05,oak);
+        line(point(z,.121),point(z+.2,.121),.012,gold,true);
+        if(j%6===3){
+          place(round,iron,x+side*.93,-.31,z+.1,.1,.63,.1);
+          box(ivory,x+side*1.12,.147,z+.1,.08,.054,.13,true);
+        }
+        for(const k of [.85,.96])place(round,iron,x+side*k,.062,z+.1,.014,.005,.014);
+      }
+    }
+    boards.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    boards.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+    boards.setAttribute('color',new T.Float32BufferAttribute(stain,3));
+    boards.setIndex(indices);
+    root.add(new T.Mesh(boards,new T.MeshBasicMaterial({map:grain,vertexColors:true})));
+    // Six shallow spans, lit soffits and a line of amber lanterns on the far shore.
+    const band=['#35c4ff','#9981ff','#ffad43','#ff6243','#ffcf4a','#41e594','#29bebb'];
+    const bz=-111;
+    // A continuous embankment closes the view through the spans.
+    box('#192135',72,.35,-106.8,57,.79,1.1,true);
+    for(let i=0;i<19;i++){
+      const x=47+3*i,h=2.3+2.7*(1+Math.sin(i*4.13))+.84*Math.cos(i*7);
+      box(i%3?'#26283b':'#1c2439',x,h/2,-102,2.97,h,4,true);
+      box('#bf8959',x,h,-104.01,2.91,.053,.04,true);
+      for(let floor=1;floor<h-.4;floor+=.79)for(let k=-2;k<=2;k++){
+        if(Math.sin(i*33+floor*44+17*k)>.34)
+          box(k%2?'#c4916e':'#758baf',x+.51*k,floor,-104.01,.24,.31,.035,true);
+      }
+    }
+    for(let j=0;j<=6;j++){
+      const x=55+5.5*j;
+      box('#433b47',x,.69,bz,.64,1.55,2.42,true);
+      box(band[j],x,.68,bz-1.23,.22,1.4,.055,true);
+      box('#5c493e',x,.17,bz,1.04,.33,2.8,true);
+      box(iron,x,3.5,bz-.94,.065,2.94,.065);
+      place(sphere,'#ffdb8a',x,5,bz-.94,.132,.19,.132,true);
+      const haze=new T.Sprite(new T.SpriteMaterial({map:halo,color:gold,transparent:true,
+        opacity:.6,depthWrite:false,blending:T.AdditiveBlending}));
+      haze.position.set(x,5,bz-1.09);haze.scale.setScalar(2.9);root.add(haze);
+      box(iron,x,5.22,bz-.94,.38,.07,.38);
+      if(j===6)break;
+      box('#6a5046',x+2.75,2.05,bz,5.51,.32,2.42,true);
+      box(gold,x+2.75,2.65,bz-1,5.5,.034,.034,true);
+      for(let k=0;k<20;k++){
+        const u=(k+.5)/20,xx=x+5.5*u;
+        const base=.46+1.42*Math.sqrt(4*u*(1-u));
+        const hue=new T.Color(band[j]).lerp(new T.Color(band[j+1]),u);
+        box(hue.clone().multiplyScalar(.46),xx,(2+base)/2,bz,.28,2-base,2.37,true);
+        const rim=t=>[x+5.5*t,.46+1.42*Math.sqrt(4*t*(1-t)),bz-1.25];
+        line(rim(k/20),rim((k+1)/20),.085,hue,true);
+        box(hue,xx,2.13,bz-1.23,.28,.126,.065,true);
+        if(k%2===0)box(iron,xx,2.4,bz-1,.034,.51,.04);
+      }
+    }
+    for(const [x,w] of [[48,14],[91,6]])box('#1b2431',x,1,bz,w,2.3,4,true);
+
+    // Cupped ivory petals, with a cool rolled margin and warmer inner folds.
+    const petals=[],tones=[],faces=[];
+    function rose(x,y,z,size,spin){
+      for(let j=0;j<24;j++){
+        const a=spin+j*2.399963,open=j/23,start=petals.length/3;
+        for(let v=0;v<=6;v++)for(let k=0;k<=10;k++){
+          const t=v/6,s=k/5-1,theta=a+s*(.38+.4*t);
+          const r=size*(.08+open*.29+t*(.13+.42*open)+.095*t*t*(1-s*s));
+          const h=size*(t*(.94-.45*open-.17*s*s)+.042*Math.sin(5*theta+j)*t*t);
+          petals.push(x+r*Math.cos(theta),y+h+.26*r*Math.cos(theta),z+r*Math.sin(theta));
+          const col=new T.Color('#703d2b').lerp(new T.Color('#ffe29c'),t*t);
+          col.lerp(new T.Color('#566fa4'),Math.pow(t,9)*(.28+.72*open));
+          col.multiplyScalar(.68+.24*Math.cos(theta)+.08*Math.sin(j));
+          tones.push(col.r,col.g,col.b);
+          const n=start+v*11+k;
+          if(k&&v)faces.push(n-12,n-1,n,n-12,n,n-11);
+        }
+      }
+    }
+    for(const [x,z] of tables.slice(0,2)){
+      const u=x+.09,v=z-.15;
+      place(round,'#354861',u,.837,v,.104,.28,.104,true);
+      for(const h of [.715,.96,.98])place(round,gold,u,h,v,.109,.009,.109,true);
+      for(let j=0;j<3;j++){
+        const a=2.094*j+.4,b=u+.126*Math.cos(a),c=v+.126*Math.sin(a);
+        line([u,.9,v],[b,1.071,c],.012,'#376646',true);
+        place(sphere,'#386950',b,1.047,c,.12,.038,.09,true);
+        rose(b,1.064,c,.141,j);
+      }
+    }
+    const blooms=new T.BufferGeometry();
+    blooms.setAttribute('position',new T.Float32BufferAttribute(petals,3));
+    blooms.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+    blooms.setIndex(faces);blooms.computeVertexNormals();
+    root.add(new T.Mesh(blooms,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})));
     // Tied arch with a shallow deck, gold hangers and a spectrum along the waterline.
     const spectrum=['#ff656c','#ffae53','#ffde82','#63deb9','#51c9fe','#ac90ff','#ef7bd0'];
     for(let j=0;j<36;j++){
@@ -263,84 +383,140 @@
     }
     const time={value:0},night={value:0};
     const banks=`
-      float heightAt(float b){
-        return (9.1+3.7*cos(1.72*b-time*.92)+1.45*sin(time*1.55+b))*(1.-.095*abs(b));
+      const float g=9.81;
+      float heightAt(float b,float launch){
+        return (8.4+3.5*cos(1.72*b-launch*.68)+1.12*sin(launch*.93+b))*(1.-.095*abs(b));
+      }
+      float speedAt(float b,float off,float age){
+        return sqrt(2.*g*heightAt(b,time-age)*(1.-.048*off*off));
+      }
+      vec3 jet(float b,float off,float age,float speed){
+        vec2 drift=vec2(.21*sin(.62*(time-age)+b),.19*off);
+        return vec3(76.+age*drift.x,.025+age*(speed-.5*g*age),
+          -143.+5.88*b+.84*off+age*drift.y);
+      }
+      float liftAt(float b,float side){return 2.3+.46*cos(b)+.31*side;}
+      vec3 arc(float b,float side,float u){
+        return vec3(71.+.43*side,.025+4.*u*(1.-u)*liftAt(b,side),
+                    -143.+5.88*b+4.7*side*(u-.5));
       }
       vec3 lightAt(float b){
         float hue=.5+.5*sin(b*2.1+time*.38);
         return mix(vec3(.024,.62,1.),vec3(.78,.069,1.),hue);
       }
       // Interleave the central and right-bank salvos. Both passes use the same clock.
-      float elapsed(float shell){float since=time-.28-shell*1.14+.41*mod(shell,2.);
+      float elapsed(float shell){float since=time+8.-.28-shell*1.14+.41*mod(shell,2.);
         return since<0.?-1.:mod(since,8.);}
       vec3 shellColor(float shell){
-        if(shell==1.||shell==4.)return vec3(.26,.69,1.);
-        if(shell==2.||shell==5.)return vec3(1.,.21,.39);
+        if(shell==1.||shell==4.)return vec3(.84,.22,1.);
+        if(shell==2.||shell==5.)return vec3(1.,.19,.49);
         return vec3(1.,.49,.11);
       }
       vec3 origin(float shell){
-        float cycle=floor((time-elapsed(shell)+.01)/8.);
-        float z=shell<2.?-115.:(shell<4.?-143.:-122.);
-        return vec3(87.,28.+4.*sin(shell*2.+cycle),z+4.*sin(cycle*2.4+shell)-mod(shell,2.)*8.);
+        float cycle=floor((time-elapsed(shell)+.01)/8.)+step(6.25,elapsed(shell));
+        float z=shell<2.?-121.:(shell<4.?-149.:-134.);
+        return vec3(85.,23.+4.*sin(shell*2.+cycle),z+4.*sin(cycle*2.4+shell)-mod(shell,2.)*8.);
       }`;
+    // Reflect just the east basin group. Mirror eye and basis in y=.025,
+    // reversing local X as well to preserve the camera's handedness.
+    const mirror=new T.PerspectiveCamera(),vp=new T.Matrix4();
+    const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true});
+    const reflection={value:target.texture},mirrorVP={value:vp};
+    const clear=new T.Color(),clip=new T.Plane(),q=new T.Vector4(),v=new T.Vector4();
+    let lastSample=-1;
+    const lastView=new T.Matrix4(),lastProjection=new T.Matrix4();
+    function reflectHaven(renderer,scene,camera){
+      if(camera===mirror||camera.position.y<=.026)return;
+      // Never reuse a stale projection while moving or turning.
+      if(time.value>=lastSample&&time.value-lastSample<1/30&&
+          lastView.equals(camera.matrixWorld)&&lastProjection.equals(camera.projectionMatrix))return;
+      lastSample=time.value;lastView.copy(camera.matrixWorld);lastProjection.copy(camera.projectionMatrix);
+      const prev=renderer.getRenderTarget(),alpha=renderer.getClearAlpha();
+      renderer.getClearColor(clear);
+      renderer.getDrawingBufferSize(size);
+      const scale=Math.min(.8,(detail<.65?544:1280)/Math.max(size.x,size.y));
+      target.setSize(Math.max(1,Math.floor(size.x*scale)),Math.max(1,Math.floor(size.y*scale)));
+      mirror.matrixAutoUpdate=false;
+      mirror.matrix.makeScale(1,-1,1).multiply(camera.matrixWorld);
+      mirror.matrix.elements[13]+=.05;
+      mirror.matrix.scale(flip);
+      mirror.updateMatrixWorld(true);
+      mirror.projectionMatrix.copy(camera.projectionMatrix);
+      const e=mirror.projectionMatrix.elements;
+      // Oblique near plane discards submerged foundations.
+      clip.normal.set(0,1,0);clip.constant=-.024;
+      clip.applyMatrix4(mirror.matrixWorldInverse);
+      v.set(clip.normal.x,clip.normal.y,clip.normal.z,clip.constant);
+      q.set((Math.sign(v.x)+e[8])/e[0],(Math.sign(v.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
+      v.multiplyScalar(2/v.dot(q));
+      e[2]=v.x;e[6]=v.y;e[10]=v.z+1;e[14]=v.w;
+      mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert();
+      vp.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+      basin.visible=false;
+      try{
+        renderer.setRenderTarget(target);
+        renderer.setClearColor(0,0);
+        renderer.clear();
+        renderer.render(root,mirror);
+      }finally{
+        renderer.setRenderTarget(prev);
+        renderer.setClearColor(clear,alpha);
+        basin.visible=true;
+      }
+    }
+    const flip=new T.Vector3(-1,1,1);
     const basin=new T.Mesh(new T.PlaneGeometry(67,72),new T.ShaderMaterial({
-      uniforms:{time,night,tint:{value:colors.map(c=>new T.Color(c))}},
+      uniforms:{time,night,reflection,mirrorVP,band:{value:band.map(c=>new T.Color(c))}},
       vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader:`varying vec3 p;uniform float time,night;uniform vec3 tint[7];
-      ${banks}
+      fragmentShader:`varying vec3 p;uniform float time,night;
+      uniform sampler2D reflection;
+      uniform mat4 mirrorVP;
+      uniform vec3 band[7];
       ${waterGLSL}
       void main(){
         vec3 d=normalize(p-cameraPosition);
         vec3 n=waterNormal(p.xz,time);
-        // The two fans in each bank land on either side of its centre.
         float local=clamp(floor((p.z+143.)/5.88+.5),-3.,3.);
-        vec2 delta=vec2(p.x-71.,abs(p.z+143.-local*5.88)-2.35);
+        float dz=p.z+143.-local*5.88;
+        float side=dz<0.?-1.:1.;
+        vec2 delta=vec2(p.x-71.-.43*side,dz-side*2.35);
         float r=length(delta);
         float phase=r*14.-time*6.4+local;
         float swell=exp(-1.2*r)*(1.-smoothstep(.8,3.,fwidth(phase)));
-        n.xz+=.13*delta/max(.03,r)*vec2(1.,sign(p.z+143.-local*5.88))*swell*cos(phase);
+        n.xz*=.53;
+        n.xz+=.14*delta/max(.03,r)*swell*cos(phase);
         n=normalize(n);
-        vec3 ray=reflect(d,n);
-        float wave=clamp((n.x+.42*n.z)*12.,-.8,.8);
-        vec3 c=riverSky(d,n,night);
-        float facing=smoothstep(.04,.5,ray.x);
-        float t=(88.-p.x)/max(.04,ray.x);
-        float q=p.z+t*ray.z+173.;
-        int id=int(clamp(floor(q*.1+.5),0.,6.));
-        float w=abs(q-10.*float(id));
-        float b=abs(mod(q+.83,1.66)-.83);
-        float level=max(0.,t*ray.y);
-        float shine=facing*(1.-smoothstep(32.,36.,abs(q-30.)))*(1.-smoothstep(2.4,4.2,w))*exp(-.11*level);
-        float stripe=abs(fract(level+.1)-.5);
-        c+=shine*((.043+.36*pow(2.*stripe,9.))*tint[id]+vec3(.21,.11,.045)/(.37+12.*b*b));
-        float bridge=abs(p.x-46.+wave);
-        c+=vec3(.94,.43,.11)*.21/(.45+bridge*bridge)*(.8+wave);
-        float range=(76.-p.x)/max(.08,ray.x);
-        float z=p.z+range*ray.z;
-        float bank=clamp(floor((z+143.)/5.88+.5),-3.,3.);
-        float edge=abs(z+143.-bank*5.88);
-        float h=heightAt(bank);
-        float y=range*ray.y/h;
-        float trail=facing*smoothstep(-.16,.12,y)*(1.-smoothstep(.65,1.1,y+.048*edge*edge));
-        float filament=abs(mod(edge+.42,.84)-.42);
-        c+=lightAt(bank)*trail*(1.-smoothstep(2.3,3.1,edge))*
-          (.095+.49/(1.+55.*filament*filament))*(.76+.55*wave);
-        c+=mix(lightAt(local),vec3(1.),.45)*(.48*exp(-5.*r)+.22*swell*(1.+sin(phase)));
-        c+=lightAt(local)*.32*exp(-abs(p.x-76.))*(1.-smoothstep(19.,21.,abs(p.z+143.)));
-        for(int j=0;j<6;j++){
-          float age=elapsed(float(j));
-          float dz=z+11.*ray.z/max(.08,ray.x)-origin(float(j)).z;
-          c+=shellColor(float(j))*smoothstep(0.,.22,age)*(1.-smoothstep(.65,mod(float(j),3.)==0.?2.9:2.,age))*
-            max(0.,.27+.42*wave)*facing*exp(-.055*abs(28.-(87.-p.x)*ray.y/max(.08,ray.x)))/(1.+.072*dz*dz);
-        }
+        vec4 uvh=mirrorVP*vec4(p,1.);
+        vec2 uv=.5+.5*uvh.xy/uvh.w;
+        float rough=1.-smoothstep(7.,39.,distance(p,cameraPosition));
+        vec2 slope=vec2(dot(n.xz,vec2(-d.z,d.x)),dot(n.xz,d.xz));
+        vec2 jitter=slope*vec2(.32,.89)*(.44+.56*rough);
+        uv+=jitter;
+        vec2 border=min(uv,1.-uv);
+        float mask=smoothstep(0.,.024,min(border.x,border.y));
+        vec4 light=texture2D(reflection,uv);
+        // Short vertical filter breaks up thin reflections without smearing adjacent lamps.
+        vec2 tap=vec2(.00045,.002+.004*rough);
+        light=.52*light+.24*(texture2D(reflection,uv+tap)+texture2D(reflection,uv-tap));
+        float fresnel=.16+.70*pow(1.-clamp(dot(-d,n),0.,1.),3.);
+        vec3 c=riverSky(d,n,night)*.39*(1.-.78*light.a*mask);
+        c+=light.rgb*mask*fresnel*clamp(.88+9.*slope.y,.35,1.35);
+        float span=clamp((p.x-55.)/5.5+.13*slope.x,0.,5.999);
+        int pier=int(span);
+        vec3 wash=mix(band[pier],band[pier+1],fract(span));
+        c+=wash*exp(-.47*abs(p.z+112.25))*(.38+3.1*slope.y)*
+          smoothstep(54.,56.,p.x)*(1.-smoothstep(87.,89.,p.x));
+        c+=vec3(.39,.61,.76)*(.34*exp(-5.*r)+.16*swell*(1.+sin(phase)));
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
       }`
     }));
+    basin.onBeforeRender=reflectHaven;
+    basin.material.addEventListener('dispose',()=>target.dispose());
     basin.rotation.x=-Math.PI/2;basin.position.set(74.5,.025,-143);root.add(basin);
     // Seven banks share their light and choreography with the water shader.
     const resolution={value:500},size=new T.Vector2();
-    const resize=renderer=>{resolution.value=renderer.getDrawingBufferSize(size).y};
+    const resize=renderer=>{resolution.value=renderer.getRenderTarget()?.height??renderer.getDrawingBufferSize(size).y};
     // 49 rising streams and 14 lower arcs share a single instanced draw.
     const tube=new T.CylinderGeometry(1,1,1,detail<.65?6:10,detail<.65?18:32,true);
     const cores=new T.InstancedMesh(tube,new T.ShaderMaterial({
@@ -354,21 +530,22 @@
         float side=mod(i,2.)*2.-1.;
         float offset=i-bank*7.;
         float u=uv.y;
-        float h=heightAt(bank)*(1.-.048*offset*offset);
+        float age=1.72*u;
         float a=uv.x*6.2831853;
         float f=sin(32.*u-9.*time+i)+.45*sin(5.*a+u*19.-6.*time);
         vec3 radial=vec3(sin(a),0.,cos(a));
         vec3 p;
         if(arch){
-          float lift=2.35+.63*cos(bank+time);
+          float lift=liftAt(bank,side);
           vec3 tangent=normalize(vec3(0.,4.*lift*(1.-2.*u),side*4.7));
           radial=vec3(sin(a),0.,0.)+cos(a)*vec3(0.,-tangent.z,tangent.y);
-          p=vec3(71.,.035+4.*u*(1.-u)*lift,-143.+bank*5.88+side*4.7*(u-.5));
+          p=arc(bank,side,u);
           p+=radial*(.047+.012*f+.028*u);
         }else{
-          p=vec3(76.,.035+u*h,-143.+i*.84);
-          p.xz+=u*u*vec2(.36*sin(bank+time*.65)+.09*f,.25*offset+.14*sin(i+time));
-          p+=radial*(.123+.085*u+.18*u*u*u)*(.99+.12*f);
+          float speed=speedAt(bank,offset,age);
+          p=jet(bank,offset,age,speed);
+          u=min(1.,age*g/speed);
+          p+=radial*(.102+.054*u+.126*u*u*u)*(.99+.10*f);
         }
         hue=lightAt(bank);
         flow=vec4(uv.x,u,abs(dot(radial,normalize(cameraPosition-p))),arch?1.:0.);
@@ -410,24 +587,29 @@
         bool arch=seed<.21;
         bool mist=seed>.68;
         float side=sin(a)>0.?1.:-1.;
-        float t=fract(position.y+time*(arch?.73:.36)+.07*sin(a));
-        float h=arch?2.35+.63*cos(bank+time):heightAt(bank)*(1.-.048*offset*offset);
         vec2 dir=vec2(cos(a),sin(a));
-        float y=4.*t*(1.-t);
-        vec3 p=vec3(76.,.045+h*y,-143.+i*.84);
+        float duration=arch?sqrt(8.*liftAt(bank,side)/g):3.55;
+        float age=mod(position.y*duration+time,duration);
+        float t=age/duration;
+        vec3 p;
         if(arch){
-          p.xz=vec2(71.,-143.+bank*5.88+side*4.7*(t-.5))+dir*(.04+.23*t*t);
-          p.y+=.12*y*sin(a*53.);
+          p=arc(bank,side,t);
+          p.xz+=dir*(.025+.107*age);
           if(seed<.055){
-            float bounce=fract(position.y+time*2.3);
-            p.xz=vec2(71.,-143.+bank*5.88+side*2.35)+dir*bounce*(.31+.44*fract(a*31.));
-            p.y=.04+4.*bounce*(1.-bounce)*(.08+.33*fract(a*47.));
+            float speed=1.15+1.62*fract(a*47.);
+            float bounce=mod(position.y+time,2.*speed/g);
+            p=arc(bank,side,1.);
+            p.xz+=dir*bounce*(.38+.74*fract(a*31.));
+            p.y+=bounce*(speed-.5*g*bounce);
           }
         }else{
-          p.y*=.96+.089*sin(a*23.)+.04*cos(4.*time+i);
-          p.xz+=y*y*vec2(.36*sin(bank+time*.65),.25*offset+.14*sin(i+time));
-          p.xz+=dir*(.06+t*(mist?2.12:1.44)*(.65+.34*sin(a*37.)));
+          float speed=speedAt(bank,offset,age)*(.976+.057*sin(a*23.));
+          t=age*g/(2.*speed);
+          if(t>=1.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+          p=jet(bank,offset,age,speed);
+          p.xz+=dir*(.053+age*(mist?.91:.55)*(.65+.34*sin(a*37.)));
         }
+        float y=4.*t*(1.-t);
         vec4 eye=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*eye;
         float diameter=arch?.108:(mist?.57+.83*t:.094+.133*t);
@@ -450,6 +632,9 @@
       }
     }
     for(let shell=0;shell<6;shell++){
+      // One ascending comet and a cluster of drifting, backlit smoke puffs.
+      ember(shell,4,0,0,0,0);
+      for(let j=0;j<8;j++)ember(shell,5,Math.cos(j*2.4),Math.sin(j*2.4),Math.cos(j*1.7),j/8);
       const willow=shell===0||shell===3;
       const total=detail<.65?120:192;
       for(let i=0;i<total;i++){
@@ -478,30 +663,48 @@
       void main(){
         bool willow=kind==1.,fan=kind==3.;
         float age=elapsed(tail.x);
+        if(kind==4.){
+          float u=age-8.-tail.y*.34;
+          if(u< -1.75||u>0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+          vec3 launch=origin(tail.x);
+          launch.y+=u*((launch.y-.2)/1.75-.5*g*1.75)-.5*g*u*u;
+          gl_Position=projectionMatrix*viewMatrix*vec4(launch,1.);
+          gl_PointSize=clamp(resolution*.009,1.,18.);
+          color=vec3(1.,.52,.18)*pow(1.-tail.y,2.);
+          return;
+        }
+        if(kind==5.){
+          if(tail.y>0.||age<0.||age>3.6){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
+          vec3 smoke=origin(tail.x)+position*(1.+3.*tail.z)*(1.-exp(-2.*age));
+          smoke.yz+=vec2(.46,.85)*age;
+          gl_Position=projectionMatrix*viewMatrix*vec4(smoke,1.);
+          gl_PointSize=clamp(resolution*(.1+.11*age)*27./distance(cameraPosition,smoke),1.,240.);
+          color=mix(shellColor(tail.x),vec3(.57,.62,.76),smoothstep(.2,1.6,age))*
+            (.048+.36*exp(-6.*age))*(1.-smoothstep(1.,3.6,age));
+          return;
+        }
         float life=(willow?2.95:fan?1.62:2.05)-.32*tail.z;
-        float lag=tail.y*(willow?1.04:fan?.79:.5);
+        float lag=tail.y*(willow?.77:fan?.57:.41);
         float t=age-lag;
         if(t<0.||age>life){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         vec3 p=origin(tail.x);
-        if(fan){
-          p.y=1.;
-          p+=position*t;
-          p.y-=5.4*t*t;
-        }else{
-          p+=position*(1.-exp(-(willow?1.74:2.15)*t));
-          p.y-=(willow?3.48:2.28)*t*t;
-          p.z+=.52*t*t;
-        }
+        // dv/dt = -g up - k(v-wind), integrated from the burst for each tail sample.
+        float drag=fan?.32:(willow?1.06:1.48);
+        vec3 terminal=vec3(.18,-g/drag,.85);
+        vec3 initial=fan?position:position*(willow?1.32:1.58);
+        if(fan)p.y=.23;
+        p+=terminal*t+(initial-terminal)*(1.-exp(-drag*t))/drag;
+        if(p.y<.025){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         float head=1.-smoothstep(0.,.09,tail.y);
-        float width=fan?.0056:.0048;
+        float width=(fan?.006:.0071)*clamp(31./distance(cameraPosition,p),.5,1.55);
         gl_PointSize=clamp(resolution*width*(1.+1.34*head),1.,52.);
         float glitter=.73+.27*sin(71.*tail.z+age*15.+tail.y*38.);
         float fade=(1.-smoothstep(.42*life,life,age))*pow(1.-tail.y,willow?.84:1.32);
         vec3 tint=kind==2.?vec3(1.,.78,.31):shellColor(tail.x);
         if(fan)tint=mix(vec3(.13,.86,1.),vec3(1.,.04,.18),step(0.,position.z));
         color=mix(tint,vec3(1.,.94,.78),head*(willow?.52:.34))*
-          fade*glitter*(.46+head*.94)*smoothstep(0.,.115,t);
+          fade*glitter*(.87+head*1.42)*smoothstep(0.,.047,t);
       }`,fragmentShader:softPoint
     }));
     fireworks.onBeforeRender=resize;fireworks.frustumCulled=false;root.add(fireworks);
