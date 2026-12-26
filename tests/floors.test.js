@@ -35,7 +35,7 @@ test('atrium blocks the void and dais but leaves the central landing open',()=>{
 test('hosted hall keeps the original stair controller, saves and classic branch',()=>{
   const src=read('index.html'),html=hostedAtlas(src);
   assert.ok(!src.includes('floors.js'));
-  for(const anchor of ['floors.js?v=3','hall.sync(O)','hall.update(time,Y,player)','hall?null:classic()','canSave:()=>!j,save:()=>({level:z})'])assert.ok(html.includes(anchor),anchor);
+  for(const anchor of ['floors.js?v=4','hall.sync(O)','hall.update(time,Y,player,state.quality)','hall?null:classic()','canSave:()=>!j,save:()=>({level:z})'])assert.ok(html.includes(anchor),anchor);
 });
 test('hosted spiral climbs beyond both pools, descends and restores the train exit',()=>{
   const html=hostedAtlas(read('index.html'));
@@ -99,6 +99,25 @@ test('all four courses stay populated after recycling and restoring high floors'
     for(let k=0;k<4;k++){
       assert.notEqual(lesson(n,k),lesson(n+1,k));
       assert.ok(lesson(n,k).every(Boolean));
+    }
+  }
+});
+test('stone reflection fades out before the mirror changes storeys',()=>{
+  const {floorWeight}=window.feFloors;
+  for(const floor of [0,1,6,137]){
+    assert.equal(floorWeight(floor),1);
+    assert.equal(floorWeight(floor+.125),.5);
+    for(const delta of [.25,.49,.5,.51,.75])assert.equal(floorWeight(floor+delta),0);
+    assert.equal(floorWeight(floor+.875),.5);
+  }
+});
+test('reflection target is bounded for portrait, landscape and 4K',()=>{
+  const {reflectionScale}=window.feFloors;
+  for(const [w,h] of [[3840,2160],[720,1280],[390,760],[760,390],[1,1]]){
+    for(const low of [true,false]){
+      const ratio=reflectionScale(w,h,low);
+      assert.ok(ratio>0&&ratio<=.52);
+      assert.ok(Math.round(Math.max(w,h)*ratio)<=(low?320:768));
     }
   }
 });

@@ -264,9 +264,9 @@ export function hostedAtlasFilm(source) {
   patch('function mg(r,e){', 'function mg(r,e){let hall=feFilm()&&feFilmMode!=="legacy-film"&&window.feFloors?.create(r,e,Ea,ji,qi);function classic(){');
   patch('let D=Array.from({length:6},J),z=0','return Array.from({length:6},J)}let D=hall?null:classic(),z=0');
   patch('O!==se&&(se=O,D.forEach','O!==se&&(se=O,hall?hall.sync(O):D.forEach');
-  patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,update:(dt,time,state,player)=>hall&&hall.update(time,Y,player),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
+  patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,update:(dt,time,state,player)=>hall&&hall.update(time,Y,player,state.quality),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
   patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
-  patch('<script>/* Three.js','<script src="./floors.js?v=3"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./floors.js?v=4"> </script><script>/* Three.js');
   patch('<script>/* Three.js','<script src="./railcraft.js?v=2"></script><script>/* Three.js');
   return hostedLastDay(hostedNightCity(hostedValley(html)));
 }
