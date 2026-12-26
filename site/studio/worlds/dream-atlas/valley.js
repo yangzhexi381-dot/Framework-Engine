@@ -407,7 +407,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   function panorama(r,parent,grove,trees,clock,blocks,density){
     const random=sg(2057),tau=Math.PI*2,low=density<.65;
     const cream='#ffeac6',iron='#263746',timber='#643d30',brass='#e5ae54';
-    const unit=new r.BoxGeometry(),metal=new r.MeshLambertMaterial(),light=new r.MeshBasicMaterial();
+    const unit=new r.BoxGeometry(),metal=new r.MeshLambertMaterial();
     const rows=new Map(),pose=new r.Object3D();
     let rock,granite;
     function piece(geo,c,x,y,z,w,h,d,rz=0,mat=metal){
@@ -439,6 +439,19 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     masonry.wrapS=masonry.wrapT=r.RepeatWrapping;masonry.repeat.set(.27,.27);
     masonry.anisotropy=8;
     const stone=new r.MeshStandardMaterial({map:masonry,bumpMap:masonry,bumpScale:.024,roughness:.93});
+    stone.onBeforeCompile=s=>{
+      s.vertexShader='varying vec3 bridgePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
+        bridgePos=(instanceMatrix*vec4(transformed,1.)).xyz;
+        #include <project_vertex>`);
+      s.fragmentShader='varying vec3 bridgePos;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        float drip=sin(bridgePos.x*18.+sin(bridgePos.x*5.))*.037;
+        float damp=1.-smoothstep(-.31,.42,bridgePos.y+drip);
+        float soffit=1.-smoothstep(.58,1.36,abs(bridgePos.z+20.));
+        float cornice=smoothstep(4.69,5.11,bridgePos.y);
+        outgoingLight*=1.-.34*soffit-.26*cornice;
+        outgoingLight=mix(outgoingLight,outgoingLight*vec3(.36,.49,.42),damp);
+        #include <opaque_fragment>`);
+    };
     const arch=new r.Shape();
     arch.moveTo(-5,-2);arch.lineTo(-4.32,-2);arch.lineTo(-4.32,.32);
     arch.absellipse(0,.32,4.32,3.84,Math.PI,0,true);
@@ -463,10 +476,56 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     for(let x=-7;x<54;x+=.54)box(timber,x,5.31,-20,.21,.09,1.91);
     // Gabled timber station to the west, snow-covered cottages on the east.
+    // Reuse a single grain map and the existing instance batches for all three lodges.
+    const woodNoise=sg(32819);
+    const grain=kn(r,512,512,c=>{
+      c.fillStyle='#e9dac6';c.fillRect(0,0,512,512);
+      for(let i=0;i<3200;i++){
+        const x=woodNoise()*610-95,y=woodNoise()*512;
+        c.strokeStyle=i%4?'#54362322':'#fff9ee77';
+        c.lineWidth=.3+woodNoise()*1.8;
+        c.beginPath();c.moveTo(x,y);
+        c.quadraticCurveTo(x+50,y+3*woodNoise(),x+120,y+.9);c.stroke();
+      }
+      for(let i=0;i<19;i++){
+        c.save();c.translate(woodNoise()*512,woodNoise()*512);
+        for(let j=1;j<6;j++){
+          c.strokeStyle='#573a2535';c.beginPath();c.ellipse(0,0,4*j,1.2*j,0,0,tau);c.stroke();
+        }
+        c.restore();
+      }
+    });
+    grain.anisotropy=4;
+    const planks=new r.MeshStandardMaterial({map:grain,bumpMap:grain,bumpScale:.005,roughness:.73});
+    const board=(c,x,y,z,w,h,d,angle=0)=>box(c,x,y,z,w,h,d,angle,planks);
+    // The pane is opaque. A recessed curtain and lintel shift with the viewing ray.
+    const glass=new r.MeshBasicMaterial();
+    glass.onBeforeCompile=s=>{
+      s.vertexShader='varying vec2 paneUV; varying vec3 paneWorld;\n'+s.vertexShader.replace('#include <project_vertex>',`
+        paneUV=uv;
+        paneWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+        #include <project_vertex>`);
+      s.fragmentShader='varying vec2 paneUV; varying vec3 paneWorld;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 ray=normalize(paneWorld-cameraPosition);
+        vec2 q=paneUV+vec2(.28,.076)*ray.xy/max(.38,abs(ray.z));
+        float fold=.68+.15*cos(31.*q.x+sin(q.y*4.))+.08*sin(58.*q.x);
+        float curtain=smoothstep(.25,.43,abs(q.x-.5)+.065*sin(5.*q.y));
+        float trim=smoothstep(.40,.53,abs(q.y-.5));
+        float falloff=1.-smoothstep(.04,.67,length((q-.5)*vec2(.48,1.)));
+        vec3 inside=diffuseColor.rgb*(.26+.75*falloff)*mix(1.,fold*.63,curtain)*(1.-trim*.72);
+        vec2 margin=min(paneUV,1.-paneUV);
+        inside*=.42+.58*smoothstep(0.,.058,min(margin.x,margin.y*3.5));
+        vec3 R=reflect(ray,vec3(0.,0.,1.));
+        float ridge=.074+.045*sin(15.*R.x)+.025*sin(32.*R.x+1.4)+.009*sin(122.*R.x);
+        vec3 outside=mix(vec3(.08,.13,.095),vec3(.59,.72,.82),smoothstep(ridge-.018,ridge+.018,R.y));
+        float coat=.15+.65*pow(1.-abs(ray.z),3.);
+        outgoingLight=mix(inside,outside,coat)+.07*outside;
+        #include <opaque_fragment>`);
+    };
     function lodge(x,z,w,h,snow){
       const y=_n(x,z),d=w*.67;
       blocks.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
-      box(snow?'#884b37':'#eec98c',x,y+h/2-.4,z,w,h+.8,d);
+      board(snow?'#884b37':'#eec98c',x,y+h/2-.4,z,w,h+.8,d);
       const gable=new r.Shape();
       gable.moveTo(-w/2,0);gable.lineTo(0,w*.32);gable.lineTo(w/2,0);gable.closePath();
       piece(new r.ExtrudeGeometry(gable,{depth:d,bevelEnabled:false}),timber,x,y+h,z-d/2,1,1,1);
@@ -474,20 +533,49 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         box(iron,x+s*w*.27,y+h+w*.15,z,w*.66,.27,d+.92,-s*.57);
         if(snow)box('#f6faff',x+s*w*.27,y+h+w*.15+.2,z,w*.66,.24,d+.98,-s*.57);
       }
+      const face=z+d/2;
+      // Mortised front gable with a ridge beam, outriggers and recessed attic vents.
+      for(let i=0;i<12;i++){
+        const t=(i+.5)/12;
+        board(i%2?'#986647':'#a37150',x,y+h+w*.32*t,face+.012,w*(1-t),w*.025,.045);
+      }
+      board(timber,x,y+h+w*.15,face+.07,.16,w*.31,.13);
+      board('#432d26',x,y+h,face+.08,w+.38,.19,.24);
+      for(const sign of [-1,1]){
+        board('#774a32',x+sign*w*.264,y+h+w*.16,face+.47,w*.64,.16,.132,-sign*.57);
+        board('#d4aa75',x+sign*w*.264,y+h+w*.16+.088,face+.48,w*.64,.039,.145,-sign*.57);
+        board(timber,x+sign*w*.24,y+h+w*.076,face+.079,w*.27,.115,.1,-sign*.6);
+        for(let k=0;k<6;k++)box('#382823',x+sign*w*.46,y+h-.16,z+d*(k/5-.5),.38,.19,.17);
+      }
+      for(let i=0;i<5;i++)board('#41291c',x,y+h+.4+i*.115,face+.138,w*.112,.071,.072);
       for(let j=-2;j<=2;j++){
         const X=x+j*w*.185,Z=z+d/2;
-        box(timber,X,y+h*.46,Z+.05,w*.16,h*.83,.16);
-        for(let k=-1;k<=1;k+=2)box(j%2?'#ffbc55':'#fff0a5',X+k*w*.035,y+h*.51,Z+.15,w*.056,h*.61,.09,0,light);
+        board(timber,X,y+h*.46,Z+.05,w*.16,h*.83,.16);
+        for(let k=-1;k<=1;k+=2)box(j%2?'#ffbc55':'#fff0a5',X+k*w*.035,y+h*.51,Z+.15,w*.056,h*.61,.09,0,glass);
+        board('#b48254',X,y+h*.192,Z+.16,w*.174,.097,.31);
+        board('#ac7c56',X,y+h*.838,Z+.15,w*.173,.114,.26);
+        for(const k of [-1,1]){
+          board('#96603b',X+k*w*.072,y+h*.51,Z+.14,.08,h*.64,.14);
+          board('#9a6644',X+k*w*.033,y+h*.119,Z+.14,w*.057,h*.103,.054);
+          box('#493527',X+k*w*.033,y+h*.119,Z+.17,w*.043,h*.072,.025);
+          box('#59331e',X+k*w*.071,y+h*.836,Z+.264,.092,.19,.054);
+        }
+        board('#805237',X,y+h*.51,Z+.19,.05,h*.64,.054);
+        board('#82583b',X,y+h*.714,Z+.2,w*.143,.039,.052);
+        board('#664127',X+w*.09,y+h*.466,Z+.065,.10,h*.9,.15);
         box(timber,X,y+h*.55,Z+.21,w*.16,.075,.08);
       }
       box(timber,x,y+h*.92,z+d/2+.43,w+.4,.19,1.22);
+      box('#523d36',x+w*.29,y+h*1.15+1.41,z-.6,.72,.15,.81);
+      box('#312d30',x+w*.29,y+h*1.15+1.51,z-.6,.52,.075,.58);
       box('#885546',x+w*.29,y+h*1.15,z-.6,.55,2.8,.65);
       for(const side of [-1,1]){
         for(let i=0;i<15;i++){
           const k=(i+.5)/15;
           box('#334553',x+side*w*k*.53,y+h+w*(.343-.34*k),z,w*.046,.065,d+1,-side*.57);
         }
-        for(let i=0;i<12;i++)box('#936247',x+side*(w*.5+.014),y+h*i/12,z,.04,.029,d);
+        for(let i=0;i<13;i++)board(snow?'#90513e':'#d6aa76',x+side*(w*.5+.035),y+h*i/13,z,.064,h*.073,d);
+        for(const k of [-1,1])board(timber,x+side*(w*.5+.07),y+h*.46,z+k*d*.27,.09,h*.96,.125);
         box(timber,x+side*w*.49,y+h*.5,z+d*.5,.18,h,.22);
       }
     }
@@ -549,6 +637,38 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     fall.position.set(19,6.92,-49);fall.rotation.x=-.42;parent.add(fall);
     piece(rock,'#697d68',19,0,-57,7,15.4,6);
     for(let j=0;j<32;j++)piece(rock,'#d1f5ff',17+random()*4,-.35,-46+random()*1.6,.74,.48+random()*.5,.74);
+    // Shoals follow the same irregular ellipse as the terrain. No new colliders.
+    const shoal=sg(21706),pebble=new r.IcosahedronGeometry(1,0);
+    for(let j=0;j<(low?52:90);j++){
+      const a=shoal()*tau;
+      const edge=Mr(23+25*Math.cos(a),-17+34*Math.sin(a)).edge;
+      const cx=23+25*Math.cos(a)*edge,cz=-17+34*Math.sin(a)*edge;
+      if(Math.abs(cz+20)<3.5||Math.abs(cz+12)<3&&cx<0)continue;
+      for(let i=0;i<11;i++){
+        const X=cx+shoal()*3.6-1.8,Z=cz+shoal()*3.6-1.8;
+        const Y=_n(X,Z),size=.042+.25*shoal()**2;
+        if(Y<-.51||Y>.18)continue;
+        const snow=X>39&&Y>-.16;
+        const color=snow?'#c8d4d8':Y<-.3?'#443e35':['#9e907b','#817b69','#796856'][i%3];
+        piece(pebble,color,X,Y-.016,Z,size,size*.57,size*(.53+shoal()),shoal()*.58-.29);
+      }
+    }
+    // Shore grasses root in shallow water. Use the existing grass batch and an
+    // independent seed for new positions, after the original trees are populated.
+    function reeds(){
+      const randomBank=sg(4967);
+      for(let i=0;i<74;i++){
+        const a=randomBank()*tau,edge=Mr(23+25*Math.cos(a),-17+34*Math.sin(a)).edge;
+        const x=23+25*Math.cos(a)*edge,z=-17+34*Math.sin(a)*edge;
+        if(Math.abs(x-23)<4.5||Math.abs(z+20)<2.9||x>40)continue;
+        for(let j=0;j<(low?9:19);j++){
+          const X=x+randomBank()*3-1.5,Z=z+randomBank()*3-1.5,Y=_n(X,Z);
+          if(Y<-.59||Y>.105)continue;
+          const tint=new r.Color('#53612d').lerp(new r.Color('#c8a45c'),randomBank()*.87);
+          grove.tuft(X,Y,Z,.32+.59*randomBank(),tint);
+        }
+      }
+    }
     // A compact seasonal sequence is repeated along both banks.
     const palettes=[['#ff91b1','#ffcfde','#ffedf2'],['#85be45','#418555','#b8d758'],
       ['#ff9c28','#d63e16','#ffcd49'],['#e1f1ff','#f8fcff','#c8e3f8']];
@@ -577,6 +697,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const x=j<7?11+j*.65:22+(j-7)*1.23;
       plant(x,-51.3-random()*2,12+random()*7,x<27?1:2);
     }
+    reeds();
     flush(parent);
     const train=new r.Group();parent.add(train);
     for(let j=-2;j<=2;j++){
@@ -592,11 +713,17 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           box('#20383b',x+k*.68,1.43,s*.899,.55,.035,.032);
           box('#3d524d',x+k*.68+.09,1.21,s*.899,.023,.69,.032);
         }
-        for(let k=-3;k<=3;k++)box(k%3?'#ffe6a1':'#ffb95b',x+k*.68,1.21,s*.87,.55,.69,.04,0,light);
+        for(let k=-3;k<=3;k++){
+          const tint=['#ffcb76','#ffe8b6','#e2b884','#f9ddb0'][(k+3+(j+2)*3)%4];
+          box(tint,x+k*.68,1.21,s*.87,.55,.69,.04,0,glass);
+        }
         box(iron,x+s*1.78,.2,0,1.16,.41,1.42);
       }
     }
     flush(train);train.layers.set(1);train.children.forEach(m=>m.layers.set(1));
+    // Supply the train transform to the lake without invalidating the static bank cache.
+    const centre=parent.parent.userData.valleyTrain;
+    if(centre)centre.value=train.position;
     const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     return time=>train.position.set(23+(still?0:15.8*Math.sin(time*.218)),5.5,-20);
   }
@@ -870,11 +997,13 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
   const width=economy?256:window.feCinema?.enabled?1536:density>.9?768:448;
   const target=new Target(width,width);
   const inverseSize={x:1,y:1};
+  uniforms.railCentre=scene.userData.valleyTrain={value:{x:0,y:0,z:0}};
   uniforms.bankImage={value:target.texture};
   uniforms.inverseSize={value:inverseSize};
   uniforms.bankVisible={value:0};
   material.fragmentShader=`
     uniform sampler2D bankImage;
+    uniform vec3 railCentre;
     uniform vec2 inverseSize;
     uniform float bankVisible;
   `+material.fragmentShader.replace('if (reflectionStrength > 0.5) {',`
@@ -898,6 +1027,22 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       vec2 rippleSlope=cos(crest-time*vec2(4.2,3.7)+vec2(b,c))*filterWave;
       normal=normalize(normal+vec3(rippleSlope.x,0.,rippleSlope.y)*.009);
       vec3 reflected=reflect(-eye,normal);`)
+    .replace('vec3 color = mix(tint',`
+      // Intersect the water reflection ray with the visible side of the five coaches.
+      float side=sign(p.y-railCentre.z);
+      float dz=railCentre.z+.89*side-p.y;
+      float tRail=dz/(abs(reflected.z)>.001?reflected.z:.001);
+      vec2 hit=vWorld.xy+reflected.xy*tRail-railCentre.xy;
+      float localX=mod(hit.x+2.73,5.46)-2.73;
+      float seam=abs(mod(localX+.34,.68)-.34);
+      float aa=clamp(.48*length(fwidth(hit)),.028,.42);
+      float mask=(1.-smoothstep(13.52,13.76,abs(hit.x)))*step(.01,tRail)
+        *step(.01,reflected.y)*step(1.,railCentre.y)*smoothstep(1.6,3.,abs(dz));
+      mask*=1.-smoothstep(.78-aa,.78+aa,abs(hit.y-1.08));
+      float pane=(1.-smoothstep(.258-aa,.258+aa,seam))*(1.-smoothstep(.338-aa,.338+aa,abs(hit.y-1.2)));
+      vec3 coach=mix(vec3(.033,.077,.091),vec3(.92,.67,.32),pane*(1.-smoothstep(2.27,2.39,abs(localX))));
+      sky=mix(sky,coach,mask*.85);
+      vec3 color = mix(tint`)
     .replace('0.23 + fresnel * 0.71','0.205 + fresnel * 0.76')
     .replace('float fog = 1.0 - exp(-dist',`
       // Sun ray through the near face and crown of each railway arch.
@@ -909,6 +1054,11 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       float deck=smoothstep(4.94,5.24,travel*11.+vWorld.y)*
         (1.-smoothstep(5.27,5.54,(travel-.044)*11.+vWorld.y));
       cut=max(cut,deck);
+      // Train shadow follows the same daylight vector as the bridge.
+      float railTravel=(p.y-railCentre.z)/63.;
+      float trainShade=(1.-smoothstep(13.3,13.94,abs(p.x+22.*railTravel-railCentre.x)))
+        *(1.-smoothstep(.77,1.12,abs(vWorld.y+railTravel*11.-railCentre.y-1.05)))*step(1.,railCentre.y);
+      cut=max(cut,trainShade);
       float glint=pow(max(0.,dot(reflected,sunDirection)),920.);
       color+=vec3(1.,.795,.48)*glint*(.13+.67*abs(rippleSlope.y));
       color*=mix(vec3(1.),vec3(.52,.68,.76),cut*.87);
