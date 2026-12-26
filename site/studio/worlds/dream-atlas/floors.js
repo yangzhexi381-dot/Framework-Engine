@@ -85,7 +85,7 @@
     const ivory='#eee9db',jade='#5b7972',bronze='#996035',iron='#344c49',stone='#c2ccc6',ash='#bcae94';
     const cube=new T.BoxGeometry(),circle=new T.CylinderGeometry(1,1,1,40);
     const sphere=new T.SphereGeometry(1,12,8),twig=new T.CylinderGeometry(1,1,1,6);
-    const mat=new T.MeshLambertMaterial(),lit=new T.MeshBasicMaterial({toneMapped:false});
+    const mat=new T.MeshStandardMaterial({roughness:.78}),lit=new T.MeshBasicMaterial({toneMapped:false});
     const batches=new Map(),dummy=new T.Object3D(),up=new T.Vector3(0,1,0);
     function put(g,c,m=mat){
       const id=g.id+'-'+m.id;
@@ -104,7 +104,7 @@
     function paint(w,h,draw){
       const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
       draw(canvas.getContext('2d'),w,h);
-      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;return map;
+      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;return map;
     }
     // Orthographic pools of light, broken by the window mullions and leaves.
     const tile=paint(1536,2048,(ctx,w,h)=>{
@@ -116,17 +116,8 @@
         ctx.fillStyle='rgba(40,54,61,'+rnd()*.062+')';ctx.fillRect(1.5*i,1.5*j,1.5,1.5);
         ctx.lineWidth=.013;ctx.strokeStyle='#4c645b52';ctx.strokeRect(i*1.5,j*1.5,1.5,1.5);
       }
-      ctx.save();ctx.globalAlpha=.19;ctx.transform(1,.33,0,1,0,0);
-      for(let j=0;j<6;j++){
-        for(let k=0;k<3;k++)for(const [x,width] of [[-7.4,3.5],[-3.77,4.7]]){
-          const z=-7.35+4*j+1.14*k;
-          ctx.fillStyle='#fff9dc60';ctx.fillRect(x,z,width,1.055);
-          for(let n=0;n<68;n++){
-            ctx.fillStyle='#617a6040';ctx.beginPath();ctx.ellipse(x+rnd()*width,z+rnd(),.03+rnd()*.15,.052,rnd()*pi,0,tau);ctx.fill();
-          }
-        }
-      }
-      ctx.restore();
+      // Preserve the placement seed after removing the duplicate painted sunlight.
+      for(let i=0;i<6*3*2*68*4;i++)rnd();
       for(const [x,z,r] of [[dais.x,dais.z,1.56],[-6.5,5.7,1.9],[-6.25,1.6,1.16],[-6.6,10,1.54],[0,0,2.15]]){
         const ao=ctx.createRadialGradient(x,z,0,x,z,r);
         ao.addColorStop(0,'#183034ac');ao.addColorStop(.52,'#243c3f51');ao.addColorStop(1,'#253a3400');
@@ -144,7 +135,26 @@
         ctx.lineTo(x+size,z+.28*size);ctx.lineTo(x+.24*size,z+.84*size);ctx.fill();
       }
     });
-    const terrazzo=new T.MeshPhongMaterial({map:tile,shininess:26,specular:'#5e6c6c'});
+    const terrazzo=new T.MeshStandardMaterial({map:tile,roughness:.41,bumpMap:tile,bumpScale:.0012});
+    // Trace back to the window plane. The same ray projects moving silhouettes.
+    const slope=sun.position.y/-sun.position.x, skew=sun.position.z/sun.position.x;
+    const aperture=`
+      float galleryLight(vec3 point){
+        float dx=max(0.,point.x+7.42);
+        float h=point.y+dx*${slope};
+        float z=point.z-dx*${skew};
+        float d=abs(mod(z+2.,4.)-2.);
+        float edge=.008+.005*dx+.5*fwidth(z);
+        float arch=length(vec2(d,max(0.,h-1.88)*1.36));
+        float pass=1.-smoothstep(1.84-edge,1.84+edge,arch);
+        pass*=smoothstep(.29-edge,.29+edge,h)*smoothstep(-10.-edge,-10.+edge,z);
+        // Integrate narrow bars over the penumbra instead of widening them.
+        vec2 bars=abs(vec2(d-.65,h-1.88));
+        vec2 cover=smoothstep(vec2(-edge),vec2(edge),bars+.024)
+                  -smoothstep(vec2(-edge),vec2(edge),bars-.024);
+        return pass*(1.-cover.x)*(1.-cover.y);
+      }
+    `;
     // One rough reflection shared by all stone tiles on the occupied floor.
     // Reflect before the main pass so the mirror cannot sample its own target.
     const mirror=new T.PerspectiveCamera(),frame=new T.WebGLRenderTarget(1,1);
@@ -168,11 +178,13 @@
       body.updateMatrix();
       function sample(x,y,z,r){
         const p=shadowPoint.set(x,y,z).applyMatrix4(body.matrix);
-        const radius=r+Math.max(0,p.y)*.085;
-        const px=p.x+p.y/.315,pz=p.z+p.y*.33/.315;
-        if(px>7.5+radius||pz>14+radius)return;
+        const height=Math.max(0,p.y), core=r*body.scale.x;
+        const radius=core+.016+height*.05;
+        const px=p.x+height/slope,pz=p.z+height*skew/slope;
+        if(px>7.5+radius||pz>14+radius||pz< -10-radius)return;
+        ink.globalAlpha=Math.min(1,1.55*core/radius);
         const gradient=ink.createRadialGradient(px,pz,0,px,pz,radius);
-        gradient.addColorStop(0,'#fff');gradient.addColorStop(r/radius*.7,'#ffffffc0');
+        gradient.addColorStop(0,'#fff');gradient.addColorStop(core/radius*.72,'#ffffffc0');
         gradient.addColorStop(1,'#ffffff00');ink.fillStyle=gradient;
         ink.fillRect(px-radius,pz-radius,2*radius,2*radius);
       }
@@ -228,22 +240,19 @@
           slabPoint=instanceMatrix*slabPoint;
         #endif
         stonePos=(modelMatrix*slabPoint).xyz;`);
-      shader.fragmentShader=`varying vec3 stonePos;
+      shader.fragmentShader=aperture+`varying vec3 stonePos;
         uniform sampler2D polish,castMask;
         uniform mat4 projection;
         uniform float floorY,shine,clockTime;
       `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 sight=normalize(stonePos-cameraPosition);
-        float u=stonePos.x+7.38;
         vec2 p=stonePos.xz;
-        vec2 local=abs(fract(p/1.5+.5)-.5)*1.5;
-        float lip=max(local.x,local.y);
+        vec2 seam=abs(fract(p/1.5+.5)-.5)*1.5;
+        float lip=min(seam.x,seam.y);
+        float aa=max(.001,.5*fwidth(lip));
+        float grout=1.-smoothstep(.006-aa,.006+aa,lip);
         float edge=smoothstep(0.,1.7,7.43-abs(p.x));
-        float z=abs(mod(p.y-u*.33+2.,4.)-2.);
-        float patchLight=(1.-smoothstep(1.74,1.91,z))*smoothstep(.018,.092,abs(z-.65));
-        float sill=u*.315;
-        patchLight*=smoothstep(.2,.36,sill)*(1.-smoothstep(1.81,1.95,sill)*smoothstep(1.67,1.89,length(vec2(z,(sill-1.88)*1.35))));
-        patchLight*=smoothstep(.015,.09,abs(sill-1.88));
+        float patchLight=galleryLight(vec3(p.x,0.,p.y));
         vec2 wind=p+vec2(.05,.07)*sin(clockTime*.76+p.y);
         float canopy=sin(dot(wind,vec2(3.,7.))+sin(wind.x*8.))+sin(dot(wind,vec2(11.,-4.)))+.45*sin(wind.y*23.);
         patchLight*=.42+.58*smoothstep(-1.5,.45,canopy);
@@ -255,14 +264,19 @@
         float stone=diffuseColor.g;
         outgoingLight*=mix(.48,.81,edge)*vec3(.97,1.,1.);
         outgoingLight+=vec3(.46,.39,.26)*stone*patchLight;
-        outgoingLight*=1.-occ*.14;
+        outgoingLight*=1.-.14*grout;
         vec4 projected=projection*vec4(stonePos,1.);
         vec2 uv=.5+.5*projected.xy/max(.001,projected.w);
         float angle=1.-abs(sight.y);
-        float coat=shine*(1.-smoothstep(.01,.04,abs(stonePos.y-floorY)))*(.08+.29*pow(angle,3.));
-        uv+=.0016*sin(p*16.+sin(p.yx*8.))+.0012*(stone-.5);
-        vec3 reflected=textureLod(polish,clamp(uv,.005,.995),1.25+1.6*angle).rgb;
-        outgoingLight=mix(outgoingLight,reflected,coat*(1.-smoothstep(.731,.75,lip)*.7));
+        float fresnel=.045+.955*pow(angle,5.);
+        float coat=shine*(1.-smoothstep(.01,.04,abs(stonePos.y-floorY)))*min(.61,fresnel+.035);
+        vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+        uv+=.019*worldN.xz;
+        vec2 border=min(uv,1.-uv);
+        coat*=smoothstep(0.,.026,min(border.x,border.y));
+        float blur=clamp(.92+.95*angle+1.6*(.55-stone)+2.*grout,.55,3.5);
+        vec3 reflected=textureLod(polish,clamp(uv,.005,.995),blur).rgb;
+        outgoingLight=mix(outgoingLight,reflected,coat*(1.-.91*grout));
         #include <opaque_fragment>`);
     };
     const slab=new T.Shape();slab.moveTo(-7.5,-10);slab.lineTo(7.5,-10);slab.lineTo(7.5,14);slab.lineTo(-7.5,14);slab.closePath();
@@ -416,7 +430,17 @@
     mat.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec3 room;\n'+shader.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nroom=(instanceMatrix*vec4(position,1.)).xyz;');
-      shader.fragmentShader='varying vec3 room;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Distinguish the existing bronze fittings and painted metal in the same batch.
+      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        float brass=1.-smoothstep(.018,.06,distance(diffuseColor.rgb,vec3(.3185,.117,.0356)));
+        float paint=1.-smoothstep(.02,.08,distance(diffuseColor.rgb,vec3(.105,.191,.168)));
+        roughnessFactor-=.42*brass+.26*paint;
+      `).replace('#include <metalnessmap_fragment>',`
+        #include <metalnessmap_fragment>
+        metalnessFactor+=.46*brass;
+      `);
+      shader.fragmentShader=aperture+'varying vec3 room;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         float y=mod(room.y,${H});
         float cove=smoothstep(0.,.63,min(y,${H}-y));
         float wall=smoothstep(5.9,7.3,abs(room.x));
@@ -435,10 +459,9 @@
         float glow=length(vec2(mod(room.z+11.71,4.)-2.,y-2.06));
         outgoingLight=outgoingLight*shade+vec3(.41,.245,.105)*smoothstep(6.7,7.,room.x)*exp(-glow*3.1);
         float grain=fract(sin(dot(floor(room*90.),vec3(7.31,31.27,9.71)))*4125.6);
-        outgoingLight*=.971+.058*grain;
-        float gate=abs(mod(room.z-(room.x+7.38)*.33+2.,4.)-2.);
-        float softSun=(1.-smoothstep(1.69,1.95,gate))*smoothstep(.015,.11,abs(gate-.65));
-        softSun*=1.-smoothstep(2.57,3.23,y+.315*(room.x+7.38));
+        float resolved=1.-smoothstep(.005,.019,length(fwidth(room)));
+        outgoingLight*=1.+.072*(grain-.5)*resolved;
+        float softSun=galleryLight(vec3(room.x,y,room.z));
         outgoingLight*=mix(vec3(.91,.94,.96),vec3(1.04,1.02,.97),softSun);
         outgoingLight+=vec3(.068,.057,.039)*softSun;
         #include <opaque_fragment>`);
@@ -637,17 +660,28 @@
     // Soft enamel finish. Reflections of the long gallery windows depend
     // on both the surface normal and the eye, including on the small eyes.
     function glaze(shader){
+      shader.vertexShader='varying vec3 enamelPos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        enamelPos=(modelMatrix*vec4(transformed,1.)).xyz;`);
+      shader.fragmentShader=aperture+'varying vec3 enamelPos;\n'+shader.fragmentShader;
       shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 V=normalize(vViewPosition);
         vec3 N=inverseTransformDirection(normal,viewMatrix);
         vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix);
         float fres=pow(1.-clamp(dot(normal,V),0.,1.),3.);
         float sky=smoothstep(-.35,.65,R.y);
-        float frame=smoothstep(.15,.84,-R.x)*(1.-smoothstep(.36,.49,abs(fract(2.85*R.z)-.5)));
+        // Intersect the reflected view ray with the actual bank of arches.
+        float travel=max(0.,enamelPos.x+7.42)/max(.06,-R.x);
+        vec3 hit=enamelPos+travel*R;
+        hit.x=-7.42;
+        hit.y-=floor(enamelPos.y/${H})*${H};
+        float frame=smoothstep(.08,.42,-R.x)*galleryLight(hit);
         float strip=1.-smoothstep(.017,.16,abs(R.y-.41));
         vec3 coatTint=mix(vec3(.24,.56,.58),vec3(1.,.72,.38),smoothstep(-.2,.8,-N.x));
         outgoingLight+=coatTint*(.026+.43*fres)*(.42+sky+.4*frame);
         outgoingLight+=vec3(.92,1.,1.)*(frame*.088+strip*.086)*(.24+sky);
+        vec3 localPoint=vec3(enamelPos.x,mod(enamelPos.y,${H}),enamelPos.z);
+        outgoingLight*=mix(.82,1.,galleryLight(localPoint));
         outgoingLight+=.18*diffuseColor.rgb*(1.+N.y);
         #include <opaque_fragment>`);
     }
@@ -743,7 +777,7 @@
         return panel;
       });
       const movers=[grazer,grazer,grazer,fruit,fruit,fruit,...orbitals].map((g,i)=>{
-        const body=new T.Mesh(g,i>=6?silk:coats),patch=new T.Mesh(pane,shadow);
+        const body=new T.Mesh(g,i>=6?silk:coats),patch=new T.Mesh(pane,shadow.clone());
         patch.rotation.x=-pi/2;floor.add(body,patch);
         const food=i<3?new T.Sprite(tag(menu[i][0],false)):null;
         if(food)floor.add(food);
@@ -765,7 +799,7 @@
         const casting=level*H===floorY.value&&shine.value>0&&
           (lastFloor!==level||t<lastShadow||t-lastShadow>=(low?1/20:1/40));
         if(casting){
-          ink.setTransform(768/15,0,0,640/24,384,640*10/24);
+          ink.globalAlpha=1;ink.setTransform(768/15,0,0,640/24,384,640*10/24);
           ink.clearRect(-8,-11,16,26);
         }
         movers.forEach(({body,patch,food},i)=>{
@@ -793,8 +827,9 @@
           body.scale.multiplyScalar(clearance);
           if(food)food.scale.multiplyScalar(Math.min(clearance,nearby(food.position.x,z)));
           body.position.set(x,h,z);
-          if(casting&&clearance>.25&&x<5&&z>1)cast(body,i);
-          patch.position.set(x+.11*h,.012,z+.05*h);patch.scale.set(1.65+h*.18,.98+h*.18,1).multiplyScalar(clearance);
+          if(casting&&clearance>.02)cast(body,i);
+          patch.material.opacity=.72/(1+2.6*h*h);
+          patch.position.set(x,.012,z);patch.scale.set(1.65+h*.18,.98+h*.18,1).multiplyScalar(clearance);
         });
         if(casting){mask.needsUpdate=true;lastFloor=level;lastShadow=t}
       }};
@@ -838,7 +873,14 @@
         object.position.y+=i*H+.32;
       }
     }
-    return {sync,blocked,update,title:level=>exhibits[itemAt(level)]};
+    function pixelRatio(w,h,dpr,quality,base){
+      if(quality==='low')return Math.max(base,Math.min(1.15,dpr,Math.sqrt(960000/Math.max(1,w*h))));
+      const high=quality==='high';
+      const budget=touch?.matches?(high?3200000:1800000):(high?8294400:3686400);
+      const target=Math.min(high?2.25:1.65,Math.max(dpr,high?1.65:1.25));
+      return Math.max(Math.min(base,1),Math.min(target,Math.sqrt(budget/Math.max(1,w*h))));
+    }
+    return {sync,blocked,update,pixelRatio,title:level=>exhibits[itemAt(level)]};
   }
   window.feFloors=Object.freeze({create,blocked,graze,itemAt,exhibits,hunt,drift,lesson,menu,floorWeight,reflectionScale});
 })();
