@@ -3,7 +3,7 @@ export function hostedValley(html){
     if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   }
-  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=3"></script><script>/* Three.js');
   patch('</head>','<script type="module" src="./emergence.js"></script></head>');
   patch('<script>/* Three.js','<script src="./emergence-shader.js"></script><script>/* Three.js');
   // One uniform and no additional draw calls, even on lower quality.
@@ -41,7 +41,7 @@ export function hostedValley(html){
   patch('D(e,.105,.48,35,F,2.52,0,p)','D(e,.105,valleyActive()?.68:.48,35,F,valleyActive()?2.42:2.52,0,p)');
   patch('t.intensity=g(d[6],p[6]),c.intensity','t.intensity=g(d[6],p[6]),valleyActive()&&t.color.lerp(new r.Color("#d3e5ff"),.52*s.sunup.value),c.intensity');
   patch('D(e,.13,.08,35,F,2.07,0,d)', 'D(e,.13,valleyActive()?.125:.08,35,F,2.07,0,d)');
-  patch('Te=h($,ye,0,0,0);return Te.name=', 'Te=h($,ye,0,0,0);e.userData.lakeEcho=ye.uniforms.lakeEcho.value;if(valleyActive()&&s&&window.atlasValley.lake)window.atlasValley.lake(e,Te,hg,gn,i);return Te.name=');
+  patch('Te=h($,ye,0,0,0);return Te.name=', 'Te=h($,ye,0,0,0);e.userData.lakeEcho=ye.uniforms.lakeEcho.value;if(valleyActive()&&window.atlasValley.lake)window.atlasValley.lake(e,Te,hg,gn,i);return Te.name=');
   patch('o.renderOrder=-5,e.add(o);', 'o.renderOrder=-5,valleyActive()&&window.feRailSky?.(e,o),e.add(o);');
   patch('function Fg(){', 'function Fg(){xt==="train"&&cs.userData.railSky?.(ft,Lu);window.atlasEmergence?.draw(xt,cs,St,ft,Lu);cs.userData.drawLake?.(Ft,St);');
   patch('St.far=valleyActive()', 'St.layers.enable(1),St.far=valleyActive()');
