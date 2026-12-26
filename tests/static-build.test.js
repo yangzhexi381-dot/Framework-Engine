@@ -1,3 +1,4 @@
+import { serveDemo } from '../scripts/serve.js';
 import { cinemaPage } from '../scripts/hosted-cinema.mjs';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
@@ -31,6 +32,18 @@ test('static build preserves the demo route and local module graph without publi
     ]) {
       const published = await readFile(path.join(output,file),'utf8');
       assert.doesNotMatch(published, /we\("mute"\)|createOscillator\(|new AudioContext|new Audio\(|speechSynthesis|<audio\b|<video\b|id="(?:audio|sound|mute|music)"|soundToggle|=window\.AudioContext/,file);
+    }
+
+    // A developer preview must render the same shaders and assets as Pages.
+    for(const file of ['dream-atlas/index','dream-atlas/lightbound','last-summer/index','last-summer/legacy','two-seventeen/index','two-seventeen/legacy']){
+      const name='studio/worlds/'+file+'.html';
+      let status;
+      const local=await new Promise(resolve=>serveDemo({method:'GET',url:'/'+name+'?quality=4k'},{
+        writeHead(code){status=code;return this;},
+        end(bytes){resolve(Buffer.from(bytes??''));}
+      }));
+      assert.equal(status,200,name);
+      assert.deepEqual(local,await readFile(path.join(output,name)),name+' preview matches the publish bytes');
     }
 
     const atlasPage = await readFile(path.join(output,"studio/worlds/dream-atlas/index.html"),"utf8");

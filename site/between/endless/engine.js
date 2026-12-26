@@ -1,7 +1,7 @@
 import '../../cinema.js?v=3';
 import * as T from '../vendor/three.module.min.js';
-import { studio } from './art.js?v=cinema2';
-import { alley, bend, fork, reflector } from './rain.js?v=cinema2';
+import { studio } from './art.js?v=materials3';
+import { alley, bend, fork, reflector } from './rain.js?v=materials3';
 import { work } from './work.js';
 import { stickVector } from '../joystick.js';
 import { lookAngles } from '../look.js';
@@ -88,7 +88,7 @@ export function engine(canvas, stick) {
       animate = alley(s, id === 'roads');
       water = reflector(s, renderer, camera);
     } else {
-      const { interior } = await import('./inside.js');
+      const { interior } = await import('./inside.js?v=materials3');
       animate = interior(s, id, blocks);
     }
     s.finish();
@@ -117,7 +117,7 @@ export function engine(canvas, stick) {
     pause(true);
     target = null;
     dispose();
-    const { connectedWorld } = await import('./continuous.js?v=cinema2');
+    const { connectedWorld } = await import('./continuous.js?v=materials3');
     scene = new T.Scene();
     scene.add(new T.HemisphereLight(0xd9e6ff,0x7b625d,1.14));
     high = quality;

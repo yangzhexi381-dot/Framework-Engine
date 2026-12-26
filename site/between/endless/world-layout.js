@@ -1,4 +1,4 @@
-import { bend, fork } from './rain.js';
+import { bend, fork } from './rain.js?v=materials3';
 
 // z increases toward the theatre. Offsets shift original scene geometry into
 // one coordinate system; there is never a scene switch at a seam.
