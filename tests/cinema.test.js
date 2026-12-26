@@ -82,3 +82,36 @@ test('surface data is shared, responds to local skylight and respects authored m
   api.finish(T,renderer,scene,'valley');
   assert.equal(metal.version,count);
 });
+
+test('moving finishes use local axes, protect normal detail and leave glass clear',async()=>{
+  const T=await import('../site/between/vendor/three.module.min.js');
+  const api=boot('?quality=4k');
+  const renderer={
+    capabilities:{maxTextureSize:1024,getMaxAnisotropy:()=>8},
+    getContext:()=>({MAX_VIEWPORT_DIMS:1,MAX_RENDERBUFFER_SIZE:2,
+      getParameter:k=>k===1?[2048,2048]:1024,getExtension:()=>null})
+  };
+  const scene=new T.Scene(),normalMap=new T.Texture(),target=new T.WebGLRenderTarget(16,16);
+  const metal=new T.MeshStandardMaterial({normalMap,metalness:.9,roughnessMap:target.texture});
+  const glass=new T.MeshStandardMaterial({transparent:true,opacity:.25,roughness:.1});
+  const probe=new T.MeshStandardMaterial({envMap:new T.CubeTexture(),metalness:.9});
+  for(const mat of [metal,glass,probe])scene.add(new T.InstancedMesh(new T.BoxGeometry(),mat,2));
+  api.finish(T,renderer,scene,'train');
+  function compile(mat){
+    const shader={...T.ShaderLib.standard,uniforms:{}};
+    mat.onBeforeCompile(shader);
+    return shader;
+  }
+  const surface=compile(metal),pane=compile(glass);
+  assert.equal(normalMap.anisotropy,8);
+  assert.equal(target.texture.anisotropy,1);
+  assert.match(surface.vertexShader,/fePos=position\*feScale/);
+  assert.match(surface.vertexShader,/feBasis\*mat3\(instanceMatrix\)/);
+  assert.match(surface.fragmentShader,/feGrad/);
+  assert.equal(surface.uniforms.feRelief.value,.12);
+  assert.doesNotMatch(pane.fragmentShader,/feGrain/);
+  assert.match(pane.fragmentShader,/feBounce/);
+  assert.notEqual(glass.customProgramCacheKey(),metal.customProgramCacheKey());
+  assert.doesNotMatch(compile(probe).fragmentShader,/feBounce/);
+  target.dispose();
+});

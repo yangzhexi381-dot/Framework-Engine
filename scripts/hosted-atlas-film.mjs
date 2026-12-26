@@ -13,20 +13,37 @@ const filmGrade = `
             vec3 se=texture2D(image,point+delta).rgb;
             vec3 sw=texture2D(image,point+vec2(-delta.x,delta.y)).rgb;
             vec3 ne=texture2D(image,point+vec2(delta.x,-delta.y)).rgb;
-            vec3 avg=(nw+se+sw+ne)*.25;
-            float contrast=length(base-avg);
-            c.rgb=mix(base,avg,.74*smoothstep(.018,.19,contrast));
+            // Estimate the edge tangent in perceptual luminance. Follow it
+            // instead of blurring both sides of thin mullions and railings.
+            vec3 luma=vec3(.2126,.7152,.0722);
+            vec4 q=sqrt(max(vec4(dot(nw,luma),dot(ne,luma),dot(sw,luma),dot(se,luma)),0.));
+            vec2 tangent=vec2(q.z+q.w-q.x-q.y,q.x+q.z-q.y-q.w);
+            float edge=max(abs(tangent.x),abs(tangent.y));
+            if(edge>.045){
+              vec2 offset=texel*tangent*(.82/edge);
+              vec3 along=.5*(texture2D(image,point-offset).rgb+texture2D(image,point+offset).rgb);
+              vec3 lo=min(base,min(min(nw,ne),min(sw,se)));
+              vec3 hi=max(base,max(max(nw,ne),max(sw,se)));
+              c.rgb=mix(base,clamp(along,lo,hi),.62*smoothstep(.045,.22,edge));
+            }else{
+              vec3 avg=(nw+se+sw+ne)*.25;
+              c.rgb=mix(base,avg,.36*smoothstep(.025,.18,length(base-avg)));
+            }
           }
           vec3 glow=vec3(0.);
           float contact=0.;
+          vec2 depthSlope=clamp(vec2(dFdx(d),dFdy(d)),-.08,.08);
           for(int j=0;j<4;j++){
             float angle=float(j)*1.570796+.785398;
             vec2 axis=vec2(cos(angle),sin(angle));
-            vec2 nearPoint=clamp(point+axis*texel*clamp(0.006/texel.y,3.,12.),0.,1.);
+            // Shrink the sampling footprint with distance. Reject flat slopes
+            // by comparing against the local depth plane in pixel coordinates.
+            vec2 stepPx=axis*clamp(.035/(max(d,1.)*texel.y),1.5,12.);
+            vec2 nearPoint=clamp(point+stepPx*texel,0.,1.);
             float k=texture2D(depth,nearPoint).x;
             float neighbor=.075*farPlane/(farPlane-k*(farPlane-.075));
-            float gap=d-neighbor;
-            contact+=smoothstep(.038,.19,gap)*(1.-smoothstep(.27,.86,gap));
+            float gap=d-neighbor+clamp(dot(stepPx,depthSlope),-.24,.24);
+            contact+=smoothstep(.012,.085,gap)*(1.-smoothstep(.18,.54,gap));
             vec3 light=texture2D(image,clamp(point+axis*texel*clamp(.012/texel.y,8.,24.),0.,1.)).rgb;
             glow+=light*smoothstep(.68,1.,max(light.r,max(light.g,light.b)));
           }
@@ -45,7 +62,7 @@ const filmGrade = `
           float lum=dot(base,vec3(.2126,.7152,.0722));
           float dusk=(1.-smoothstep(.07,.48,lum))*min(1.,film);
           float bright=smoothstep(.17,.76,lum);
-          c.rgb*=1.-.048*contact*film;
+          c.rgb*=1.-.052*contact*min(1.35,film)*(1.-smoothstep(9.,28.,d));
           c.rgb=mix(c.rgb,c.rgb*shadowTint+dusk*.008,.44*dusk);
           c.rgb=mix(c.rgb,c.rgb*lightTint,.33*bright*film);
           c.rgb+=glow*.031*film;
@@ -172,7 +189,7 @@ function filmRuntime() {
     return g;
   }
 }
-const runtime = filmRuntime.toString().slice(filmRuntime.toString().indexOf('{') + 1, -1).replace(/^ +/gm,'');
+const runtime = filmRuntime.toString().slice(filmRuntime.toString().indexOf('{') + 1, -1).replace(/^ +/gm,'').replace(/^\/\/[^\n]*\n/gm,'');
 
 export function hostedAtlasFilm(source) {
   let html=source;
@@ -244,7 +261,7 @@ export function hostedAtlasFilm(source) {
   patch('farPlane:{value:360}},vertexShader:', 'farPlane:{value:360},film:{value:0},cityEdges:{value:false},sunUV:{value:new Cu.Vector3()},shadowTint:{value:new Cu.Vector3(1,1,1)},lightTint:{value:new Cu.Vector3(1,1,1)}},vertexShader:');
   patch('uniform float focus,strength,farPlane;', 'uniform float focus,strength,farPlane,film; uniform bool cityEdges;uniform vec3 sunUV; uniform vec3 shadowTint,lightTint;');
   patch('vec4 c=texture2D(image,point)*.24;', 'vec4 c=texture2D(image,point);if(radius>.01){c*=.24;');
-  patch('gl_FragColor=c;\n        #include <tonemapping_fragment>', '}'+filmGrade.replace(/^[ \t]+/gm,'').replace(/\/\/[^\n]*/g,'')+'\n        gl_FragColor=c;\n        #include <tonemapping_fragment>');
+  patch('gl_FragColor=c;\n        #include <tonemapping_fragment>', '}'+filmGrade.replace(/\/\/[^\n]*/g,'').replace(/\s*\n\s*/g,'')+'\n        gl_FragColor=c;\n        #include <tonemapping_fragment>');
   patch('function Fg(){hn&&Number(we("aperture").value)>0?(Ra.uniforms.focus.value=Number(we("focus").value),Ra.uniforms.strength.value=Number(we("aperture").value),Ra.uniforms.farPlane.value=St.far,Ft.setRenderTarget(us),Ft.render(cs,St),Ft.setRenderTarget(null),Ft.render(ff,mf)):Ft.render(cs,St)}',
     `function Fg(){
       const aperture=hn?Number(we("aperture").value):0;

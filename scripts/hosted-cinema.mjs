@@ -25,7 +25,7 @@ export function cinemaPage(id,html){
     omit('Ke("audio").onclick=', 'Ke("hideUI").onclick=');
   }
   const script=summer?'<script>'+readFileSync(new URL('../site/cinema.js',import.meta.url),'utf8')+'</script>':
-    '<script src="../../../cinema.js?v=2"></script>';
+    '<script src="../../../cinema.js?v=3"></script>';
   const dictionary=atlas?'atlas-language':'studio-language';
   const language=['language','studio/'+dictionary].map(name=>summer?
     '<script>'+readFileSync(new URL('../site/'+name+'.js',import.meta.url),'utf8')+'</script>':
