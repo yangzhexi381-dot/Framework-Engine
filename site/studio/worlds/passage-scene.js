@@ -1,4 +1,4 @@
-import '../../cinema.js?v=2';
+import '../../cinema.js?v=3';
 import * as T from '../../between/vendor/three.module.min.js';
 const api=window.fePassage,q=id=>document.getElementById(id),params=new URLSearchParams(location.search);
 const route=params.get('route'),names=Object.hasOwn(api.pairs,route)?api.pairs[route]:null;

@@ -4,6 +4,7 @@ on:
     paths:
       - 'site/between/endless/art.js'
       - 'site/between/endless/surface-fields.js'
+      - 'site/between/endless/inside.js'
       - 'tests/endless-materials.browser.cjs'
       - '.github/workflows/endless-material-evidence.yml'
 permissions:
@@ -25,6 +26,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           git show "$BASE_SHA:site/between/endless/art.js" > "$RUNNER_TEMP/endless-base.js"
+          git show "$BASE_SHA:site/between/endless/inside.js" > "$RUNNER_TEMP/endless-base-inside.js"
           npm install --prefix "$RUNNER_TEMP/endless-browser" --no-save --no-package-lock playwright@1.58.2
           "$RUNNER_TEMP/endless-browser/node_modules/.bin/playwright" install --with-deps chromium
           echo "NODE_PATH=$RUNNER_TEMP/endless-browser/node_modules" >> "$GITHUB_ENV"
@@ -38,7 +40,7 @@ jobs:
             if curl --fail --silent --output /dev/null http://127.0.0.1:8000/; then break; fi
             sleep 1
           done
-          FE_ENDLESS_BASE="$RUNNER_TEMP/endless-base.js" FE_ENDLESS_ART_OUTPUT="$RUNNER_TEMP/endless-material-views" node tests/endless-materials.browser.cjs
+          FE_ENDLESS_BASE="$RUNNER_TEMP/endless-base.js" FE_ENDLESS_BASE_INSIDE="$RUNNER_TEMP/endless-base-inside.js" FE_ENDLESS_ART_OUTPUT="$RUNNER_TEMP/endless-material-views" node tests/endless-materials.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

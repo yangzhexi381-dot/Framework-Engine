@@ -14,7 +14,7 @@ test('all material fields are bounded, deterministic, and periodic',()=>{
       samples.push(s);
     }
     for(const key of ['base','height','roughness'])assert.ok(new Set(samples.map(s=>s[key])).size>10);
-    assert.ok(relief[material]>0&&relief[material]<.05);
+    assert.ok(relief[material]>0&&relief[material]<.06);
   }
 });
 test('mortar lies below the face and scatters more light; glazed tile is smoother than stone',()=>{
@@ -24,4 +24,10 @@ test('mortar lies below the face and scatters more light; glazed tile is smoothe
     assert.ok(seam.roughness>face.roughness,k);
   }
   assert.ok(surfaceSample('tile',.075,.015).roughness<surfaceSample('stone',.075,.015).roughness);
+});
+
+test('theatre drapery retains folds and absorptive colour, not seat stripes',()=>{
+  const lo=surfaceSample('curtain',.02,.3), hi=surfaceSample('curtain',.08,.3);
+  assert.ok(Math.abs(lo.height-hi.height)>.2);
+  assert.ok(lo.base<.6&&hi.base<.6);
 });

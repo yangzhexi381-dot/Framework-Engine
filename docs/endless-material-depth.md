@@ -10,7 +10,7 @@ scene-specific pass, independent of shared renderer PR #86.
 - Replace the common painted noise used for six material classes with periodic,
   material-specific fields. Neutral base colour lets authored per-instance
   scene colours remain the palette. Long warped timber fibres, staggered brick
-  joints, stone blocks, glazed tile seams, plaster pores and textile weave are
+  joints, stone blocks, glazed tile seams, plaster pores, textile weave and deeper theatre curtain folds are
   distinct. No highlights/shadows baked as a fake light source.
 - Generate a separate linear data map from the same microstructure: red stores
   height for bump sampling, green stores roughness. Mortar has lower height and
@@ -27,6 +27,8 @@ and [Filament PBR material model](https://google.github.io/filament/main/filamen
 The visual acceptance job uses the same camera and viewport for the base and
 candidate, plus a separate mobile-touch entrance and movement check.
 Frame timing is a short software-render browser sample, not hardware FPS.
+
+The preview server now applies the same cinema transformation as the static build, including the legacy routes and translated train entry. Byte equality is tested for all six entry pages.
 
 The pre-existing layout tests exercise the complete connected route. The new
 field tests assert periodicity, material-specific variation and the joint-height/

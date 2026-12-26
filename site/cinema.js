@@ -71,7 +71,7 @@
     const texture=new T.DataTexture(bytes,n,n);
     texture.wrapS=texture.wrapT=T.RepeatWrapping;
     texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;
-    texture.magFilter=T.LinearFilter;texture.anisotropy=4;texture.needsUpdate=true;
+    texture.magFilter=T.LinearFilter;texture.anisotropy=n>=1024?4:2;texture.needsUpdate=true;
     return texture;
   }
   function adapt(ctx,now){
@@ -156,9 +156,10 @@
     });
     for(const m of materials){
       if(!m)continue;
-      if(m.map?.isTexture&&!m.map.isRenderTargetTexture&&m.map.generateMipmaps){
+      for(const map of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap,m.aoMap,m.bumpMap]){
+        if(!map?.isTexture||map.isRenderTargetTexture||!map.generateMipmaps||map.isVideoTexture)continue;
         const samples=Math.min(renderer.capabilities.getMaxAnisotropy(),rich?8:4);
-        if(m.map.anisotropy<samples){m.map.anisotropy=samples;m.map.needsUpdate=true}
+        if(map.anisotropy<samples){map.anisotropy=samples;map.needsUpdate=true}
       }
       if((ctx.soft&&!enabled)||!(m.isMeshStandardMaterial||m.isMeshLambertMaterial)||m.wireframe||m.alphaMap||
         m.onBeforeCompile!==T.Material.prototype.onBeforeCompile||ctx.maps.has(m))continue;
@@ -167,41 +168,77 @@
       ctx.maps.add(m);
       ctx.grain??=surface(T,rich&&ctx.limit>=2048?2048:512);
       const reflective=!m.envMap&&!scene.environment&&(glass||m.metalness>.24||m.roughness<.42);
-      m.customProgramCacheKey=()=> 'fe-surface-3-'+Number(reflective);
+      // Keep polished panes clean. Suppress extra relief on authored finishes.
+      const relief=glass?0:(m.normalMap||m.bumpMap)?0.12:m.map?0.45:1;
+      m.customProgramCacheKey=()=> 'fe-surface-4-'+Number(reflective)+'-'+Number(glass);
       m.onBeforeCompile=shader=>{
-        shader.uniforms.feGrain={value:ctx.grain};
         shader.uniforms.feStrength={value:amount};
         shader.uniforms.feSky={value:sky};
         shader.uniforms.feFloor={value:floor};
-        shader.vertexShader='varying vec3 fePos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-          #include <project_vertex>
-          vec4 feLocal=vec4(transformed,1.);
-          #ifdef USE_INSTANCING
-            feLocal=instanceMatrix*feLocal;
-          #endif
-          fePos=(modelMatrix*feLocal).xyz;`);
-        shader.fragmentShader='varying vec3 fePos; uniform sampler2D feGrain; uniform float feStrength; uniform vec3 feSky,feFloor;\n'+shader.fragmentShader
-          .replace('#include <color_fragment>',`
-            #include <color_fragment>
-            vec2 feUV=fePos.xz+fePos.y*vec2(.641,.832);
-            vec4 grainFine=texture2D(feGrain,feUV*.18);
-            vec4 grainWide=texture2D(feGrain,feUV*.013);
-            vec4 feStone=mix(grainFine,grainWide,.38);
-            diffuseColor.rgb*=1.+feStrength*((feStone.b-.5)*.29-(1.-feStone.a)*.22);`)
-          .replace('#include <roughnessmap_fragment>',`
-            #include <roughnessmap_fragment>
-            roughnessFactor=clamp(roughnessFactor+feStrength*(feStone.b-.5)*.24,.05,1.);`)
-          .replace('#include <normal_fragment_maps>',`
-            #include <normal_fragment_maps>
-            vec2 feSlope=(feStone.rg-.5)*feStrength*.135;
-            vec3 bump=mat3(viewMatrix)*vec3(feSlope.x,.641*feSlope.x+.832*feSlope.y,feSlope.y);
-            normal=normalize(normal+bump-normal*dot(bump,normal));`);
+        shader.fragmentShader='uniform float feStrength; uniform vec3 feSky,feFloor;\n'+shader.fragmentShader;
+        if(!glass){
+          shader.uniforms.feGrain={value:ctx.grain};
+          shader.uniforms.feRelief={value:relief};
+          // Object coordinates travel with props. Account for nonuniform scales
+          // without baking camera, instance or world rotation into the texture.
+          const vars='varying vec3 fePos,feAxis;\n';
+          shader.vertexShader=vars+shader.vertexShader.replace('#include <project_vertex>',`
+            #include <project_vertex>
+            mat3 feBasis=mat3(modelMatrix);
+            #ifdef USE_INSTANCING
+              feBasis=feBasis*mat3(instanceMatrix);
+            #endif
+            #ifdef USE_BATCHING
+              feBasis=feBasis*mat3(batchingMatrix);
+            #endif
+            vec3 feScale=max(vec3(.00001),vec3(length(feBasis[0]),length(feBasis[1]),length(feBasis[2])));
+            fePos=position*feScale;
+            feAxis=normalize(normal/feScale);`);
+          shader.fragmentShader=vars+'uniform sampler2D feGrain; uniform float feRelief;\n'+shader.fragmentShader
+            .replace('#include <color_fragment>',`
+              #include <color_fragment>
+              vec3 feW=feAxis*feAxis;
+              feW*=feW;
+              feW/=max(dot(feW,vec3(1.)),.00001);
+              vec3 feP=fePos*.085;
+              vec4 feX=texture2D(feGrain,feP.yz+vec2(.27,.63));
+              vec4 feY=texture2D(feGrain,feP.xz);
+              vec4 feZ=texture2D(feGrain,feP.xy+vec2(.71,.19));
+              vec4 feStone=feW.x*feX+feW.y*feY+feW.z*feZ;
+              float feDetail=feStrength*feRelief;
+              diffuseColor.rgb*=1.+feDetail*((feStone.b-.5)*.38-(1.-feStone.a)*.30);`)
+            .replace('#include <roughnessmap_fragment>',`
+              #include <roughnessmap_fragment>
+              #ifndef USE_ROUGHNESSMAP
+                roughnessFactor=clamp(roughnessFactor+feDetail*(feStone.b-.5)*.32,.045,1.);
+              #endif`)
+            .replace('#include <normal_fragment_maps>',`
+              #include <normal_fragment_maps>
+              // Transform local height slopes into a view-space surface gradient.
+              vec3 feG=vec3(0.,feX.rg-.5)*feW.x+vec3(feY.r-.5,0.,feY.g-.5)*feW.y
+                        +vec3(feZ.rg-.5,0.)*feW.z;
+              vec3 feDx=dFdx(-vViewPosition),feDy=dFdy(-vViewPosition);
+              vec3 feR=cross(feDy,normal),feS=cross(normal,feDx);
+              float feDet=dot(feDx,feR);
+              vec3 feGrad=(feR*dot(feG,dFdx(fePos))+feS*dot(feG,dFdy(fePos)))
+                          *sign(feDet)/max(abs(feDet),1.e-10);
+              normal=normalize(normal-feGrad*(.22*feDetail/max(1.,length(feGrad))));`);
+        }
         if(reflective)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-          vec3 feRay=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
-          float feEdge=pow(1.-abs(dot(normalize(vViewPosition),normal)),4.);
-          vec3 feBounce=mix(feFloor*.55,feSky*.68,smoothstep(-.12,.46,feRay.y));
-          feBounce+=feSky*.12*exp(-abs(feRay.y)*8.);
-          outgoingLight+=feBounce*(.035+.39*feEdge)*feStrength;
+          vec3 feView=normalize(vViewPosition);
+          vec3 feRay=inverseTransformDirection(reflect(-feView,normal),viewMatrix);
+          float feEdge=pow(clamp(1.-abs(dot(feView,normal)),0.,1.),5.);
+          #ifdef STANDARD
+            float feBlur=roughnessFactor*roughnessFactor;
+            vec3 feF0=mix(vec3(.04),diffuseColor.rgb,metalnessFactor);
+          #else
+            float feBlur=.06;
+            vec3 feF0=vec3(.04);
+          #endif
+          float feWidth=.075+.72*feBlur;
+          vec3 feBounce=mix(feFloor*.55,feSky*.68,smoothstep(-feWidth,feWidth,feRay.y));
+          feBounce+=feSky*.13*(1.-feBlur)*exp(-abs(feRay.y)*8.);
+          outgoingLight+=feBounce*mix(feF0,vec3(.58),feEdge)*(1.-.72*feBlur)*feStrength;
           #include <opaque_fragment>`);
       };
       m.needsUpdate=true;

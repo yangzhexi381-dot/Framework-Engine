@@ -1,4 +1,6 @@
 import { hostedWorld, hostedWorlds } from './hosted-atlas.mjs';
+import { cinemaPage } from './hosted-cinema.mjs';
+import { englishLightbound } from './lightbound-english.mjs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -37,13 +39,18 @@ export async function serveDemo(req, res) {
     res.writeHead(404).end();
     return;
   }
-  const source = path === '/index.html' ? '/playground/index.html'
+  const lightbound=path==='/studio/worlds/dream-atlas/lightbound.html';
+  const source = lightbound ? '/site/studio/worlds/dream-atlas/index.html' : path === '/index.html' ? '/playground/index.html'
     : /^\/(?:examples|playground|src)\//.test(path) ? path : '/site' + path;
 
   try {
     const raw = await readFile(new URL('..' + source, import.meta.url));
     const id = hostedWorlds.find(world => path === '/studio/worlds/' + world + '/index.html');
-    const bytes = id ? hostedWorld(id, raw.toString()) : raw;
+    const legacy=hostedWorlds.find(world=>world!=='dream-atlas'&&path==='/studio/worlds/'+world+'/legacy.html');
+    // Development and Pages must execute the same cinema hooks, including silence.
+    const bytes = lightbound ? englishLightbound(cinemaPage('dream-atlas',hostedWorld('dream-atlas',raw.toString())))
+      : id ? cinemaPage(id,hostedWorld(id,raw.toString()))
+      : legacy ? cinemaPage(legacy,raw.toString()) : raw;
     res.writeHead(200, { 'Content-Type': contentTypes[match[1].toLowerCase()] });
     res.end(req.method === 'HEAD' ? undefined : bytes);
   } catch (error) {

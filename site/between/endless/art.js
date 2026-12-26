@@ -170,7 +170,7 @@ export function studio(scene, high, maps = {}) {
       }));
     if (k === 'shadow')
       return (mats[k] = new T.MeshBasicMaterial({ map: texture(k), transparent: true, depthWrite: false }));
-    if(high&&k==='velvet'){
+    if(high&&(k==='velvet'||k==='curtain')){
       return (mats[k]=useFields(new T.MeshPhysicalMaterial({
         sheen:.42,sheenColor:0x965358,sheenRoughness:.78
       }),fields,high,k));

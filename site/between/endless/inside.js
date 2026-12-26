@@ -133,7 +133,7 @@ function backstage(s, blocks) {
   room(s, 6, -12, -20, 4.2, 0xe1c496, 'tile');
   if(s.connected) wallOpening(s,6,-19,4.2,0xe1c496,-3.5);
   else box('plaster', 0xe1c496, 0, 2.1, -19, 12, 4.2, 0.22);
-  box('velvet', 0x861523, 0, 5.48, -12, 14, 3.28, 0.25);
+  box('curtain', 0x861523, 0, 5.48, -12, 14, 3.28, 0.25);
   if(!s.connected) door(s, -3.5, -18.76);
   for (let i = 0; i < 13; i++) {
     const x = -5.14 + i * 0.84;
@@ -263,9 +263,9 @@ function hall(s, debate, blocks) {
     light(0, 5, -9, 0xffeed6, 45, 13, 0.42);
   } else {
     for (const a of [-1, 1]) {
-      box('velvet', 0xff2544, 5.24 * a, 3.12, -7.76, 3.16, 6.24, 0.5);
+      box('curtain', 0xff2544, 5.24 * a, 3.12, -7.76, 3.16, 6.24, 0.5);
       blocks.push(a > 0 ? [3.31, 7, -8.3, -7.19] : [-7, -3.31, -8.3, -7.19]);
-      for (let j = 0; j < 9; j++) cyl('velvet', 0xbc1929, a * (3.82 + j * 0.341), 3, -7.44, 0.42, 6, 0.42);
+      for (let j = 0; j < 9; j++) cyl('curtain', 0xbc1929, a * (3.82 + j * 0.341), 3, -7.44, 0.42, 6, 0.42);
       const x = a * 2.68;
       box('wood', oak, x, 0.52, -10, 2.05, 1.04, 1);
       blocks.push([x - 1.29, x + 1.29, -10.77, -9.23]);
@@ -298,10 +298,10 @@ function hall(s, debate, blocks) {
     }
     for (let j = 0; j < 25; j++) {
       const x = (j - 12) * 0.48;
-      put('ball', 'velvet', 0xd32938, x, 4.98 + 0.39 * Math.cos(x * 1.47), -7.13, 1.17, 1.28, 0.48);
+      put('ball', 'curtain', 0xd32938, x, 4.98 + 0.39 * Math.cos(x * 1.47), -7.13, 1.17, 1.28, 0.48);
       put('ball', 'metal', brass, x, 4.38 + 0.39 * Math.cos(x * 1.47), -7.13, 0.17, 0.17, 0.17);
     }
-    box('velvet', 0xbc1929, 0, 5.67, -7.53, 13, 1.82, 0.563);
+    box('curtain', 0xbc1929, 0, 5.67, -7.53, 13, 1.82, 0.563);
     cyl('metal', brass, 0, 0.034, -9.35, 2.68, 0.06, 2.68);
     cyl('wood', oak, 0, 0.073, -9.35, 2.5, 0.03, 2.5);
   }

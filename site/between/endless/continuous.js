@@ -1,7 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
-import { studio } from './art.js?v=cinema2';
-import { interior } from './inside.js';
-import { alley, bend, fork } from './rain.js?v=cinema2';
+import { studio } from './art.js?v=materials3';
+import { interior } from './inside.js?v=materials3';
+import { alley, bend, fork } from './rain.js?v=materials3';
 import { sections, passages, guide, at, canWalk } from './world-layout.js';
 
 export function connectedWorld(scene, high) {

@@ -18,12 +18,15 @@ const output=process.env.FE_ENDLESS_ART_OUTPUT||'endless-material-views';
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
-    if(mode==='before')await page.route('**/endless/art.js?*',r=>r.fulfill({path:baseline,contentType:'application/javascript'}));
+    if(mode==='before'){
+      await page.route('**/endless/art.js?*',r=>r.fulfill({path:baseline,contentType:'application/javascript'}));
+      await page.route('**/endless/inside.js*',r=>r.fulfill({path:process.env.FE_ENDLESS_BASE_INSIDE,contentType:'application/javascript'}));
+    }
     try {
-      await page.addInitScript(()=>localStorage.setItem('fe-endless-v1',JSON.stringify({high:true})));
+      await page.addInitScript(seed=>localStorage.setItem('fe-endless-v1',JSON.stringify(seed)),scene==='roads'?{high:true,mode:'world',chapter:12,pose:[3.7,-121,0,-.035]}:{high:true});
       await page.goto(url,{waitUntil:'domcontentloaded',timeout:90000});
       const start=Date.now();
-      await page.locator('[data-id="'+scene+'"]').click({timeout:90000});
+      await page.locator(scene==='roads'?'#resume':'[data-id="'+scene+'"]').click({timeout:90000});
       await page.locator('#hud').waitFor({timeout:90000});
       await page.locator('#loading').waitFor({state:'hidden',timeout:90000});
       await page.locator('canvas').waitFor({timeout:90000});
