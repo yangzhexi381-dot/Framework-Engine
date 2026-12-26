@@ -1065,27 +1065,27 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       float fog = 1.0 - exp(-dist`)
     .replace('0.023 * a + 0.012 * c','0.009 * a + 0.006 * c')
     .replace('0.013 * a + 0.017 * b','0.006 * a + 0.008 * b');
-  let mirror,key,waiting,settle=0,fade=0;
+  let mirror,key;
   scene.userData.drawLake=(renderer,camera)=>{
     const {x,y,z}=camera.position;
-    const dx=23-x,dz=-17-z;
-    const facing=-dx*Math.sin(camera.rotation.y)-dz*Math.cos(camera.rotation.y);
-    uniforms.bankVisible.value=0;
-    if(y<=level||Math.hypot(dx,dz)>116||facing< -42)return;
+    const {x:pitch,y:yaw,z:roll=0}=camera.rotation;
+    // Cull only when the entire lake is behind the camera or outside its far
+    // plane. Its maximum radius is 34*(1+.10+.055), with room for the bank.
+    const depth=((x-23)*Math.sin(yaw)+(z+17)*Math.cos(yaw))*Math.cos(pitch)
+      +(level-y)*Math.sin(pitch);
+    if(y<=level||depth< -42||depth>camera.far+42){
+      uniforms.bankVisible.value=0;
+      return;
+    }
     inverseSize.x=1/renderer.domElement.width;
     inverseSize.y=1/renderer.domElement.height;
-    const pose=[x,y,z,camera.rotation.x,camera.rotation.y,camera.fov,camera.aspect].join(',');
-    // On touch/low, render a single reflection once walking or panning stops.
-    if(economy){
-      const now=performance.now();
-      if(waiting!==pose){waiting=pose;settle=now+165;fade=0;return}
-      if(now<settle)return;
-      if(!fade)fade=now;
-    }
+    // Keep the same mirror while walking, panning and resting. Only its
+    // resolution depends on the quality tier, never its visibility.
+    const pose=[x,y,z,pitch,yaw,roll,camera.fov,camera.aspect,camera.zoom,camera.near,camera.far].join(',');
     if(key!==pose){
       if(!mirror)mirror=camera.clone();
       mirror.position.set(x,2*level-y,z);
-      mirror.rotation.set(-camera.rotation.x,camera.rotation.y,0,'YXZ');
+      mirror.rotation.set(-pitch,yaw,-roll,'YXZ');
       mirror.projectionMatrix.copy(camera.projectionMatrix);
       mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
       // Leave close grass and the moving train out of the cached landscape.
@@ -1099,7 +1099,7 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
         renderer.setRenderTarget(previous);renderer.shadowMap.autoUpdate=shadows;water.visible=true;
       }
     }
-    uniforms.bankVisible.value=economy?Math.min(1,(performance.now()-fade)/270):1;
+    uniforms.bankVisible.value=1;
   };
   material.addEventListener('dispose',()=>target.dispose());
 };
