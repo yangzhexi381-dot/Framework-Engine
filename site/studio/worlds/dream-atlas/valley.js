@@ -101,8 +101,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           twig(256,512,0,128,5);
         }
       });
-      const m=new r.MeshStandardMaterial({map,alphaTest:grass?.31:.43,side:r.DoubleSide,roughness:1});
-      if(clock&&grass)m.alphaTest=.26;
+      const m=clock?new r.MeshLambertMaterial({map,alphaTest:grass?.26:.43,side:r.DoubleSide}):
+        new r.MeshStandardMaterial({map,alphaTest:grass?.31:.43,side:r.DoubleSide,roughness:1});
+
       // Diffuse skylight on both sides of fine foliage.
       m.onBeforeCompile=s=>{
         s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>','#include <defaultnormal_vertex>\n transformedNormal=normalMatrix*vec3(0.,1.,0.);');
@@ -115,7 +116,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           `);
         }
         // Prevent the upward leaf normals producing a solid specular band at sunset.
-        s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',
+        if(!clock)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',
           'outgoingLight=totalDiffuse+totalSpecular*.13+totalEmissiveRadiance;\n#include <opaque_fragment>');
         s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal *= faceDirection;');
       };
@@ -129,12 +130,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             float phase=dot(foot,vec2(.72,.36))-gustTime*1.7;
             float sway=sin(phase)+.36*sin(phase*.53+foot.x*.27)+.19*sin(phase*2.86+uv.x);
             transformed.x+=${grass?'.011':'.024'}*sway*uv.y*uv.y;
-            canopy=vec3(uv, .5+.5*sin(dot(foot,vec2(2.31,3.15))));
+            vec3 lightRay=normalize(vec3(22.,11.,-63.));
+            vec3 toLeaf=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
+            float scatter=pow(max(0.,dot(normalize(toLeaf),lightRay)),5.);
+            canopy=vec3(scatter,uv.y,.5+.5*sin(dot(foot,vec2(2.31,3.15))));
             #include <project_vertex>`);
           s.fragmentShader='varying vec3 canopy;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-            vec3 viewRay=normalize(vViewPosition);
-            vec3 lightRay=mat3(viewMatrix)*normalize(vec3(22.,11.,-63.));
-            float forwardScatter=pow(max(0.,dot(-viewRay,lightRay)),5.);
+            float forwardScatter=canopy.x;
             float tips=smoothstep(.01,.89,canopy.y);
             float shade=mix(.51,1.09,tips)*(.91+.15*canopy.z);
             outgoingLight=outgoingLight*shade+diffuseColor.rgb*vec3(1.,.78,.36)*tips*(.08+.52*forwardScatter);
@@ -156,6 +158,26 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
     })});
     const leaf=spray('leaf'),fir=spray('fir'),bare=spray('bare'),grass=spray('grass');
+    // Restrict each card to the actual alpha bounds, keeping world positions and UVs.
+    const bounds=new Map();
+    function cutout(material){
+      if(!clock)return card;
+      if(bounds.has(material))return bounds.get(material);
+      const canvas=material.map.image,{width:w,height:h}=canvas;
+      const pixels=canvas.getContext('2d').getImageData(0,0,w,h).data;
+      let l=w,t=h,b=0,rgt=0;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        if(pixels[(y*w+x)*4+3]<6)continue;
+        l=Math.min(l,x);rgt=Math.max(rgt,x);t=Math.min(t,y);b=Math.max(b,y);
+      }
+      if(l>rgt)return card;
+      const x0=Math.max(0,(l-3)/w),x1=Math.min(1,(rgt+4)/w);
+      const y0=Math.max(0,1-(b+4)/h),y1=Math.min(1,1-(t-3)/h);
+      const plane=new r.PlaneGeometry(x1-x0,y1-y0).translate((x0+x1-1)*.5,(y0+y1)*.5,0);
+      const uv=plane.attributes.uv;
+      for(let i=0;i<4;i++)uv.setXY(i,uv.getX(i)?x1:x0,uv.getY(i)?y1:y0);
+      bounds.set(material,plane);return plane;
+    }
     return function grove(parent,seed){
       const random=sg(seed),rows=new Map(),dummy=new r.Object3D();
       function put(mat,x,y,z,w,h,angle,color,lean=0){
@@ -228,7 +250,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
       function finish(){
         for(const [material,items] of rows){
-          const mesh=new r.InstancedMesh(material===bark?wood:card,material,items.length);
+          // Front-to-back order from the overlook benefits early depth rejection.
+          if(clock)items.sort((a,b)=>b[0].elements[14]-a[0].elements[14]);
+          const mesh=new r.InstancedMesh(material===bark?wood:cutout(material),material,items.length);
           items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
           if(clock&&(material===grass||material===wildflowers))mesh.layers.set(1);
           mesh.castShadow=material!==grass;mesh.receiveShadow=true;
