@@ -81,6 +81,91 @@
     if(x>=-28.6&&x<=-25.5&&z>=-135&&z<=-115)return Math.min(6.61,Math.max(0,Math.ceil((z+135)/20*34)*6.61/34));
     return 0;
   }
+  // World-scale stone, joinery and glass. The box batches span several city
+  // blocks, so compute dimensions per instance, never from the batch bounds.
+  function finishArchitecture(group){
+    const treated=new Set();
+    group.traverse(mesh=>{
+      const m=mesh.material;
+      if(mesh.geometry?.type!=='BoxGeometry'||!m||treated.has(m)||
+        !(m.isMeshBasicMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial))return;
+      treated.add(m);
+      const before=m.onBeforeCompile,key=m.customProgramCacheKey();
+      m.customProgramCacheKey=()=>key+'-night-stone-1';
+      m.onBeforeCompile=function(shader,renderer){
+        before.call(this,shader,renderer);
+        const vary='varying vec3 cityWorld,cityFace,citySpan; varying vec2 cityPanel;\n';
+        shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          mat4 cityBasis=modelMatrix;
+          #ifdef USE_INSTANCING
+            cityBasis=cityBasis*instanceMatrix;
+          #endif
+          cityWorld=(cityBasis*vec4(position,1.)).xyz;
+          cityFace=normalize(mat3(cityBasis)*normal);
+          vec3 sizes=vec3(length(cityBasis[0].xyz),length(cityBasis[1].xyz),length(cityBasis[2].xyz));
+          citySpan=abs(normal.x)>.5?sizes.zyx:sizes;
+          cityPanel=vec2(abs(normal.x)>.5?position.z:position.x,position.y)+.5;
+        `);
+        shader.fragmentShader=vary+`
+          float cityHash(vec2 v){
+            vec3 p=fract(vec3(v.xyx)*vec3(.1031,.103,.0973));
+            p+=dot(p,p.yzx+33.33);
+            return fract((p.x+p.y)*p.z);
+          }
+          float jointLine(vec2 uv,vec2 width){
+            vec2 pixel=max(fwidth(uv),vec2(.001));
+            vec2 edge=abs(fract(uv+.5)-.5);
+            vec2 seam=(1.-smoothstep(width-pixel*.65,width+pixel*.65,edge))*
+                      min(vec2(1.),width*2./pixel);
+            return max(seam.x,seam.y);
+          }
+        `+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          if(abs(cityFace.y)<.1 && citySpan.x>.28 && citySpan.y>.28){
+            vec3 eye=normalize(cameraPosition-cityWorld);
+            vec2 st=vec2(dot(cityWorld.xz,vec2(cityFace.z,-cityFace.x)),cityWorld.y);
+            float grazing=pow(clamp(1.-abs(dot(eye,cityFace)),0.,1.),3.);
+            float seed=cityHash(floor(vec2(st.x-sign(cityFace.z-cityFace.x)*cityPanel.x*citySpan.x,st.y-cityPanel.y*citySpan.y)*2.+.1));
+            float y=cityPanel.y;
+            if(citySpan.z<.075 && citySpan.y>.47 && citySpan.x>.4){
+              // View-dependent sky rim, recessed edges, curtains and interior light falloff.
+              vec2 frame=min(cityPanel,1.-cityPanel)*citySpan.xy;
+              float inset=smoothstep(0.,.08,min(frame.x,frame.y));
+              float curtain=sin(47.*cityPanel.x+seed*4.);
+              float valance=smoothstep(.19,.25,abs(cityPanel.x-.5));
+              diffuseColor.rgb*=mix(.56,1.,inset)*(.82+.24*y-valance*(.15+.095*curtain));
+              vec3 ray=reflect(-eye,cityFace);
+              float strip=pow(max(0.,1.-abs(ray.y+.065)*4.),4.);
+              diffuseColor.rgb+=vec3(.062,.114,.185)*(.18+grazing+strip*.62)*inset;
+              #ifdef NIGHT_CLEAR_GLASS
+                diffuseColor.a=min(.57,diffuseColor.a+.3*grazing+.08*strip);
+              #endif
+            }else if(citySpan.x>1.35 && citySpan.y>1.2){
+              bool brick=cityWorld.z> -88.||cityWorld.z< -157.;
+              vec2 cell=st/(brick?vec2(.46,.194):vec2(1.25,.61));
+              vec2 grid=cell;
+              if(brick)grid.x+=.5*mod(floor(grid.y),2.);
+              float mortar=jointLine(grid,brick?vec2(.013,.029):vec2(.006,.012));
+              if(cityWorld.z> -88. && abs(cityFace.x)>.9 && abs(cityWorld.x)<13.){
+                float lateral=citySpan.x*(1.-cityPanel.x)-.62;
+                vec2 toLamp=vec2(lateral,cityWorld.y-2.03);
+                diffuseColor.rgb+=vec3(.71,.32,.089)*exp(-1.54*length(toLamp*vec2(1.51,1.)));
+              }
+              float grain=cityHash(floor(st*96.))-.5;
+              float relief=(cityHash(floor(grid))-.5)*.18;
+              float ao=smoothstep(0.,.84,min(y,1.-y)*citySpan.y);
+              float sky=clamp(.46+.46*cityFace.z-.22*cityFace.x,0.,1.);
+              diffuseColor.rgb*= (.71+.29*ao)*(1.+relief-.34*mortar+
+                .11*grain*(1.-smoothstep(6.,16.,distance(cameraPosition,cityWorld))));
+              diffuseColor.rgb+=vec3(.061,.091,.151)*(.21+sky*.48+.23*grazing)*(.45+.55*ao);
+            }
+          }
+        `);
+        if(m.transparent)shader.fragmentShader='#define NIGHT_CLEAR_GLASS\n'+shader.fragmentShader;
+      };
+    });
+  }
   function create(THREE,group,quality) {
     const materials=new Map(),branches=[],leaves=[],treeSolids=[];
     const mat=(color,roughness=.86)=>{
@@ -92,6 +177,9 @@
     const slate=mat('#454b54'),paver=mat('#65676a'),joint=mat('#3a4147'),earth=mat('#383b31');
     const frame=mat('#4d565d'),glass=mat('#414b58',.34);
     const detail=Number.isFinite(quality?.vegetation)?quality.vegetation:.72;
+    const brass=mat('#b18152',.43);
+    const warmPane=new THREE.MeshBasicMaterial({color:'#ffc47d'});
+    const duskPane=new THREE.MeshBasicMaterial({color:'#526988'});
     const haven=window.nightHaven?.build(THREE,group,detail);
     const avenue=window.nightAvenue?.build(THREE,group,detail);
     function facade(box,{side,front,z,width,depth,height,floors,index}){
@@ -103,6 +191,17 @@
       box(metal,front+outward*.27,.88,edge+.22,.035,.21,.035);
       box(concrete,front+outward*.35,2.17,edge,.83,.11,1.34);
       box(trim,front+outward*.24,.065,edge,.62,.13,1.25);
+      box(warmPane,front+outward*.37,2.095,edge,.21,.037,.59);
+      for(const dir of [-1,1]){
+        box(brass,front+outward*.238,1.05,edge+dir*.45,.046,2.06,.044);
+        box(frame,front+outward*.115,height*.5,z+dir*(depth*.5-.082),.16,height,.16);
+      }
+      box(trim,front+outward*.085,.24,z,.11,.46,depth-.17);
+      for(let floor=0;floor<floors;floor++){
+        const y=2.32*floor+2.2;
+        box(deep,front+outward*.15,y,z,.21,.096,depth);
+        box(brass,front+outward*.225,y+.055,z,.07,.027,depth-.07);
+      }
       // Drainage pipe, parapet cap, varying service installations.
       box(metal,front+outward*.19,height*.5,z-depth*.5+.25,.09,height,.09);
       box(trim,front+outward*.14,height-.08,z,.32,.14,depth+.18);
@@ -121,6 +220,13 @@
         for(const sign of [-1,1]){
           const zz=z+sign*(depth*.5+.015);
           box(deep,center,y,zz,.96,1.12,.075);
+          for(const flank of [-1,1]){
+            const dx=center+flank*width*.308;
+            box(frame,dx,y,zz,.94,1.24,.076);
+            box((f+index+flank)%4===0?warmPane:duskPane,dx,y,zz+sign*.052,.77,1.06,.031);
+            box(deep,dx,y,zz+sign*.078,.035,1.1,.044);
+            box(trim,dx,y-.614,zz+sign*.11,1.08,.076,.24);
+          }
           box(glass,center,y,zz+sign*.045,.78,.94,.025);
           box(trim,center,y-.59,zz+sign*.10,1.13,.10,.26);
         }
@@ -215,6 +321,14 @@
         const xx=side*(6+i*6.7), zz=-161.5-(i%2)*.86, h=4.4+(i%3)*1.88;
         box(i%2?slate:deep,xx,h*.5,zz,5.86,h,5.3);
         box(trim,xx,h,zz,6.13,.17,5.57);
+        box(brass,xx,h-.14,zz+2.74,6,.041,.085);
+        box(deep,xx,h+.19,zz+2.47,5.96,.24,.13);
+        for(const k of [-1,1]){
+          box(frame,xx+k*2.77,h*.5,zz+2.734,.14,h,.195);
+          box(brass,xx+k*2.77,h*.5,zz+2.84,.021,h,.025);
+        }
+        for(let j=0;j<18;j++)box(woodSeat,xx-2.77+j*.326,1.96,zz+3.1,.074,.086,1.04);
+        for(let f=1;f<Math.floor(h/1.71);f++)box(trim,xx,.36+1.66*f,zz+2.71,5.78,.084,.16);
         // Slatted timber eaves and a single porch light beside the path.
         box(woodSeat,xx,2.04,zz+3.08,5.94,.11,1.03);
         box(deep,xx,2.13,zz+3.09,6.07,.1,1.08);
@@ -278,6 +392,20 @@
       }
       // West pavilion has a real exterior stair and a continuous roof deck.
       box(concrete,-19.5,3.2,-113,11,6.4,14);
+      // West pavilion service bays, recessed lights and floor breaks.
+      for(const y of [.21,3.14,6.17]){
+        box(frame,-13.915,y,-113,.24,.157,14.09);
+        box(brass,-13.776,y+.056,-113,.034,.029,14.03);
+      }
+      for(const end of [-1,1])for(let k=-2;k<=2;k++){
+        const x=-19.5+k*1.94,z=-113+end*7.03;
+        for(const y of [1.62,4.68]){
+          box(frame,x,y,z,1.51,1.93,.149);
+          box((k===end||k===-2)&&y<2?warmPane:duskPane,x,y,z+.094*end,1.36,1.72,.05);
+          box(deep,x,y,z+.137*end,.056,1.8,.04);
+          box(trim,x,y-.98,z+.19*end,1.72,.09,.37);
+        }
+      }
       box(trim,-19.5,6.49,-113,11.4,.24,14.4);
       for(let z=-118;z<=-108;z+=3.3){
         box(frame,-13.98,1.55,z,.12,1.85,1.48);
@@ -327,6 +455,20 @@
       box(trim,19.18,3.38,-112,10.7,.16,12.3);
       box(trim,14.15,2.98,-112,.42,.54,4);
       box(shopGlow,13.83,3.0,-112,.08,.38,3.5);
+      // Recessed slat ceiling, bronze window jambs and the tile plinth.
+      for(let j=0;j<30;j++)box(frame,13.88,2.756,-117.74+j*.395,.91,.058,.091);
+      for(const z of [-117.72,-114.29,-109.71,-106.28]){
+        box(frame,13.944,1.38,z,.143,2.76,.2);
+        box(brass,13.859,1.38,z,.029,2.71,.061);
+      }
+      for(const z of [-116,-108]){
+        box(trim,13.92,.801,z,.385,.076,3.56);
+        box(warmPane,13.81,.739,z,.069,.021,3.42);
+        for(let j=0;j<7;j++)box(frame,13.956,.41,z-1.47+.49*j,.067,.62,.472);
+      }
+      for(let i=0;i<8;i++)box(warmPane,13.84,2.704,-117.25+1.5*i,.17,.023,.17);
+      box(deep,19.18,3.62,-112,10.24,.31,11.98);
+      box(brass,19.18,3.802,-112,10.47,.063,12.08);
       // Glazed frontage has a transparent, walkable opening, not a texture doorway.
       const glazing=new THREE.MeshStandardMaterial({color:'#94b9c8',transparent:true,opacity:.19,roughness:.18,depthWrite:false});
       for(const z of [-116,-108]){
@@ -372,7 +514,7 @@
       neighborhood(box);
       placeSpill(glow,pool);
     }
-    const trail=[];
+    const trail=[],canopies=[];
     function follow(player,mesh,dt){
       const last=trail[trail.length-1];
       const sample={x:player.x,z:player.z};
@@ -394,12 +536,18 @@
       mesh.position.y=height(mesh.position.x,mesh.position.z)+.028;
     }
     function updateLight(darkness,player,dt,stage){
+      for(const {z,near,far} of canopies){
+        const distance=Math.abs(z-player.z);
+        if(distance>52)near.visible=false;
+        if(distance<46)near.visible=true;
+        far.visible=!near.visible;
+      }
       haven?.update(player,dt,darkness);
       avenue?.update(player,dt);
       scope?.update(player,dt,stage);
       if(bar)bar.visible=player.z< -87;
       homes.forEach((m,i)=>{m.emissiveIntensity=homeLight(darkness,i)});
-      quay?.update(player,darkness,dt,homes);
+      quay?.update(player);
       const {district,store}=eveningLight(darkness);
       lampGlow.emissiveIntensity=1.40*district;
       shopGlow.emissiveIntensity=.82*store;
@@ -407,6 +555,7 @@
       for(const {light,strength,store:isStore} of lights)light.intensity=strength*(isStore?store:district);
     }
     function finish(){
+      finishArchitecture(group);
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
       const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
       const wood=new THREE.InstancedMesh(barkGeo,mat('#514e43'),branches.length);
@@ -420,15 +569,32 @@
       const geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
       geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);geo.computeVertexNormals();
-      const foliage=new THREE.InstancedMesh(geo,new THREE.MeshStandardMaterial({color:'#ffffff',side:THREE.DoubleSide,roughness:.89}),leaves.length);
+      // Keep full leaf geometry nearby. Group distant leaves into larger cards
+      // with the same overall coverage and use hysteresis at the transition.
+      const leafMaterial=new THREE.MeshStandardMaterial({color:'#ffffff',side:THREE.DoubleSide,roughness:.89});
       const dark=new THREE.Color('#30483a'),light=new THREE.Color('#829263');
-      for(let i=0;i<leaves.length;i++){
-        const leaf=leaves[i];
-        obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation);
-        obj.scale.set(leaf.scale,leaf.scale*1.34,leaf.scale);obj.updateMatrix();
-        foliage.setMatrixAt(i,obj.matrix);foliage.setColorAt(i,dark.clone().lerp(light,leaf.tone));
+      const strips=new Map();
+      for(const leaf of leaves){
+        const z=Math.round(leaf.p[2]/20)*20;
+        if(!strips.has(z))strips.set(z,[]);
+        strips.get(z).push(leaf);
       }
-      foliage.computeBoundingSphere();group.add(foliage);
+      function canopy(items,stride){
+        const mesh=new THREE.InstancedMesh(geo,leafMaterial,Math.ceil(items.length/stride));
+        for(let i=0;i<items.length;i+=stride){
+          const leaf=items[i],scale=leaf.scale*Math.sqrt(stride);
+          obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation);
+          obj.scale.set(scale,scale*1.34,scale);obj.updateMatrix();
+          mesh.setMatrixAt(i/stride,obj.matrix);mesh.setColorAt(i/stride,dark.clone().lerp(light,leaf.tone));
+        }
+        mesh.computeBoundingSphere();group.add(mesh);
+        return mesh;
+      }
+      for(const [z,items] of strips){
+        const near=canopy(items,1),far=canopy(items,4);
+        far.visible=false;
+        canopies.push({z,near,far});
+      }
     }
     return {avenue,scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }

@@ -95,6 +95,16 @@
       wall(base,7.5,.15,0,2.6,.3,7.5);
       wall(base,7.5,2.97,0,2.8,.66,7.5);
       for(const u of [-3.62,-1.15,1.15,3.62])wall(base,7.43,1.42,u,2.26,2.84,.14);
+      // A sheltered display bay with a built-up cornice and ribbed soffit.
+      wall(dark,7.29,height+.082,0,2.61,.159,7.67);
+      wall(accent,6.018,height+.166,0,.065,.037,7.68,true);
+      wall(dark,6.096,2.52,0,.71,.121,7.58);
+      for(let k=-13;k<=13;k++)wall(oak,6.08,2.435,.274*k,.66,.053,.055);
+      for(const k of [-3.62,-1.15,1.15,3.62]){
+        wall(dark,6.231,1.37,k,.207,2.38,.182);
+        wall('#b68b62',6.118,1.37,k,.032,2.38,.055,true);
+      }
+      for(const k of [-1,0,1])wall('#f0bd82',6.04,2.39,k*2.39,.086,.026,1.36,true);
       wall(accent,6.13,2.64,0,.09,.05,7.5,true);
       panel(lettering([title],accent,base),s*6.08,3,z,3.85,.6,-s*Math.PI/2);
       wall(base,5.7,3.1,2.9,1.78,.66,.14);

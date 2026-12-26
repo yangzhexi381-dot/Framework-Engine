@@ -105,6 +105,16 @@
     });
     panel(wood,0,.024,-5,5.78,10,-pi/2);
     box(0,3.59,-5,5.84,.22,10,ink);box(0,1.73,-9.89,5.84,3.46,.2,walnut);
+    // Two stepped parapets carry a brass balustrade above the illuminated sign.
+    box(0,3.82,-.07,6.07,.29,.33,walnut);
+    box(0,4.024,-.07,6.15,.101,.41,brass);
+    for(let j=-10;j<=10;j++)box(j*.278,4.36,-.135,.041,.64,.043,brass);
+    box(0,4.672,-.14,5.82,.056,.083,brass);
+    for(const s of [-1,1]){
+      box(2.85*s,1.94,.076,.19,3.9,.23,ink);
+      box(2.85*s,1.94,.21,.038,3.9,.034,brass);
+      box(2.85*s,2.35,.27,.074,.83,.091,'#ffd79b',luminous);
+    }
     // Header sits above the open doorway and glazed bays.
     for(const s of [-1,1]){
       box(s*2.83,1.73,-5,.18,3.46,10,walnut);

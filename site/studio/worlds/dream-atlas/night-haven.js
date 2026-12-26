@@ -67,6 +67,16 @@
   ];
   score.forEach(Object.freeze);Object.freeze(score);
   const showAge=(clock,cue)=>(clock-cue+period)%period;
+  function waterGeometry(T){
+    // Both banks share the vertices at x=41. No overlapping transparent planes.
+    const channel=new T.BufferGeometry();
+    channel.setAttribute('position',new T.Float32BufferAttribute([
+      -41,.025,-148, -41,.025,-138, 41,.025,-148, 41,.025,-138,
+      41,.025,-179, 41,.025,-107, 108,.025,-179, 108,.025,-107
+    ],3));
+    channel.setIndex([0,1,2, 2,1,3, 4,2,6, 2,3,6, 3,7,6, 3,5,7]);
+    return channel;
+  }
   function build(T,parent,detail){
     const root=new T.Group();parent.add(root);root.visible=false;
     const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,10,7),leaf=new T.OctahedronGeometry(1);
@@ -385,20 +395,78 @@
     }
     // Towers face the end of the pier. Their bands and water share the same palette.
     const colors=['#ffa077','#87cbff','#ffa6c9','#ffd784','#ba9bfd','#64dbde','#fc809f'];
+    const highrise=new T.CylinderGeometry(3.91,3.91,1,64,1,true);
+    const curtain=new T.InstancedMesh(highrise,new T.ShaderMaterial({
+      vertexShader:`varying vec3 p,n;
+        varying vec2 bay;
+        varying float floorCount;
+        void main(){
+          p=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+          n=normal;
+          floorCount=instanceMatrix[1].y;
+          bay=uv*vec2(32.,floorCount);
+          gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+        }`,
+      fragmentShader:`varying vec3 p,n;
+        varying vec2 bay;
+        varying float floorCount;
+        float pick(vec2 cell){
+          vec3 q=fract(vec3(cell.xyx)*vec3(.1031,.1137,.0973));
+          q+=dot(q,q.yzx+31.32);
+          return fract((q.x+q.y)*q.z);
+        }
+        void main(){
+          vec2 cell=floor(bay),f=fract(bay),aa=min(vec2(.24),fwidth(bay));
+          vec2 border=smoothstep(vec2(.04)-aa,vec2(.06)+aa,min(f,1.-f));
+          float pane=border.x*border.y;
+          vec3 eye=normalize(cameraPosition-p);
+          vec3 ray=reflect(-eye,normalize(n));
+          float id=pick(cell+floorCount);
+          float slat=.52+.48*cos(53.*f.x);
+          float shade=smoothstep(.18,.82,f.y)*(.45+.32*slat);
+          vec3 room=mix(vec3(.86,.43,.18),vec3(.31,.58,.84),step(.78,id));
+          float lit=smoothstep(.63,.73,id)*(.23+.64*pick(cell.yx))*(1.-shade);
+          vec3 blue=mix(vec3(.006,.011,.032),vec3(.053,.12,.23),smoothstep(-.28,.6,ray.y));
+          blue+=vec3(.084,.066,.132)*pow(max(0.,1.-abs(ray.x+.4)),9.);
+          vec3 result=mix(vec3(.014,.021,.04),blue*(.54+.46*id)+lit*room,pane);
+          gl_FragColor=vec4(result,1.);
+          #include <colorspace_fragment>
+        }`
+    }),7);
+    root.add(curtain);
     for(let j=0;j<7;j++){
       const z=-173+j*10,h=[13,19,16,23,18,14,21][j],x=95+(j%2)*4;
-      place(round,'#192441',x,h/2,z,3.91,h,3.91,true);
-      for(let i=0;i<h;i++){
-        place(round,i===h-1?ivory:colors[j],x,i+.9,z,4.01,i===h-1?.23:.052,4.01,true);
-        for(let k=-4;k<=4;k++)if(rand()>.53){
-          const a=k*.31;
-          box(rand()>.55?'#f0c68e':'#5288af',x-3.95*Math.cos(a),i+.45,z+3.95*Math.sin(a),.29,.32,.36,true);
-        }
+      obj.position.set(x,h*.5,z);obj.rotation.set(0,0,0);obj.scale.set(1,h,1);
+      obj.updateMatrix();curtain.setMatrixAt(j,obj.matrix);
+      const cap=1.1+.52*(j%3);
+      place(round,'#202d45',x,h+cap*.5,z,3.18,cap,3.18,true);
+      place(round,'#374663',x,h+.05,z,4.19,.13,4.19,true);
+      place(round,ivory,x,h+cap,z,3.35,.074,3.35,true);
+      place(round,colors[j],x,h+cap*.66,z,3.22,.043,3.22,true);
+      for(let k=0;k<24;k++){
+        const a=k*Math.PI/12;
+        const dx=Math.cos(a),dz=Math.sin(a);
+        box(k%3?'#805e42':ivory,x+3.29*dx,h+cap*.5,z+3.29*dz,.058,cap,.058,true);
+        if(k%3===0)box('#41516c',x+3.94*dx,h*.5,z+3.94*dz,.065,h,.065,true);
       }
-      box('#23304a',89,1.36,z,2,2.75,10,true);
-      box(teal,87.92,.27,z,.08,.13,10,true);
-      for(let k=0;k<6;k++)box('#b09075',87.93,1.38,z+k*1.6-4,.1,1.97,.85,true);
+      for(let i=0;i<h;i++){
+        const hue=new T.Color(colors[j]).multiplyScalar(i%4===3?.96:.49);
+        place(round,i===h-1?ivory:hue,x,i+.93,z,4.01,i===h-1?.105:.048,4.01,true);
+      }
+      // Glazed arcade with recessed shop lights at the waterline.
+      box('#152034',89,1.36,z,2,2.75,10,true);
+      box(teal,87.92,.27,z,.08,.094,10,true);
+      box('#584333',87.86,2.64,z,.9,.23,10,true);
+      box(gold,87.44,2.54,z,.032,.055,10,true);
+      for(let k=0;k<6;k++){
+        const u=z+(k+.5)*10/6-5;
+        box((k+j)%3?'#c48253':'#405b73',87.95,1.44,u,.056,1.91,1.46,true);
+        box('#23223b',87.86,1.44,u,.081,2.02,.066,true);
+        box('#302c3b',87.86,1.93,u,.11,.064,1.55,true);
+        box('#463438',87.55,1.38,u-.82,.18,2.44,.14,true);
+      }
     }
+    curtain.computeBoundingSphere();
     const time={value:12.35},night={value:0};
     const banks=`
       const float g=9.81;
@@ -467,7 +535,7 @@
           (1.-smoothstep(.8,3.,abs(id-3.)));
         return mix(cool,vec3(1.,.40,.037),gold);
       }`;
-    // Reflect just the east basin group. Mirror eye and basis in y=.025,
+    // One pass for the entire waterfront. Mirror eye and basis in y=.025,
     // reversing local X as well to preserve the camera's handedness.
     const mirror=new T.PerspectiveCamera(),vp=new T.Matrix4();
     const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true});
@@ -475,8 +543,13 @@
     const clear=new T.Color(),clip=new T.Plane(),q=new T.Vector4(),v=new T.Vector4();
     let lastSample=-1;
     const lastView=new T.Matrix4(),lastProjection=new T.Matrix4();
+    const viewFrustum=new T.Frustum(),viewProjection=new T.Matrix4();
+    const waterBounds=[[-41,41,-148,-138],[41,108,-179,-107]].map(([x,u,z,v])=>
+      new T.Box3(new T.Vector3(x,.024,z),new T.Vector3(u,.026,v)));
     function reflectHaven(renderer,scene,camera){
       if(camera===mirror||camera.position.y<=.026)return;
+      viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      if(!waterBounds.some(box=>viewFrustum.intersectsBox(box)))return;
       // Never reuse a stale projection while moving or turning.
       if(time.value>=lastSample&&time.value-lastSample<1/30&&
           lastView.equals(camera.matrixWorld)&&lastProjection.equals(camera.projectionMatrix))return;
@@ -507,7 +580,7 @@
         renderer.setRenderTarget(target);
         renderer.setClearColor(0,0);
         renderer.clear();
-        renderer.render(root,mirror);
+        renderer.render(scene,mirror);
       }finally{
         renderer.setRenderTarget(prev);
         renderer.setClearColor(clear,alpha);
@@ -515,13 +588,20 @@
       }
     }
     const flip=new T.Vector3(-1,1,1);
-    const basin=new T.Mesh(new T.PlaneGeometry(67,72),new T.ShaderMaterial({
-      uniforms:{time,night,reflection,mirrorVP,band:{value:band.map(c=>new T.Color(c))}},
+    const channel=waterGeometry(T);
+    const lanterns=window.nightQuay.riverLanterns;
+    const basin=new T.Mesh(channel,new T.ShaderMaterial({
+      uniforms:{time,night,reflection,mirrorVP,
+        lanternSites:{value:lanterns.map(([x,z])=>new T.Vector2(x,z))},
+        lanternColors:{value:lanterns.map(row=>new T.Color(row[3]))},
+        band:{value:band.map(c=>new T.Color(c))}},
       vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
       fragmentShader:`varying vec3 p;uniform float time,night;
       uniform sampler2D reflection;
       uniform mat4 mirrorVP;
       uniform vec3 band[7];
+      uniform vec2 lanternSites[${lanterns.length}];
+      uniform vec3 lanternColors[${lanterns.length}];
       ${waterGLSL}
       void main(){
         vec3 d=normalize(p-cameraPosition);
@@ -533,7 +613,18 @@
         float r=length(delta);
         float phase=r*14.-time*6.4+local;
         float swell=exp(-1.2*r)*(1.-smoothstep(.8,3.,fwidth(phase)));
-        n.xz*=.53;
+        n.xz*=mix(.35,.53,smoothstep(29.,57.,p.x));
+        vec3 lamp=vec3(0.);
+        if(abs(p.x)<12.){
+          for(int i=0;i<${lanterns.length};i++){
+            vec2 deltaL=p.xz-lanternSites[i];
+            float rL=length(deltaL);
+            float wL=exp(-1.9*rL);
+            float ripple=cos(rL*18.-time*3.6+float(i)*2.4);
+            n.xz+=.061*ripple*wL*deltaL/max(.025,rL);
+            lamp+=lanternColors[i]*wL*(.14+.052*ripple);
+          }
+        }
         n.xz+=.14*delta/max(.03,r)*swell*cos(phase);
         n=normalize(n);
         vec4 uvh=mirrorVP*vec4(p,1.);
@@ -551,6 +642,10 @@
         float fresnel=.16+.70*pow(1.-clamp(dot(-d,n),0.,1.),3.);
         vec3 c=riverSky(d,n,night)*.39*(1.-.78*light.a*mask);
         c+=light.rgb*mask*fresnel*clamp(.88+9.*slope.y,.35,1.35);
+        float bankDistance=5.-abs(p.z+143.);
+        float quay=1.-smoothstep(29.,41.,p.x);
+        c*=1.-quay*.39*exp(-max(0.,bankDistance)*3.);
+        c+=lamp;
         float span=clamp((p.x-55.)/5.5+.13*slope.x,0.,5.999);
         int pier=int(span);
         vec3 wash=mix(band[pier],band[pier+1],fract(span));
@@ -568,7 +663,7 @@
     }));
     basin.onBeforeRender=reflectHaven;
     basin.material.addEventListener('dispose',()=>target.dispose());
-    basin.rotation.x=-Math.PI/2;basin.position.set(74.5,.025,-143);root.add(basin);
+    root.add(basin);
     // Seven banks share their light and choreography with the water shader.
     const resolution={value:500},size=new T.Vector2();
     const resize=renderer=>{resolution.value=renderer.getRenderTarget()?.height??renderer.getDrawingBufferSize(size).y};
@@ -854,7 +949,7 @@
     const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)');
     return {update(p,dt,darkness){
       const still=motion?.matches;
-      root.visible=p.z< -71;
+      root.visible=p.z< -62;
       cores.visible=spray.visible=p.x>7;
       fireworks.visible=!still;
       if(still)time.value=3.1;
@@ -866,5 +961,5 @@
       night.value=darkness;
     }};
   }
-  window.nightHaven=Object.freeze({period,score,showAge,waterGLSL,build,walkable,height,east,seats,solids,interaction});
+  window.nightHaven=Object.freeze({period,score,showAge,waterGLSL,waterGeometry,build,walkable,height,east,seats,solids,interaction});
 })();

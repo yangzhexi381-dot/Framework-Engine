@@ -212,6 +212,14 @@
           else box(i,1.65,-4.5,d,3.3,.19,dark);
         }
       }
+      // Projecting lintel, brass drip edge and exposed rafters on the river side.
+      box(5,3.29,-4.79,10.48,.17,.85,dark);
+      glow(5,3.216,-5.21,10.5,.033,.044,'#c59251');
+      for(let j=0;j<=20;j++)box(j*.5,3.16,-4.77,.059,.081,.87,oak);
+      for(let j=0;j<5;j++){
+        glow(1+2*j,3.09,-4.89,.74,.043,.098,gold);
+        box(1+2*j,.46,-4.665,1.97,.099,.267,brass);
+      }
       add(cube,glass,5,1.85,-4.5,10,2.8,.032,'#9bbfea');
       for(const s of sides){
         add(cube,glass,0,1.85,2.75*s,.035,2.8,3.5,'#a7d8e9');
@@ -337,6 +345,21 @@
       box(x+4,h/2,z,8,h,13.8,floors===2?'#bcab99':'#9ea4a9');
       box(x+4,h,z,9,.23,14.55,iron);
       box(x+4,h+.4,z+2.5,3,.8,3,'#878581');
+      for(const end of sides){
+        const v=z+end*6.92;
+        box(x+4,h-.22,v,8.16,.089,.17,brass);
+        for(let f=0;f<floors;f++){
+          const yy=1.53+f*3.1;
+          for(const k of [-1,0,1]){
+            const xx=x+4+2.35*k;
+            box(xx,yy,v,1.57,1.94,.138,iron);
+            glow(xx,yy,v+end*.09,1.38,1.68,.054,(k+f+end)%4?'#38516a':'#f1b677');
+            box(xx,yy,v+end*.135,.061,1.77,.05,iron);
+            box(xx,yy+.38,v+end*.135,1.41,.054,.043,iron);
+            box(xx,yy-.96,v+end*.17,1.83,.085,.32,oak);
+          }
+        }
+      }
       for(let i=0;i<floors;i++){
         const y=i*3.1;
         box(x-.7,y+.1,z,1.53,.19,13.86,'#ada298');
@@ -527,62 +550,9 @@
       mesh.computeBoundingSphere();root.add(mesh);
     }
     batches.clear();
-    const uniforms={time:{value:0},night:{value:0},homes:{value:new Float32Array(4)},
-      lanternSites:{value:riverLanterns.map(([x,z])=>new T.Vector2(x,z))},
-      lanternColors:{value:riverLanterns.map(([, , , hue])=>new T.Color(hue))}};
-    const water=new T.Mesh(new T.PlaneGeometry(82,10),new T.ShaderMaterial({
-      uniforms,vertexShader:`varying vec3 pos;
-        void main(){pos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);}`,
-      fragmentShader:`varying vec3 pos;uniform float time,night,homes[4];
-        uniform vec2 lanternSites[${riverLanterns.length}];
-        uniform vec3 lanternColors[${riverLanterns.length}];
-        ${window.nightHaven.waterGLSL}
-        void main(){
-          vec3 d=normalize(pos-cameraPosition);
-          vec3 n=waterNormal(pos.xz,time);
-          vec3 ray=reflect(d,n);
-          float wave=clamp(5.*n.z+2.*n.x,-.28,.28);
-          float edge=ray.z<0.?-152.:-137.;
-          float x=abs(pos.x+ray.x*(edge-pos.z)/((ray.z<0.?-1.:1.)*max(.08,abs(ray.z))));
-          float dist=abs(mod(x-6.2+3.25,6.5)-3.25);
-          float lights=(.047/(.043+dist*dist))*(.35+wave*1.5)*smoothstep(0.,.38,abs(d.z));
-          float rail=abs(abs(pos.x)-2.17+wave);
-          vec3 rgb=riverSky(d,n,night)+vec3(.95,.59,.29)*(.63*lights+.009/(.1+rail*rail));
-          // Project the lights on the far bank through the view ray, then break
-          // their reflections into interrupted strands below each warm window.
-          if(ray.z<-.06){
-            float hit=pos.x+ray.x*(-158.8-pos.z)/ray.z;
-            float level=abs(ray.y*(-158.8-pos.z)/ray.z);
-            float band=abs(mod(abs(hit)-6.+3.35,6.7)-3.35);
-            float house=floor((abs(hit)-6.+3.35)/6.7);
-            float light=homes[int(mod(house+(hit>0.?2.:0.),4.))];
-            float ripple=.5+.5*sin(wave*9.+n.x*33.);
-            float strand=band+1.78*wave;
-            float tail=exp(-.23*level)*smoothstep(.06,.54,-ray.z);
-            rgb+=vec3(.87,.45,.16)*tail*(.16+light)*(.1+.66*ripple)/ (1.+6.*strand*strand);
-          }
-          rgb+=vec3(.013,.032,.043)*(1.-night*.66)*(.8+wave);
-          for(int i=0;i<${riverLanterns.length};i++){
-            vec2 r=pos.xz-lanternSites[i];
-            vec2 along=normalize(vec2(d.x,d.z-.00001));
-            vec2 across=vec2(along.y,-along.x);
-            float streak=abs(dot(r,across)+wave*.77);
-            float tail=dot(r,along);
-            float gleam=exp(-streak*streak*13.-tail*tail*1.65)*(.61+wave*1.54);
-            rgb+=lanternColors[i]*gleam*.29;
-          }
-          gl_FragColor=vec4(rgb,1.);
-          #include <colorspace_fragment>
-        }`
-    }));
-    const still=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    water.rotation.x=-pi/2;water.position.set(0,.025,-143);root.add(water);
+    // The river and east basin share a single water mesh and planar reflection.
     root.visible=false;
-    return {update(p,d,dt,homes){
-      for(let i=0;i<4;i++)uniforms.homes.value[i]=homes[i].emissiveIntensity;
-      root.visible=p.z< -62;
-      uniforms.time.value=still?.matches?0:uniforms.time.value+dt;uniforms.night.value=d;
-    }};
+    return {update(p){root.visible=p.z< -62;}};
   }
   window.nightQuay=Object.freeze({build,inside,interaction,solids,riverLanterns,figurineColors});
 })();

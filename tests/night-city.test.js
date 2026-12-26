@@ -18,7 +18,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=lamplight2"'));
+  assert.ok(html.includes('src="./night-city.js?v=quays9"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -99,7 +99,7 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-haven.js?v=crown8','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-haven.js?v=quays9','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
 
 test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
@@ -161,7 +161,7 @@ test('roof scenery clears the rear of Starry River including projecting windows'
     }
     assert.equal(skylineDepth(-68,half),-68);
   }
-  assert.ok(hostedAtlas(source).includes('night-observatory.js?v=3'));
+  assert.ok(hostedAtlas(source).includes('night-observatory.js?v=quays9'));
 });
 
 test('fluorescent décor is bounded to river and quay, uses no new collision or route hooks',()=>{
@@ -173,7 +173,7 @@ test('fluorescent décor is bounded to river and quay, uses no new collision or 
  assert.equal(new Set(figurineColors).size,4);
  assert.ok(Object.isFrozen(riverLanterns)&&riverLanterns.every(Object.isFrozen));
  const html=hostedAtlas(source);
- assert.ok(html.includes('src="./night-quay.js?v=water5"'));
+ assert.ok(html.includes('src="./night-quay.js?v=quays9"'));
  assert.ok(html.includes('spawn:{x:.1,z:12.6,yaw:0}'));
 });
 
@@ -187,7 +187,7 @@ test('avenue breaks both rows at the same junction and keeps the central approac
   assert.ok(solids.every(s=>window.atlasNightCity.obstacles.includes(s)));
   assert.ok(solids.every(s=>s.maxZ<=-103||s.maxX< -2.5||s.minX>2.5));
   const html=hostedAtlas(source);
-  assert.ok(html.includes('night-avenue.js?v=lamplight2'));
+  assert.ok(html.includes('night-avenue.js?v=quays9'));
   assert.ok(html.includes('nightCity?.avenue?.replaces(R,H)'));
 });
 
@@ -308,4 +308,24 @@ test('the river show has a symmetric finale, a dark interval and seamless launch
   assert.ok(score.every(([cue])=>showAge(17.8,cue)>3.6));
   assert.equal(showAge(period-.25,1),period-1.25);
   assert.equal(showAge(period+1,1),0);
+});
+
+test('one coplanar river mesh spans the channel and basin with a welded seam',async()=>{
+  const T=await import('../site/between/vendor/three.module.min.js');
+  const mesh=window.nightHaven.waterGeometry(T);
+  const pos=mesh.getAttribute('position'),idx=mesh.index.array;
+  let area=0,shared=0;
+  for(let i=0;i<idx.length;i+=3){
+    const vertices=Array.from(idx.slice(i,i+3),k=>new T.Vector3().fromBufferAttribute(pos,k));
+    const [a,b,c]=vertices;
+    assert.ok(vertices.every(v=>Math.abs(v.y-.025)<1e-6));
+    const cross=b.clone().sub(a).cross(c.clone().sub(a));
+    assert.ok(cross.y>0);
+    area+=cross.y/2;
+    if(vertices.filter(v=>v.x===41&&Math.abs(v.z+143)===5).length===2)shared++;
+  }
+  assert.equal(area,82*10+67*72);
+  assert.equal(shared,2);
+  assert.equal(pos.count,8);
+  mesh.dispose();
 });
