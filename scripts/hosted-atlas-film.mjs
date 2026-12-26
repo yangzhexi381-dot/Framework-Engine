@@ -266,7 +266,7 @@ export function hostedAtlasFilm(source) {
   patch('O!==se&&(se=O,D.forEach','O!==se&&(se=O,hall?hall.sync(O):D.forEach');
   patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,update:(dt,time,state,player)=>hall&&hall.update(time,Y,player,state.quality),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
   patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
-  patch('<script>/* Three.js','<script src="./floors.js?v=4"> </script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./floors.js?v=5"> </script><script>/* Three.js');
   patch('<script>/* Three.js','<script src="./railcraft.js?v=2"></script><script>/* Three.js');
   return hostedLastDay(hostedNightCity(hostedValley(html)));
 }
