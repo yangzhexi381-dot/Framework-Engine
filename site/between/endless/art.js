@@ -1,4 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
+import { surfaceSample, surfaceTypes, relief } from './surface-fields.js';
 
 export function seeded(seed = 761) {
   return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -98,6 +99,38 @@ export function paint(type) {
   return map;
 }
 
+// The same samples generate albedo (sRGB) and a separately linear,
+// RG-packed height/roughness map. Height is R, roughness is G as Three expects.
+// Generate at a bounded resolution and share across the six connected sets.
+function materialFields(kind,high) {
+  const n=high?(globalThis.feCinema?.enabled?1024:512):256;
+  const pixels=new Uint8ClampedArray(n*n*4), data=new Uint8ClampedArray(pixels.length);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const {base,height,roughness}=surfaceSample(kind,(x+.5)/n,(y+.5)/n);
+    const i=(y*n+x)*4;
+    pixels[i]=pixels[i+1]=pixels[i+2]=Math.round(base*255);pixels[i+3]=255;
+    data[i]=Math.round(height*255);data[i+1]=Math.round(roughness*255);data[i+2]=0;data[i+3]=255;
+  }
+  function texture(bytes,colorSpace){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=n;
+    canvas.getContext('2d').putImageData(new ImageData(bytes,n,n),0,0);
+    const t=new T.CanvasTexture(canvas);
+    t.colorSpace=colorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=high?8:4;
+    return t;
+  }
+  return {albedo:texture(pixels,T.SRGBColorSpace),data:texture(data,T.NoColorSpace),users:0};
+}
+function useFields(material,fields,high,k){
+  material.map=fields.albedo;
+  material.roughness=1;material.roughnessMap=fields.data;
+  if(high){material.bumpMap=fields.data;material.bumpScale=relief[k];}
+  fields.users++;
+  material.addEventListener('dispose',()=>{
+    if(--fields.users===0)fields.data.dispose();
+  });
+  return material;
+}
+
 // Batch identical surfaces and silhouettes. All positions are in metres.
 function leafBlade() {
   const g = new T.PlaneGeometry(1, 1, 4, 9),
@@ -128,9 +161,8 @@ export function studio(scene, high, maps = {}) {
   }
   function mat(k) {
     if (mats[k]) return mats[k];
-    const map = ['wood', 'stone', 'brick', 'plaster', 'velvet', 'tile', 'poster'].includes(k)
-      ? texture(k)
-      : null;
+    const fields=surfaceTypes.includes(k)?(maps['surface-'+k]??=materialFields(k,high)):null;
+    const map=k==='poster'?texture(k):null;
     if (k === 'lit' || k === 'sky')
       return (mats[k] = new T.MeshBasicMaterial({
         map: k === 'sky' ? texture(k) : null,
@@ -139,22 +171,20 @@ export function studio(scene, high, maps = {}) {
     if (k === 'shadow')
       return (mats[k] = new T.MeshBasicMaterial({ map: texture(k), transparent: true, depthWrite: false }));
     if(high&&k==='velvet'){
-      return (mats[k]=new T.MeshPhysicalMaterial({
-        map,bumpMap:map,bumpScale:.012,roughness:.92,
+      return (mats[k]=useFields(new T.MeshPhysicalMaterial({
         sheen:.42,sheenColor:0x965358,sheenRoughness:.78
-      }));
+      }),fields,high,k));
     }
-    return (mats[k] = new T.MeshStandardMaterial({
+    const material = new T.MeshStandardMaterial({
       map,
-      bumpMap: high ? map : null,
-      bumpScale: 0.027,
       roughness: { metal: 0.28, glass: 0.1, liquid: 0.18, wood: 0.39, tile: 0.42 }[k] ?? 0.81,
       metalness: k === 'metal' ? 0.62 : 0.03,
       transparent: k === 'glass' || k === 'liquid',
       opacity: k === 'glass' ? 0.2 : k === 'liquid' ? 0.69 : 1,
       depthWrite: k !== 'glass',
       emissive: k === 'liquid' ? 0x090417 : 0,
-    }));
+    });
+    return (mats[k]=fields?useFields(material,fields,high,k):material);
   }
   function put(shape, k, color, x, y, z, w, h, d, rx = 0, ry = 0, rz = 0) {
     if (shape === 'leaf') mat((k = 'foliage')).side = T.DoubleSide;
