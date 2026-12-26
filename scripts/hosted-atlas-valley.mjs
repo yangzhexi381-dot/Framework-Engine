@@ -3,7 +3,7 @@ export function hostedValley(html){
     if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   }
-  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5&grove=1"></script><script>/* Three.js');
   patch('</head>','<script type="module" src="./emergence.js"></script></head>');
   patch('<script>/* Three.js','<script src="./emergence-shader.js"></script><script>/* Three.js');
   // One uniform and no additional draw calls, even on lower quality.
