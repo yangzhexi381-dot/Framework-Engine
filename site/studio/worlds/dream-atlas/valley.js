@@ -1085,7 +1085,7 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
     if(key!==pose){
       if(!mirror)mirror=camera.clone();
       mirror.position.set(x,2*level-y,z);
-      mirror.rotation.set(-pitch,yaw,-roll,'YXZ');
+      mirror.rotation.set(-pitch,yaw,roll ? -roll : 0,'YXZ');
       mirror.projectionMatrix.copy(camera.projectionMatrix);
       mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
       // Leave close grass and the moving train out of the cached landscape.
