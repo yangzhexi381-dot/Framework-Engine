@@ -19,7 +19,7 @@ const captureErrors=(page,errors)=>{
 async function visit(page,id,mode,touch=false){
   const url=new URL(atlas);url.searchParams.set('world',id);url.searchParams.set('dev','1');
   if(mode==='depth')url.searchParams.set('art','depth');
-  await page.goto(url.href);
+  await page.goto(url.href,{timeout:90000});
   const start=page.locator('#start:enabled');
   if(touch)await start.tap({timeout:60000});else await start.click({timeout:60000});
   await page.locator('#hud').waitFor();
