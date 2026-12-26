@@ -35,7 +35,7 @@ test('atrium blocks the void and dais but leaves the central landing open',()=>{
 test('hosted hall keeps the original stair controller, saves and classic branch',()=>{
   const src=read('index.html'),html=hostedAtlas(src);
   assert.ok(!src.includes('floors.js'));
-  for(const anchor of ['floors.js?v=2','hall.sync(O)','hall.update(time,Y)','hall?null:classic()','canSave:()=>!j,save:()=>({level:z})'])assert.ok(html.includes(anchor),anchor);
+  for(const anchor of ['floors.js?v=3','hall.sync(O)','hall.update(time,Y,player)','hall?null:classic()','canSave:()=>!j,save:()=>({level:z})'])assert.ok(html.includes(anchor),anchor);
 });
 test('hosted spiral climbs beyond both pools, descends and restores the train exit',()=>{
   const html=hostedAtlas(read('index.html'));
@@ -64,4 +64,41 @@ test('hosted spiral climbs beyond both pools, descends and restores the train ex
   assert.equal(world.save().level,137);
   world.restore({level:-1});
   assert.ok(world.allowPortal());
+});
+test('travelling exhibits clear the stairwell, plinth, walls and reading seats',()=>{
+  const {hunt,drift}=window.feFloors;
+  for(const level of [0,1,6,137]){
+    for(let i=0;i<7;i++){
+      let minX=7,maxX=-7,minZ=14,maxZ=-10;
+      for(let n=-2;n<800;n++){
+        const {x,z}=i<3?hunt(n*.08,level,i):drift(n*.08,level,i-3);
+        assert.ok(Math.abs(x)<5.6&&z<13.1&&z>3.3);
+        assert.ok(!blocked(x,z,level));
+        minX=Math.min(x,minX);maxX=Math.max(x,maxX);
+        minZ=Math.min(z,minZ);maxZ=Math.max(z,maxZ);
+      }
+      assert.ok(maxX-minX>3||maxZ-minZ>5);
+    }
+  }
+});
+test('a bite turns a function into its primitive then the next meal spawns',()=>{
+  const {hunt,menu}=window.feFloors;
+  for(let i=0;i<menu.length;i++){
+    const before=hunt(5.6*(i+.55),0,0),after=hunt(5.6*(i+.88),0,0);
+    assert.equal(before.label,menu[i][0]);
+    assert.equal(after.label,menu[i][1]);
+    assert.ok(after.done&&!before.done&&after.label.endsWith('+ C'));
+    assert.ok(hunt(5.6*(i+.76),0,0).size<.001);
+  }
+});
+test('all four courses stay populated after recycling and restoring high floors',()=>{
+  const {lesson}=window.feFloors;
+  for(let n=0;n<180;n++){
+    const titles=Array.from({length:4},(_,k)=>lesson(n,k)[0]);
+    assert.equal(new Set(titles).size,4);
+    for(let k=0;k<4;k++){
+      assert.notEqual(lesson(n,k),lesson(n+1,k));
+      assert.ok(lesson(n,k).every(Boolean));
+    }
+  }
 });

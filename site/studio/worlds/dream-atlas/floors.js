@@ -18,15 +18,64 @@
     const grass=phase<.44?1:phase<.51?1-.77*(phase-.44)/.07:.23+.77*(phase-.51)/.49;
     return {bend,grass};
   }
+  // Each lap has a different depth. The food slows down at the bite and the
+  // antiderivative leaves from the animal's mouth before the next chase.
+  const menu=[
+    ['sin x','−cos x + C'],['cos x','sin x + C'],['sec² x','tan x + C'],
+    ['sin 2x','−½ cos 2x + C'],['eˣ','eˣ + C'],['2x','x² + C']
+  ];
+  function hunt(t,level,i){
+    const u=Math.max(0,t)/(5.6+i*.48)+i*.34+level*.19;
+    const turn=Math.floor(u),f=u-turn,dir=turn%2?-1:1;
+    const bite=Math.max(0,1-Math.abs(f-.76)*8);
+    const meal=menu[(turn+2*i+level)%menu.length];
+    const done=f>=.76;
+    const span=3.81+.49*sin(2.12*u+level);
+    const z=[6.22,8.04,11.95][i]+.5*sin(u*4.3+i+level)+.24*sin(7.16*u);
+    const yaw=(dir>0?pi:0)+dir*pi*.5*(1-Math.min(1,f*8,(1-f)*8));
+    return {x:-dir*span*cos(pi*f),z,yaw,
+      dir,bite,done,rise:f-.76,label:meal[done?1:0],size:done?Math.min(1,(f-.76)*20,(1-f)*12):Math.min(1,f*9,(.76-f)*10),
+      lead:done?.38: .4+1.06*Math.min(1,(.76-f)*3.7)};
+  }
+  function drift(t,level,i){
+    const a=t*(.52+i*.039)+level*2.39+i*1.75+.4*sin(t*.84+i);
+    if(i<2)return {x:(i?1:-1)*(4.57+.55*sin(2.17*a)),z:7.95+4.18*cos(a)};
+    if(i===2)return {x:3.8*sin(a),z:8.36+2.91*cos(a*.74)};
+    return {x:2.96+1.68*cos(a*.73),z:4.16+.56*sin(a*1.67)};
+  }
+  // Four disciplines per landing. Within each discipline the syllabus cycles independently.
+  const courses=[
+    [
+      ['有机化学 · 背面进攻','HO⁻ + CH₃Br → CH₃OH + Br⁻','SN2 请走后门，正门是离去基团专用通道。'],
+      ['有机化学 · 消去反应','BrCH₂CH₃ + OH⁻ → C₂H₄ + H₂O + Br⁻','醇碱加热，E2 双人操请优先反式共平面。'],
+      ['有机化学 · 狄尔斯–阿尔德','C₄H₆ + C₂H₄ → C₆H₁₀','丁二烯请先摆好 s-cis，乙烯只带了两把椅子。'],
+      ['有机化学 · 格氏试剂','RMgBr + H₂O → RH + MgBrOH','水分子路过，今天的碳碳键就不接了。']
+    ],[
+      ['结构化学 · 苯环合租','C₆H₆    Π₆⁶','六个 π 电子合租一圈，谢绝固定座位。'],
+      ['结构化学 · 烯丙基','CH₂=CH–CH₂⁺    Π₃²','三个碳两张饭票，正电荷拒绝独自背锅。'],
+      ['结构化学 · 丁二烯','CH₂=CH–CH=CH₂    Π₄⁴','四个 p 轨道排练大 π 键，中间那根也有戏份。']
+    ],[
+      ['前线轨道 · 招聘会','HOMO  →  LUMO','一方有电子，一方有空位。还得看对称性。'],
+      ['前线轨道 · 乙烯','π  HOMO     /     π*  LUMO','反键轨道在两碳之间多划了一条禁停线。'],
+      ['前线轨道 · 颜色声明','ψ   ↔   −ψ       |ψ|² 不变','红蓝代表相位符号，请勿按正负电荷分班。']
+    ],[
+      ['量子力学 · 哈密顿点名','Ĥψ = Eψ','本征态答到，出来还是自己，只是乘了个 E。'],
+      ['量子力学 · 排队事故','[x̂, p̂ₓ] = iℏ','先量位置还是先量动量？这两位不肯换班。'],
+      ['量子力学 · 归一化','∫ |ψ|² dτ = 1','全空间查寝，概率加起来只能有一个人。'],
+      ['量子力学 · 箱中粒子','Eₙ = n²h² / (8mL²)','无限深势阱不设零楼，基态也得交动能。'],
+      ['量子力学 · 时间演化','iℏ ∂ψ/∂t = Ĥψ','薛定谔催更了，哈密顿算符负责推进剧情。']
+    ]
+  ];
+  const lesson=(level,k)=>courses[k][level%courses[k].length];
   function create(T,scene,H,axis,steps){
     let seed=421;
     const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const root=new T.Group();scene.add(root);
     scene.background=new T.Color('#d8efef');
-    scene.fog=new T.FogExp2('#e2efed',.037);
-    const sun=new T.DirectionalLight('#fff0cf',2.05);
+    scene.fog=new T.FogExp2('#ddece7',.024);
+    const sun=new T.DirectionalLight('#ffe8bd',2.42);
     sun.position.set(-8,10,-4);
-    scene.add(sun,new T.HemisphereLight('#fffefc','#bdcfce',1.67));
+    scene.add(sun,new T.HemisphereLight('#fff9ec','#a1b4ba',1.31));
     const ivory='#eee9db',jade='#5b7972',bronze='#996035',iron='#344c49',stone='#c2ccc6',ash='#bcae94';
     const cube=new T.BoxGeometry(),circle=new T.CylinderGeometry(1,1,1,40);
     const sphere=new T.SphereGeometry(1,12,8),twig=new T.CylinderGeometry(1,1,1,6);
@@ -90,6 +139,28 @@
       }
     });
     const terrazzo=new T.MeshPhongMaterial({map:tile,shininess:26,specular:'#5e6c6c'});
+    // Approximate the reflected window grid on the polished, rough stone.
+    terrazzo.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 stonePos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        stonePos = (modelMatrix * vec4(transformed,1.)).xyz;`);
+      shader.fragmentShader='varying vec3 stonePos;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 sight=normalize(stonePos-cameraPosition);
+        float u=stonePos.x+7.38;
+        vec2 windowHit=vec2(stonePos.z,0.)+vec2(sight.z,-sight.y)*u/max(.08,-sight.x);
+        float az=abs(mod(windowHit.x+2.,4.)-2.);
+        float archTop=1.88+1.36*sqrt(max(0.,1.-az*az*.29));
+        float gap=min(min(1.85-az,abs(az-.65)-.04),min(archTop-windowHit.y,windowHit.y-.27));
+        float reflection=smoothstep(-.19,.19,gap)*smoothstep(.08,.35,-sight.x);
+        float stone=diffuseColor.g;
+        float edge=smoothstep(0.,1.7,7.43-abs(stonePos.x));
+        outgoingLight*=mix(.54,.87,edge);
+        outgoingLight+=vec3(.42,.57,.61)*reflection*stone*pow(1.-abs(sight.y),2.);
+        float panes=abs(mod(stonePos.z-u*.33+2.,4.)-2.);
+        float sunPatch=(1.-smoothstep(1.66,1.88,panes))*smoothstep(.01,.09,abs(panes-.65));
+        outgoingLight+=vec3(.31,.21,.089)*stone*sunPatch*(1.-smoothstep(2.,11.,u));
+        #include <opaque_fragment>`);
+    };
     const slab=new T.Shape();slab.moveTo(-7.5,-10);slab.lineTo(7.5,-10);slab.lineTo(7.5,14);slab.lineTo(-7.5,14);slab.closePath();
     const voidPath=new T.Path();voidPath.absellipse(0,hole.center,hole.x,hole.z,0,tau,true);slab.holes.push(voidPath);
     const balcony=new T.ExtrudeGeometry(slab,{depth:.22,bevelEnabled:false,curveSegments:28}).rotateX(pi/2);
@@ -168,8 +239,37 @@
         transformed.x+=tip*tip*.068*sin(growth*.6+instanceMatrix[3].z*3.);
       `);
     };
+    const storeys=[];
     for(let level=0;level<6;level++){
       const y=level*H;windows(y);
+      // Recessed ceiling bays, reading lights and shadow reveals.
+      for(const side of [-1,1]){
+        for(const [x,h,w,d,tone] of [[7.06,3.25,.4,.16,stone],[6.96,3.14,.18,.044,bronze],[6.87,3.18,.07,.048,ivory]]){
+          box(tone,side*x,y+h,2,w,d,23.9);
+        }
+        for(let j=0;j<6;j++){
+          const z=-8+4*j;
+          box(stone,side*6.21,y+3.32,z-1.92,2.22,.17,.17);
+          box(ash,side*5.15,y+3.365,z,.093,.11,4);
+          box(iron,side*6.26,y+3.36,z,.29,.12,1.75);
+          box('#fff3cb',side*6.26,y+3.285,z,.16,.04,1.61,0,lit);
+        }
+      }
+      for(let j=0;j<3;j++){
+        const z=3.34+3.52*j;
+        box(stone,0,y+3.31,z,10.3,.18,.21);
+        box(ash,0,y+3.21,z,10.3,.03,.07);
+        for(const x of [-3.3,0,3.3]){
+          box(ash,x,y+3.385,z+1.76,.079,.07,3.52);
+          box(iron,x,y+3.31,z+1.76,.56,.11,.56);
+          box(bronze,x,y+3.242,z+1.76,.48,.032,.48);
+          box('#fff5cf',x,y+3.218,z+1.76,.41,.022,.41,0,lit);
+        }
+      }
+      for(const z of [1.98,5.98]){
+        box(iron,7.028,y+1.49,z, .22,1.13,2.13);
+        box(bronze,6.925,y+1.49,z,.066,1.057,2.04);
+      }
       for(const g of helix)shape(g,ivory,0,y,axis,1,1,1,0,plaster);
       for(let i=0;i<steps;i++){
         const a=tau*i/steps,b=tau*(i+1)/steps,h=y+i*H/steps;
@@ -216,6 +316,7 @@
       shape(circle,'#6d8981',dais.x,y+.105,dais.z,.88,.21,.88);
       shape(circle,bronze,dais.x,y+.23,dais.z,.91,.052,.91);
       shape(circle,ivory,dais.x,y+.285,dais.z,.91,.068,.91);
+      const storey=new T.Group();root.add(storey);storeys.push(storey);flush(storey);
     }
     // Shade the wall feet and ceiling junctions in each recycled storey.
     mat.onBeforeCompile=shader=>{
@@ -239,6 +340,11 @@
         outgoingLight+=vec3(.19,.12,.052)*lip*smoothstep(7.13,7.24,-room.x);
         float glow=length(vec2(mod(room.z+11.71,4.)-2.,y-2.06));
         outgoingLight=outgoingLight*shade+vec3(.41,.245,.105)*smoothstep(6.7,7.,room.x)*exp(-glow*3.1);
+        float grain=fract(sin(dot(floor(room*90.),vec3(7.31,31.27,9.71)))*4125.6);
+        outgoingLight*=.971+.058*grain;
+        float skylight=1.-smoothstep(0.,.55,abs(y-3.29));
+        vec2 lamp=vec2(mod(room.x+1.65,3.3)-1.65,mod(room.z-3.34,3.52)-1.76);
+        outgoingLight+=vec3(.56,.33,.14)*exp(-length(lamp)*2.2)*skylight*step(3.34,room.z)*step(abs(room.x),4.8);
         #include <opaque_fragment>`);
     };
     function flush(target){
@@ -276,14 +382,14 @@
     flush(scene);
     const shade=paint(128,128,c=>{
       const g=c.createRadialGradient(64,64,0,64,64,64);
-      g.addColorStop(0,'#30230fc0');g.addColorStop(1,'#30230f00');c.fillStyle=g;c.fillRect(0,0,128,128);
+      g.addColorStop(0,'#132527ee');g.addColorStop(.44,'#1a342d85');g.addColorStop(1,'#30230f00');c.fillStyle=g;c.fillRect(0,0,128,128);
     });
-    const shadow=new T.MeshBasicMaterial({map:shade,transparent:true,opacity:.52,depthWrite:false});
+    const shadow=new T.MeshBasicMaterial({map:shade,transparent:true,opacity:.87,depthWrite:false});
     for(let i=0;i<6;i++){
       const patch=new T.Mesh(pane,shadow);patch.rotation.x=-pi/2;
       patch.position.set(dais.x,i*H+.326,dais.z);patch.scale.set(1.44,1.44,1);root.add(patch);
     }
-    // One specimen of each kind is reused, never allocate on a landing.
+    // One pedestal specimen of each kind is reused, never allocate on a landing.
     const colors=new Map();
     function part(parent,g,c,x=0,y=0,z=0,w=1,h=1,d=1){
       if(!colors.has(c))colors.set(c,new T.MeshPhongMaterial({color:c,shininess:42,specular:'#556162'}));
@@ -315,7 +421,7 @@
         part(body,blade,bronze,-.388,.235,s*.045,.044,.088,.03).rotation.z=-.45;
       }
       const bite=part(body,blade,'#91b542',-.593,.083,0,.12,.022,.027);
-      return {object,tick(t){
+      return {object,body,tick(t){
         const {bend,grass:g}=graze(t);
         grass.scale.y=g;body.position.y=.58-.52*bend+.025*sin(14*t)*bend;
         body.rotation.z=.126*bend;body.rotation.y=.22*sin(t);
@@ -403,6 +509,148 @@
       return {object,tick(t){object.position.y=1.1+.12*sin(t);object.rotation.z=.28*sin(t*.6)}};
     }
     const collection=[integral(),pineapple(),molecule(true),atom(),rain(),clock(),molecule(false),moon()];
+    // Bake the rigid pieces once. A travelling fruit (scales, crown and all)
+    // costs one draw, and copies share buffers across the recycled storeys.
+    function bake(group){
+      const vertices=[],normals=[],colors=[],v=new T.Vector3(),color=new T.Color();
+      const matrix=new T.Matrix4(),local=new T.Matrix4(),normal=new T.Matrix3();
+      group.updateMatrixWorld(true);
+      group.traverse(p=>{
+        if(!p.isMesh)return;
+        const {index,attributes:{position,normal:n}}=p.geometry;
+        for(let j=0;j<(p.isInstancedMesh?p.count:1);j++){
+          matrix.copy(p.matrixWorld);color.copy(p.material.color);
+          if(p.isInstancedMesh){p.getMatrixAt(j,local);matrix.multiply(local);if(p.instanceColor)p.getColorAt(j,color)}
+          normal.getNormalMatrix(matrix);
+          for(let k=0;k<(index?index.count:position.count);k++){
+            const id=index?index.getX(k):k;
+            v.fromBufferAttribute(position,id).applyMatrix4(matrix);vertices.push(v.x,v.y,v.z);
+            v.fromBufferAttribute(n,id).applyNormalMatrix(normal);normals.push(v.x,v.y,v.z);
+            colors.push(color.r,color.g,color.b);
+          }
+        }
+      });
+      const g=new T.BufferGeometry();
+      for(const [name,data] of [['position',vertices],['normal',normals],['color',colors]])
+        g.setAttribute(name,new T.Float32BufferAttribute(data,3));
+      return g;
+    }
+    const coats=new T.MeshStandardMaterial({vertexColors:true,roughness:.37,metalness:.09});
+    const grazer=bake(collection[0].body);
+    const fruitGroup=collection[1].object;
+    for(const s of [-1,1]){
+      ball(fruitGroup,ivory,s*.126,.12,.436,.082);
+      ball(fruitGroup,iron,s*.126,.125,.503,.042);
+      ball(fruitGroup,ivory,s*.126-.012,.142,.54,.012);
+    }
+    const fruit=bake(fruitGroup);
+    const orb=new T.SphereGeometry(1,16,10);
+    function cloud(benzene,anti){
+      const model=new T.Group(),count=benzene?6:2;
+      for(let k=0;k<count;k++){
+        const a=tau*k/count,x=.38*cos(a),z=.38*sin(a);
+        part(model,orb,iron,x,0,z,.105,.105,.105);
+        const link=part(model,twig,ash,(x+.38*cos(a+tau/count))/2,0,(z+.38*sin(a+tau/count))/2,.033,benzene?.38:.76,.033);
+        link.rotation.set(pi/2,-a-pi/count,0,'YXZ');
+        for(const s of [-1,1]){
+          const phase=(anti&&k?-s:s)>0;
+          part(model,orb,phase?'#2388b4':'#ea6748',x,.325*s,z,benzene?.225:anti?.28:.41,.29,.245);
+        }
+      }
+      return bake(model);
+    }
+    const orbitals=[cloud(true,false),cloud(false,false),cloud(false,true)];
+    const labels=new Map();
+    function tag(text,result){
+      if(!labels.has(text)){
+        const map=paint(512,160,(c,w,h)=>{
+          c.textAlign='center';c.textBaseline='middle';
+          c.font='italic bold 85px Georgia, serif';c.lineJoin='round';
+          c.strokeStyle='#fff9dc';c.lineWidth=13;c.strokeText(text,w/2,83,478);
+          c.fillStyle=result?'#a34822':'#12564d';c.fillText(text,w/2,83,478);
+          if(!result)for(const x of [223,289]){
+            c.beginPath();c.arc(x,138,11,0,tau);c.fill();
+          }
+        });
+        labels.set(text,new T.SpriteMaterial({map,transparent:true,depthWrite:false}));
+      }
+      return labels.get(text);
+    }
+    const boards=courses.map(dept=>dept.map(([title,formula,line],i)=>{
+      const map=paint(1024,512,(c,w,h)=>{
+        c.fillStyle=['#163e3c','#163646','#483340'][i%3];c.fillRect(0,0,w,h);
+        c.strokeStyle='#e8bd77';c.lineWidth=4;c.strokeRect(14,14,996,484);
+        c.textAlign='center';c.fillStyle='#f9d899';c.font='bold 51px sans-serif';
+        c.fillText(title,512,105,918);
+        c.fillRect(420,145,184,3);
+        c.fillStyle='#fff6db';c.font='bold 83px Georgia,serif';c.fillText(formula,512,290,942);
+        c.fillStyle='#c7ede1';c.font='42px sans-serif';c.fillText(line,512,422,932);
+      });
+      return new T.MeshBasicMaterial({map});
+    }));
+    function residents(){
+      const floor=new T.Group();root.add(floor);
+      const panels=boards.map((row,i)=>{
+        const panel=new T.Mesh(pane,row[0]);floor.add(panel);
+        if(i<2){panel.rotation.y=-pi/2;panel.position.set(6.88,1.49,5.98-4*i);panel.scale.set(1.94,.97,1)}
+        else{panel.rotation.y=pi;panel.position.set(i===2?-4:4,1.62,13.81);panel.scale.set(3.6,1.8,1)}
+        return panel;
+      });
+      const movers=[grazer,grazer,grazer,fruit,fruit,fruit,...orbitals].map((g,i)=>{
+        const body=new T.Mesh(g,coats),patch=new T.Mesh(pane,shadow);
+        patch.rotation.x=-pi/2;floor.add(body,patch);
+        const food=i<3?new T.Sprite(tag(menu[i][0],false)):null;
+        if(food)floor.add(food);
+        return {body,patch,food};
+      });
+      const operator=new T.Sprite(tag('Ĥ',false)),wave=new T.Sprite(tag('ψ',false));
+      floor.add(operator,wave);
+      return {floor,run(t,level,player){
+        const cycle=(t*.22+level*.37)%1,hit=cycle>.58;
+        const q=3.31*cos(t*.58+level),height=2.31+.12*sin(t*3.5);
+        operator.position.set(q,height,6.95);operator.scale.set(2.45,.77,1);
+        wave.material=tag(hit?'Eψ':'ψ',hit);
+        wave.position.set(q+Math.min(1.55,Math.abs(cycle-.58)*4.8),height+.13*sin(t*5),6.95);
+        wave.scale.set(2.21,.69,1);operator.visible=!hit;
+        const nearby=(x,z)=>player?Math.min(1,Math.max(0,(Math.hypot(player.x-x,player.z-z)-.76)/.94)):1;
+        operator.visible=operator.visible&&nearby(q,6.95)>.4;
+        wave.visible=nearby(wave.position.x,6.95)>.4;
+        panels.forEach((p,k)=>p.material=boards[k][level%boards[k].length]);
+        movers.forEach(({body,patch,food},i)=>{
+          let x,z,h;
+          if(food){
+            const p=hunt(t,level,i);x=p.x;z=p.z;
+            h=.24+.12*Math.abs(sin(8*t+i))-.16*p.bite;
+            body.rotation.set(0,p.yaw,.19*p.bite+.08*sin(8*t+i),'YXZ');
+            body.scale.set(.78,.78-.09*p.bite,.78);
+            food.material=tag(p.label,p.done);
+            food.position.set(x+p.dir*p.lead,p.done?.28+4.8*p.rise:.32+.1*sin(13*t+i)-.16*p.bite,z);
+            food.scale.set(1.67*p.size,.522*p.size,1);
+          }else if(i<6){
+            ({x,z}=drift(t,level,i-3));h=1.32+.32*sin(3*t+i);
+            body.rotation.set(.13*cos(t*3),.85*sin(t*2+i)+.6,.24*sin(t*4+i));
+            body.scale.setScalar(i===4?.86:.69);
+          }else{
+            const a=t*.81+level;
+            if(i===6)({x,z}=drift(t,level,3));
+            else{x=(i===7?-1:1)*(5.72+.09*cos(a));z=-3.1+3.09*sin(a+i)}
+            h=1.4+.21*sin(2*a+i);body.rotation.set(.32*sin(a),a,.18);
+          }
+          const clearance=nearby(x,z);
+          if(i>=6)body.scale.setScalar(.86);
+          body.scale.multiplyScalar(clearance);
+          if(food)food.scale.multiplyScalar(Math.min(clearance,nearby(food.position.x,z)));
+          body.position.set(x,h,z);
+          patch.position.set(x+.11*h,.012,z+.05*h);patch.scale.set(1.65+h*.18,.98+h*.18,1).multiplyScalar(clearance);
+        });
+      }};
+    }
+    const herds=[residents(),residents()];
+    const flecks=new T.BufferGeometry(),dust=[];
+    for(let i=0;i<320;i++)dust.push(-6.87+rnd()*8,rnd()*3.1,rnd()*22-9);
+    flecks.setAttribute('position',new T.Float32BufferAttribute(dust,3));
+    const pollen=new T.Points(flecks,new T.PointsMaterial({color:'#fff2c4',size:.019,opacity:.62,transparent:true,depthWrite:false}));
+    root.add(pollen);
     let first=0;
     function sync(start){
       first=start;root.position.y=start*H;bottom.visible=start===0;back.visible=start>0;
@@ -412,8 +660,18 @@
         object.position.x=dais.x;object.position.z=dais.z;
       }
     }
-    function update(time,progress){
-      growth.value=reducedMotion?.matches?0:time;
+    function update(time,progress,player){
+      // The first RAF timestamp may predate scene initialization.
+      time=reducedMotion?.matches?1.4:Math.max(0,time);
+      growth.value=time;
+      pollen.position.set(.18*sin(.56*time),(Math.round(progress)-first)*H+.15+.13*sin(time*.43),.24*cos(.31*time));
+      storeys.forEach((g,i)=>g.visible=Math.abs(first+i-progress)<2.6);
+      for(const herd of herds)herd.floor.visible=false;
+      for(let level=Math.floor(progress);level<=Math.ceil(progress);level++){
+        const herd=herds[level%2];
+        herd.floor.visible=true;herd.floor.position.y=(level-first)*H;
+        herd.run(time,level,player);
+      }
       for(let i=0;i<6;i++){
         const level=first+i,{object,tick}=collection[itemAt(level)];
         object.visible=Math.abs(level-progress)<1.53;
@@ -425,5 +683,5 @@
     }
     return {sync,blocked,update,title:level=>exhibits[itemAt(level)]};
   }
-  window.feFloors=Object.freeze({create,blocked,graze,itemAt,exhibits});
+  window.feFloors=Object.freeze({create,blocked,graze,itemAt,exhibits,hunt,drift,lesson,menu});
 })();
