@@ -21,10 +21,20 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     await p.waitForSelector('#journey');
     const click = (id) => p.click('#' + id);
     const ready = () => p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
+    // Initial loading can already be hidden before the async visit begins,
+    // and SwiftShader on a contended runner can finish after 30 seconds.
+    // Wait for the actual usable scene (or fail immediately on a fallback).
+    const readyScene=async()=>{
+      await p.waitForFunction(()=>document.querySelector('#preview').open||
+        (!document.querySelector('#hud').hidden&&document.querySelector('#loading').hidden&&
+         !document.querySelector('canvas').hidden),null,{timeout:90000,polling:100});
+      assert.equal(await p.locator('#preview[open]').count(),0,'unexpected WebGL fallback: '+errors.join('; '));
+      await p.locator('#hud').waitFor({state:'visible',timeout:60000});
+      await ready();
+      assert.deepEqual(errors,[]);
+    };
     await click('journey');
-    await ready();
-    await p.waitForSelector('#hud');
-    await p.waitForSelector('#loading', { state: 'hidden' });
+    await readyScene();
     assert.equal(await p.isVisible('#next'), false);
     const passage = await p.textContent('#lines');
     await click('captions');
@@ -59,8 +69,7 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     await p.reload();
     for (const id of ['alley', 'bar', 'backstage', 'debate', 'roads']) {
       await p.click('[data-id="' + id + '"]');
-      await ready();
-      await p.waitForSelector('#hud');
+      await readyScene();
       await click('photo');
       const download = p.waitForEvent('download');
       await click('shot');

@@ -35,6 +35,29 @@
   function uhdRatio(w,h){
     return Math.min(3840/Math.max(1,w,h),2160/Math.max(1,Math.min(w,h)));
   }
+  // Prefer the established adaptive renderer on handhelds and software
+  // GPUs until visitors explicitly request UHD. A stored user choice wins.
+  function defaultUhd(renderer,coarse=false,memory=undefined){
+    return !coarse&&!(Number.isFinite(memory)&&memory<=4)
+      &&!/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer||'');
+  }
+  // Camera movement includes gaze, not just forward walking. Do not rebuild
+  // scene geometry or change reflection quality when the drawing buffer adapts.
+  function motionController(hold=420){
+    let moving=false,settleAt=0,yaw,pitch;
+    return {
+      get moving(){return moving},
+      tick(player,paused,resize,now=performance.now()){
+        const look=Number.isFinite(yaw)&&Number.isFinite(pitch)&&(
+          Math.abs(Math.sin((player.yaw-yaw)/2))>.0015||Math.abs(player.pitch-pitch)>.003);
+        yaw=player.yaw;pitch=player.pitch;
+        if(paused)settleAt=0;
+        else if(look||Math.hypot(player.vx,player.vz)>.12)settleAt=now+hold;
+        const active=now<settleAt;
+        if(active!==moving){moving=active;resize();}
+      }
+    };
+  }
   // Each bird has two real landing sites. Hysteresis prevents repeated starts at the curb.
   function flight(b,u,p){
     const distance=p?Math.hypot(p.x-b.x,p.z-b.z,p.y-b.y):Infinity;
@@ -1351,15 +1374,12 @@
     }
     update(0);
     const uhd=document.getElementById('last-day-uhd');
-    let moving=false,restAt=0;
+    const controller=motionController();
     function motion(player,paused,resize){
-      const now=performance.now();
-      if(Math.hypot(player.vx,player.vz)>.12)restAt=now+380;
-      const active=!paused&&now<restAt;
-      if(active!==moving){moving=active;if(!uhd.checked)resize();}
+      controller.tick(player,paused,()=>{if(!uhd.checked)resize()});
     }
-    const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,moving);
-    return {update,interaction,blocked,ratio,motion};
+    const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,controller.moving);
+    return {update,interaction,blocked,ratio,motion,resolutionActive:()=>!uhd.checked&&controller.moving};
   }
-  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,coastReflection,build});
+  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,defaultUhd,motionController,coastReflection,build});
 })();

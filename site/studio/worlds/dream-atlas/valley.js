@@ -1168,6 +1168,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           cloud+=vec3(1.,.76,.43)*pow(a,9.)*(1.-smoothstep(.48,.69,n))*.64;
           vec3 sky=mix(base*vec3(.83,.94,1.04),cloud,cover*daylight);`);
     }
+    const controller=window.lastDay?.motionController?.();
     let moving=false,until=0;
     return {
       spawn:{x:23,z:32,yaw:0},
@@ -1175,14 +1176,16 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         clock.value=Number.isFinite(time)?time:clock.value+dt;
         animate(clock.value);
       },
-      dayMotion(player,paused,resize){
+      resolutionMotion(player,paused,resize){
+        if(controller){controller.tick(player,paused,resize);return;}
         const now=performance.now();
         if(Math.hypot(player.vx,player.vz)>.12)until=now+380;
         const active=!paused&&now<until;
         if(active!==moving){moving=active;resize();}
       },
+      resolutionActive:()=>controller?.moving??moving,
       pixelRatio(w,h,dpr,quality,base){
-        return window.lastDay?.pixelRatio(w,h,dpr,quality,base,moving)??base;
+        return window.lastDay?.pixelRatio(w,h,dpr,quality,base,controller?.moving??moving)??base;
       }
     };
   }

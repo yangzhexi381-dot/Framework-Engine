@@ -38,7 +38,7 @@ export function cinemaPage(id,html){
   const a=html.lastIndexOf(start),b=html.indexOf(end,a);
   if(a<0||b<a||b-a>300)throw Error('Unexpected viewport in '+id);
   const base=html.slice(a+start.length,b);
-  const low=atlas?'ds==="low"':summer?'_.quality==="low"':'X.quality==="low"';
+  const low=atlas?'ds==="low"||$e?.resolutionActive?.()===true':summer?'_.quality==="low"':'X.quality==="low"';
   const size='feCinema.ratio('+renderer+','+dims+','+base+','+low+')';
   hook(start+base+end,start+size+end);
   if(atlas){
