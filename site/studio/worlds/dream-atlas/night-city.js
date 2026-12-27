@@ -5,22 +5,56 @@
     let s=seed>>>0;
     return ()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296);
   }
+  // A deterministic, connected woody scaffold. Side limbs originate along
+  // the actual trunk, taper through a mid-joint and split into finer twigs.
+  // Keep the existing crown centres, tree locations and random sample count.
   function treePlan(x,z,detail=1) {
     const random=rng(Math.round(x*1009+z*7907+4313));
-    const branches=[{a:[x,0,z],b:[x+.14,3.35,z-.08],radius:.22}];
+    const stem=[[x,0,z],[x-.04,1.78,z+.035],[x+.14,3.35,z-.08]];
+    const lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+    const branches=[{a:stem[0],b:stem[1],radius:.22},{a:stem[1],b:stem[2],radius:.1342}];
     const leaves=[];
     const count=Math.round(7+3*detail);
     for(let i=0;i<count;i++){
       const angle=i*2.39996+(random()-.5)*.55, reach=1.0+random()*1.45;
-      const base=[x+.08,2.05+random()*1.15,z];
+      const level=2.05+random()*1.15;
+      const base=lerp(stem[1],stem[2],(level-stem[1][1])/(stem[2][1]-stem[1][1]));
       const tip=[x+Math.cos(angle)*reach,3.5+random()*1.45,z+Math.sin(angle)*reach];
-      branches.push({a:base,b:tip,radius:.075+random()*.035});
+      const radius=.075+random()*.035,mid=lerp(base,tip,.58);
+      mid[1]+=.11;mid[0]-=.10*Math.sin(angle);mid[2]+=.10*Math.cos(angle);
+      branches.push({a:base,b:mid,radius},{a:mid,b:tip,radius:radius*.61});
+      const fork=[tip[0]-.47*Math.sin(angle),tip[1]+.19,tip[2]+.47*Math.cos(angle)];
+      branches.push({a:mid,b:fork,radius:radius*.37});
       for(let j=0;j<Math.round(22+22*detail);j++){
         const theta=random()*Math.PI*2, rad=Math.sqrt(random())*.92;
-        leaves.push({p:[tip[0]+Math.cos(theta)*rad,tip[1]+(random()-.4)*1.1,tip[2]+Math.sin(theta)*rad],scale:.18+random()*.28,rotation:[random()*3,random()*6.28,random()*3],tone:random()});
+        // Interleave two terminal clusters, with mostly upward-tilted leaves.
+        const anchor=j%4===0?fork:tip;
+        leaves.push({p:[anchor[0]+Math.cos(theta)*rad,anchor[1]+(random()-.4)*1.1,anchor[2]+Math.sin(theta)*rad],
+          scale:.17+random()*.255,rotation:[random()*2.6,random()*6.28,random()*2.8],tone:random()});
       }
     }
     return {branches,leaves};
+  }
+
+  // Folded outline, gently swept tip and curved midrib. Only near leaves use
+  // the extra vertices; the original four-triangle far proxy stays cheap.
+  function leafGeometry(T,near,high=false){
+    const geo=new T.BufferGeometry();
+    if(near&&high){
+      // Six perimeter triangles share a raised vein; finer tiers retain the
+      // stronger curved outline without multiplying triangles across a town.
+      geo.setAttribute('position',new T.Float32BufferAttribute([
+        0,0,0,-.27,.27,0,-.34,.64,-.015,.035,1,.035,.34,.64,-.015,.27,.27,0,.005,.5,.09
+      ],3));
+      geo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);
+    }else if(near){
+      geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.32,.36,-.015,.006,.54,.095,.32,.45,-.015,.035,1,.035],3));
+      geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
+    }else{
+      geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
+      geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
+    }
+    geo.computeVertexNormals();return geo;
   }
 
   const bounds=Object.freeze({minX:-30,maxX:window.nightHaven?.east??30,minZ:window.starryRiver?.rear??-157,maxZ:17.85});
@@ -679,7 +713,8 @@
     function finish(){
       finishArchitecture(THREE,group,detail);
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
-      const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
+      // Open joints meet overlapping tapered segments; canopy covers terminal cuts.
+      const barkGeo=new THREE.CylinderGeometry(.61,1,1,7,1,true);
       const wood=new THREE.InstancedMesh(barkGeo,mat('#514e43'),branches.length);
       for(let i=0;i<branches.length;i++){
         const {a,b,radius}=branches[i],start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
@@ -688,9 +723,7 @@
         obj.scale.set(radius,dir.length(),radius);obj.updateMatrix();wood.setMatrixAt(i,obj.matrix);
       }
       wood.computeBoundingSphere();group.add(wood);
-      const geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
-      geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);geo.computeVertexNormals();
+      const nearGeo=leafGeometry(THREE,true,detail>.9),farGeo=leafGeometry(THREE,false);
       // Keep full leaf geometry nearby. Group distant leaves into larger cards
       // with the same overall coverage and use hysteresis at the transition.
       const leafMaterial=new THREE.MeshStandardMaterial({color:'#ffffff',side:THREE.DoubleSide,roughness:.89});
@@ -702,11 +735,11 @@
         strips.get(z).push(leaf);
       }
       function canopy(items,stride){
-        const mesh=new THREE.InstancedMesh(geo,leafMaterial,Math.ceil(items.length/stride));
+        const mesh=new THREE.InstancedMesh(stride===1?nearGeo:farGeo,leafMaterial,Math.ceil(items.length/stride));
         for(let i=0;i<items.length;i+=stride){
           const leaf=items[i],scale=leaf.scale*Math.sqrt(stride);
           obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation);
-          obj.scale.set(scale,scale*1.34,scale);obj.updateMatrix();
+          obj.scale.set(scale*(stride===1?1.26:1.08),scale*1.29,scale);obj.updateMatrix();
           mesh.setMatrixAt(i/stride,obj.matrix);mesh.setColorAt(i/stride,dark.clone().lerp(light,leaf.tone));
         }
         mesh.computeBoundingSphere();group.add(mesh);
@@ -720,5 +753,5 @@
     }
     return {avenue,scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan,facadeField,wetSpill,eveningLight,homeLight,bounds,obstacles,blocked,height});
+  window.atlasNightCity=Object.freeze({create,treePlan,leafGeometry,facadeField,wetSpill,eveningLight,homeLight,bounds,obstacles,blocked,height});
 })();
