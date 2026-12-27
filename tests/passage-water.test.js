@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import * as T from '../site/between/vendor/three.module.min.js';
-import {shore,seaLevel,plantShore} from '../site/studio/worlds/coastal-bank.js';
+import {shore,seaLevel,plantShore,shoreLots,shoreHouses} from '../site/studio/worlds/coastal-bank.js';
 import {mirrorPass,passageWater} from '../site/studio/worlds/passage-water.js';
 
 const window={};
@@ -53,6 +53,31 @@ test('tidal bed depth, foliage and stones follow the same shore triangles on bot
     }
     assert.ok(triangles<(low?82000:116000),'bounded triangle count '+triangles);
   }
+});
+
+test('every coastal house has a dry, fully buried footing and a closed ridge above its walls',()=>{
+  const {height}=shore(T,center),lots=shoreLots(height),boxes=[];
+  assert.equal(lots.length,7);
+  assert.deepEqual(shoreLots(()=>seaLevel+.15),[]);
+  assert.deepEqual(shoreLots((x,z)=>Math.abs(x)*5),[]);
+  for(const {x,z,w,d,bottom,floor} of lots){
+    for(let i=0;i<=50;i++)for(let j=0;j<=50;j++){
+      const y=height(x+w*(i/50-.5),z+d*(j/50-.5));
+      assert.ok(y>seaLevel+.6&&y>bottom+.12&&y<floor-.08);
+    }
+  }
+  const roof=shoreHouses(T,height,(...args)=>boxes.push(args),{});
+  const {normal,position}=roof.geometry.attributes;
+  assert.equal(position.count,18*lots.length);
+  for(let i=0;i<normal.count;i++){
+    const lot=lots[Math.floor(i/18)];
+    assert.ok(normal.getY(i)>.6);
+    assert.ok(position.getY(i)>lot.floor+lot.h-.001);
+  }
+  for(const [i,{x,z,w,d,floor,bottom}] of lots.entries()){
+    assert.deepEqual(boxes[i*10].slice(1),[x,(bottom+floor)/2,z,w,floor-bottom,d]);
+  }
+  assert.ok(boxes.length*12+position.count/3<900);
 });
 
 test('the water follows walking, panning, zoom and resize, and recovers after a lost mirror frame',()=>{

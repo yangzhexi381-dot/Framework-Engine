@@ -59,6 +59,59 @@ export function shore(T,center){
   return {ground,bed,projection,height};
 }
 
+// The lots and every edge of the 75 cm triangular grid meet on 25 cm
+// increments. Include the crests inside each footprint as well as the corners.
+export function shoreLots(height){
+  const plots=[
+    [-38,27.5,4,3,2.34],[-10,39,3.5,2.5,2.19],[-15,49.5,4,3,2.3],
+    [32.5,35.5,4,3,2.42],[26.5,44.5,3.5,2.5,2.26],
+    [-26.5,-7,4,3,2.32],[15,-12.5,4,3,2.18]
+  ];
+  const lots=[];
+  for(const [x,z,w,d,h] of plots){
+    let lo=Infinity,hi=-Infinity;
+    for(let dx=-w/2;dx<=w/2;dx+=.25)for(let dz=-d/2;dz<=d/2;dz+=.25){
+      const y=height(x+dx,z+dz);
+      lo=Math.min(lo,y);hi=Math.max(hi,y);
+    }
+    if(lo<seaLevel+.6||hi-lo>1.25)continue;
+    lots.push({x,z,w,d,h,bottom:lo-.13,floor:hi+.09});
+  }
+  return lots;
+}
+
+export function shoreHouses(T,height,box,{plaster,stone,trim,light}){
+  const vertices=[],colors=[];
+  for(const [i,{x,z,w,d,h,bottom,floor}] of shoreLots(height).entries()){
+    const eave=floor+h,front=z>13?-1:1,side=x>0?-1:1;
+    box(stone,x,(floor+bottom)/2,z,w,floor-bottom,d);
+    box(plaster,x,(floor+eave)/2,z,w-.1,h,d-.1);
+    box(stone,x,eave-.055,z,w+.26,.12,d+.28);
+    box(plaster,x+w*.26,eave+.44,z,.36,1.16,.35);
+    box(stone,x+w*.26,eave+1.056,z,.43,.09,.42);
+    const facade=z+front*(d/2-.045),end=x+side*(w/2-.045);
+    box(stone,x-.23*w,floor+.91,facade,.8,1.82,.055);
+    box(stone,x+.16*w,floor+1.24,facade,.97,.9,.055);
+    box(i%3?trim:light,x+.16*w,floor+1.24,facade+front*.031,.79,.71,.027);
+    box(stone,end,floor+1.28,z,.055,.91,.76);
+    box(trim,end+side*.031,floor+1.28,z,.027,.72,.58);
+
+    // Four pitched planes join one ridge. The underside shades the eaves.
+    const tile=new T.Color([0x8c4e37,0x505759,0x994931][i%3]);
+    const u=w/2+.2,v=d/2+.21;
+    const a=[x-u,eave,z-v],b=[x+u,eave,z-v],c=[x+u,eave,z+v],f=[x-u,eave,z+v];
+    const l=[x-w*.19,eave+d*.24,z],r=[x+w*.19,eave+d*.24,z];
+    for(const p of [a,l,r,a,r,b,b,r,c,c,r,l,c,l,f,f,l,a]){
+      vertices.push(...p);colors.push(tile.r,tile.g,tile.b);
+    }
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.computeVertexNormals();
+  return new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.87}));
+}
+
 export function plantShore(T,scene,bank,cover,center,time,waves,low){
   let seed=12673;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);

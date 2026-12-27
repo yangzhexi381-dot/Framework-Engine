@@ -1,7 +1,7 @@
 import '../../cinema.js?v=4';
 import './understory.js?v=1';
 import './dream-atlas/harbour.js?v=1';
-import {shore,plantShore,timber,seaLevel} from './coastal-bank.js?v=1';
+import {shore,plantShore,shoreHouses,timber,seaLevel} from './coastal-bank.js?v=1';
 import {passageWater,mirrorPass} from './passage-water.js?v=1';
 import * as T from '../../between/vendor/three.module.min.js';
 const api=window.fePassage,q=id=>document.getElementById(id),params=new URLSearchParams(location.search);
@@ -157,15 +157,7 @@ function main(){
   const water=passageWater(T,{bank,waves,terrain,sunDirection,daylight,time,length});
   scene.add(water);
   if(coast){
-    // Pair low, distant rooflines with the land instead of standing isolated
-    // cuboids against the far water, keeping the sunset silhouette open.
-    const renderRoof=color(0x8c674e),plaster=color(0xae9880);
-    for(const [x,z,w,h] of [[-24,35,3.4,1.6],[-29,41,4.5,2],[-35,43,3.8,1.9],[-39,49,4.2,2.1],[-43,52,3.6,1.6],[22,60,4.2,1.8],[25,64,4,1.6]]){
-      const y=terrain.height(x,z)-.3;
-      if(y<water.position.y)continue;
-      box(plaster,x,y+h*.39,z,w,h,2.8);
-      box(renderRoof,x,y+h*.94,z,w+.25,.11,3.14,.018);
-    }
+    scene.add(shoreHouses(T,terrain.height,box,{plaster:color(0xdbc5a6),stone:rail,trim:edge,light:lampWarm}));
   }else{
     const bankStone=color(0x323b49),bankCap=color(0x555c66),headhouse=color(0x394452);
     const windows=[color(0xb5a57b,{emissive:0x785528,emissiveIntensity:.72}),color(0x7591ad,{emissive:0x405877,emissiveIntensity:.59})];
