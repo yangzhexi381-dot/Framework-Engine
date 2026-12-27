@@ -1,0 +1,41 @@
+name: FE night motion evidence
+on:
+  push:
+    branches: [nyquist/fe-night-motion-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  motion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+      - name: Capture real walk, turn and stop frames at all quality tiers
+        run: |
+          npm run build:static
+          python3 -m http.server 8077 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/fe-night-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8077/; then break; fi
+            sleep 1
+          done
+          FE_AUDIT_OUT="$RUNNER_TEMP/night-motion-views" node tests/night-motion-audit.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: night-motion-views
+          path: ${{ runner.temp }}/night-motion-views/
+          if-no-files-found: warn
+          retention-days: 14
