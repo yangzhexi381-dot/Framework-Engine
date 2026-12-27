@@ -51,6 +51,52 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const tip=middle.map((p,i)=>p+d1[i]*length*.38);
     return {origin,middle,tip};
   }
+  // Patch-scale vegetation rather than independent random colours. Shore
+  // moisture and slope influence stature; overlapping colonies have their
+  // own broad, irregular boundaries independent of camera and quality.
+  function meadowHabitat(x,z,radius,slope){
+    const clamp=v=>Math.max(0,Math.min(1,v));
+    const patch=clamp(.5+.23*Math.sin(x*.29+z*.21)+.16*Math.cos(z*.47-x*.35)+.09*Math.sin(x*.82+z*.65));
+    const wet=clamp(1-(radius-1.02)/.18);
+    const soil=clamp(1-slope*2.6);
+    const colony=clamp(.5+.33*Math.cos(x*.44-z*.31)+.17*Math.sin(z*.84+x*.32));
+    return {patch,wet,soil,colony,height:(.68+.43*patch+.20*wet)*(.8+.20*soil)};
+  }
+  // A single compact three-dimensional flower spike. Vertices carry the
+  // stem/leaf/petal colours separately, so no texture card or billboard is
+  // needed. Two angled leaves and petals face different directions.
+  function flowerSpike(r,tint){
+    const pos=[],col=[],uv=[];
+    const petal=new r.Color(tint),leafColor=new r.Color('#537d3b'),stemColor=new r.Color('#55713c');
+    function tri(a,b,c,color,lum=1){
+      for(const p of [a,b,c]){pos.push(...p);col.push(color.r*lum,color.g*lum,color.b*lum);uv.push(p[0]+.5,Math.max(0,p[1]));}
+    }
+    const stem=(a,w,y)=>[.09*y*y*Math.cos(a)-Math.sin(a)*w,y,.09*y*y*Math.sin(a)+Math.cos(a)*w];
+    for(const a of [0,1.57]){
+      const b=stem(a,.016,0),c=stem(a,-.016,0),d=stem(a,.008,.98),e=stem(a,-.008,.98);
+      tri(b,c,d,stemColor,.8);tri(c,e,d,stemColor,.96);
+    }
+    for(let j=0;j<3;j++){
+      const a=j*2.4,y=.17+j*.105,d=.29-.04*j;
+      const b=[.03,y,0],c=[Math.cos(a)*d,y+.21,Math.sin(a)*d];
+      const e=[Math.cos(a+.58)*d*.54,y+.12,Math.sin(a+.58)*d*.54];
+      const f=[Math.cos(a-.58)*d*.54,y+.09,Math.sin(a-.58)*d*.54];
+      tri(b,e,c,leafColor,.85);tri(b,c,f,leafColor,1.06);
+    }
+    for(let tier=0;tier<4;tier++){
+      const y=.55+tier*.105,rad=.12-.018*tier;
+      for(let j=0;j<3;j++){
+        const a=j*2.094+tier*1.26,dx=Math.cos(a),dz=Math.sin(a),tx=-dz,tz=dx;
+        const b=[.045,y,.02],c=[.045+dx*rad+tx*.035,y+.04,.02+dz*rad+tz*.035];
+        const d=[.045+dx*rad*1.18,y+.064,.02+dz*rad*1.18],e=[.045+dx*rad-tx*.035,y+.04,.02+dz*rad-tz*.035];
+        tri(b,c,d,petal,.75+.10*tier);tri(b,d,e,petal,.91+.11*tier);
+      }
+    }
+    const geometry=new r.BufferGeometry();
+    for(const [name,data,n] of [['position',pos,3],['color',col,3],['uv',uv,2]])
+      geometry.setAttribute(name,new r.Float32BufferAttribute(data,n));
+    geometry.computeVertexNormals();return geometry;
+  }
   function valleyPlants(r,clock,density=1,nearGrass){
     const rand=sg(41363),tau=Math.PI*2;
     const card=new r.PlaneGeometry(1,1).translate(0,.5,0);
@@ -294,7 +340,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       geo.computeVertexNormals();
       return geo;
     }
-    let shoots,blade;
+    let shoots,blade;const flowerGeometries=new Map(),flowerMaterials=new Map();
     return function grove(parent,seed){
       const random=sg(seed),rows=new Map(),dummy=new r.Object3D();
       function put(mat,x,y,z,w,h,angle,color,lean=0){
@@ -394,7 +440,25 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       function tuft(x,y,z,h,tint,bloom=false){
         if(bloom){
           const color=Math.sin(x*.94+z*.32)+random()<.42?'#bf98ef':'#fffced';
-          for(let j=0;j<2;j++)put(wildflowers,x,y,z,h*(.84+random()*.5),h*(1.03+random()*.69),j*1.57+random()*.52,color);
+          const near=!!nearGrass&&z> -20&&z<39&&x> -15&&x<41;
+          // Keep the original RNG stream and distant silhouette; close
+          // flowers become actual botanical form (one spike for two cards).
+          for(let j=0;j<2;j++){
+            const w=h*(.84+random()*.5),tall=h*(1.03+random()*.69),a=j*1.57+random()*.52;
+            if(!near)put(wildflowers,x,y,z,w,tall,a,color);
+            else if(!j){
+              const slope=Math.hypot(_n(x+.55,z)-y,_n(x,z+.55)-y)/.55;
+              const habitat=meadowHabitat(x,z,Mr(x,z).radius,slope);
+              if(habitat.colony<=.25||habitat.soil<=.35)continue;
+              const family=habitat.colony>.41?'#a69ae8':'#f8f4d5';
+              if(!flowerMaterials.has(family)){
+                const m=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
+                shadeSpray(m,'flower');
+                flowerMaterials.set(family,m);flowerGeometries.set(m,flowerSpike(r,family));
+              }
+              put(flowerMaterials.get(family),x,y-.025,z,w*.82,tall*(.8+.38*habitat.colony),a,0xffffff);
+            }
+          }
         }
         const a=random()*tau,w=h*(1.45+random())*(clock?1.18:1);
         // Share the foreground batch. Keep distant cards and the rail unchanged.
@@ -410,11 +474,11 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         for(const [material,items] of rows){
           // Front-to-back order from the overlook benefits early depth rejection.
           if(clock)items.sort((a,b)=>b[0].elements[14]-a[0].elements[14]);
-          const shape=material===bark?wood:material===limb?limbWood:material===blade?shoots:cutout(material);
+          const shape=material===bark?wood:material===limb?limbWood:material===blade?shoots:flowerGeometries.get(material)??cutout(material);
           const mesh=new r.InstancedMesh(shape,material,items.length);
           items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
-          if(clock&&(material===grass||material===wildflowers||material===blade))mesh.layers.set(1);
-          mesh.castShadow=material!==grass;mesh.receiveShadow=true;
+          if(clock&&(material===grass||material===wildflowers||material===blade||flowerGeometries.has(material)))mesh.layers.set(1);
+          mesh.castShadow=material!==grass&&!flowerGeometries.has(material);mesh.receiveShadow=true;
           mesh.computeBoundingSphere();parent.add(mesh);
         }
       }
@@ -1015,11 +1079,16 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const z=39-rand()*(i%3?62:165),x=Ul(z)+(rand()-.5)*(i%3?39:165);
       if(Mr(x,z).radius<1.01||Math.abs(x-Ul(z))<dg(z)*.73||(!clear(x,z)&&Math.abs(x-Ul(z))>dg(z)+.32))continue;
       const patch=.5+.21*Math.sin(.88*x+z*.47)+.19*Math.cos(x*.54-z*.81)+rand()*.18;
-      const c=new r.Color('#3b613b').lerp(new r.Color('#baba66'),patch*.89);
-      const shade=.94+.22*Math.sin(.37*x-.25*z)+.27*Math.sin(.61*z+.09*x);
+      // Preserve the random draw boundary for distant placements and trees.
+      const bloom=z> -50&&patch>.48&&rand()<.19;
+      const y=_n(x,z),habitat=meadowHabitat(x,z,Mr(x,z).radius,
+        Math.hypot(_n(x+.55,z)-y,_n(x,z+.55)-y)/.55);
+      const c=new r.Color('#365a37').lerp(new r.Color('#c3b76b'),(.48*patch+.44*habitat.patch));
+      c.lerp(new r.Color('#365b43'),.23*habitat.wet);
+      const shade=.88+.14*Math.sin(.37*x-.25*z)+.19*Math.sin(.61*z+.09*x);
       c.multiplyScalar(shade);
       c.lerp(new r.Color('#d4dfdc'),Math.max(xn(45,95,-z),xn(35,46,x)*xn(29,14,z)));
-      grove.tuft(x,_n(x,z),z,.2+patch*.42,c,z> -50&&patch>.48&&rand()<.19);
+      grove.tuft(x,y,z,(.2+patch*.42)*habitat.height,c,bloom);
     }
     // A separate random stream keeps every existing tree and train in place.
     const fringe=makeGrove(parent,217),seed=sg(76123);
@@ -1238,7 +1307,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       });
     }};
   }
-  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth};
+  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth,meadowHabitat,flowerSpike};
 };
 // Apply exactly the same smooth rise to walkers, the terrain and path.
 window.atlasValley.rise=(x,z)=>{
