@@ -1379,7 +1379,7 @@
       controller.tick(player,paused,()=>{if(!uhd.checked)resize()});
     }
     const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,controller.moving);
-    return {update,interaction,blocked,ratio,motion};
+    return {update,interaction,blocked,ratio,motion,resolutionActive:()=>!uhd.checked&&controller.moving};
   }
   window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,defaultUhd,motionController,coastReflection,build});
 })();

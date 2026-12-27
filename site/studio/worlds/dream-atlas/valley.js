@@ -1183,6 +1183,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         const active=!paused&&now<until;
         if(active!==moving){moving=active;resize();}
       },
+      resolutionActive:()=>controller?.moving??moving,
       pixelRatio(w,h,dpr,quality,base){
         return window.lastDay?.pixelRatio(w,h,dpr,quality,base,controller?.moving??moving)??base;
       }

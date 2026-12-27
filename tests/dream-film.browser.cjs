@@ -34,6 +34,42 @@ async function afterFrames(page){
  const browser=await chromium.launch({executablePath:process.env.WBS_CHROMIUM,args});
  try{
   const metrics=[],errors=[];
+  // Actual WebGL drawing buffer during a camera-only turn on an emulated
+  // high-density handset. No walk velocity or geometry quality changes.
+  const handset=await browser.newPage({viewport:{width:393,height:736},hasTouch:true,isMobile:true,deviceScaleFactor:2});
+  captureErrors(handset,errors);
+  for(const worldId of ['city','fields']){
+  await visit(handset,worldId,'film',true);
+  await handset.evaluate(()=>atlasDev.quality('low'));
+  await handset.waitForFunction(()=>atlasDev.ready()&&atlasDev.state().quality==='low');
+  const settled=await handset.evaluate(async()=>{
+    await new Promise(r=>setTimeout(r,650));
+    const c=document.querySelector('#view canvas');
+    return {width:c.width,height:c.height,uhd:document.querySelector('#last-day-uhd').checked,...atlasDev.state()};
+  });
+  if(worldId==='city')assert.equal(settled.uhd,false,'handset starts adaptive unless UHD was selected');
+  assert.ok(settled.draws>0&&settled.width>393,'handset static buffer uses its display density');
+  const during=await handset.evaluate(async()=>{
+    const before=atlasDev.state(),c=document.querySelector('#view canvas');
+    // Keep turning over successive real frames; software rendering can take
+    // longer than the motion hold, so one isolated sample can miss it.
+    let sample;const frames=[];
+    for(let i=0;i<8;i++){
+      atlasDev.move(before.x,before.z,before.yaw+.08*(i+1),before.pitch);
+      await new Promise(r=>requestAnimationFrame(r));
+      const next={width:c.width,height:c.height,...atlasDev.state()};
+      frames.push([next.width,next.yaw,next.draws,next.resolutionActive]);
+      if(!sample||next.width<sample.width)sample=next;
+    }
+    return {...sample,frames};
+  });
+  assert.ok(during.width<settled.width&&during.draws>0,worldId+' camera-only turn adapts the real buffer: '+settled.width+' -> '+during.width+' '+JSON.stringify(during.frames));
+  assert.equal(during.quality,settled.quality,'geometry tier stays unchanged during turn');
+  await handset.waitForFunction(w=>document.querySelector('#view canvas').width===w,settled.width,{timeout:60000});
+  assert.equal(await handset.locator('#fault').isVisible(),false);
+  metrics.push({id:worldId+'-handset-turn',rest:[settled.width,settled.height],motion:[during.width,during.height],quality:during.quality});
+  }
+  await handset.close();
   const page=await browser.newPage({viewport:{width:832,height:520}});captureErrors(page,errors);
   await page.addInitScript(()=>{try{localStorage.clear()}catch{}});
   await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.abort());
@@ -171,41 +207,6 @@ async function afterFrames(page){
     await phone.locator('#station-close').tap();await phone.locator('#stations[open]').waitFor({state:'hidden'});
   }
   await phone.close();
-  // Actual WebGL drawing buffer during a camera-only turn on an emulated
-  // high-density handset. No walk velocity or geometry quality changes.
-  const handset=await browser.newPage({viewport:{width:393,height:736},hasTouch:true,isMobile:true,deviceScaleFactor:2});
-  captureErrors(handset,errors);
-  for(const worldId of ['city','fields']){
-  await visit(handset,worldId,'film',true);
-  await handset.evaluate(()=>atlasDev.quality('low'));
-  await handset.waitForFunction(()=>atlasDev.ready()&&atlasDev.state().quality==='low');
-  const settled=await handset.evaluate(async()=>{
-    await new Promise(r=>setTimeout(r,650));
-    const c=document.querySelector('#view canvas');
-    return {width:c.width,height:c.height,uhd:document.querySelector('#last-day-uhd').checked,...atlasDev.state()};
-  });
-  if(worldId==='city')assert.equal(settled.uhd,false,'handset starts adaptive unless UHD was selected');
-  assert.ok(settled.draws>0&&settled.width>393,'handset static buffer uses its display density');
-  const during=await handset.evaluate(async()=>{
-    const before=atlasDev.state(),c=document.querySelector('#view canvas');
-    // Keep turning over successive real frames; software rendering can take
-    // longer than the motion hold, so one isolated sample can miss it.
-    let sample;
-    for(let i=0;i<6;i++){
-      atlasDev.move(before.x,before.z,before.yaw+.08*(i+1),before.pitch);
-      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-      const next={width:c.width,height:c.height,...atlasDev.state()};
-      if(!sample||next.width<sample.width)sample=next;
-    }
-    return sample;
-  });
-  assert.ok(during.width<settled.width&&during.draws>0,worldId+' camera-only turn adapts the real buffer: '+settled.width+' -> '+during.width);
-  assert.equal(during.quality,settled.quality,'geometry tier stays unchanged during turn');
-  await handset.waitForFunction(w=>document.querySelector('#view canvas').width===w,settled.width,{timeout:60000});
-  assert.equal(await handset.locator('#fault').isVisible(),false);
-  metrics.push({id:worldId+'-handset-turn',rest:[settled.width,settled.height],motion:[during.width,during.height],quality:during.quality});
-  }
-  await handset.close();
   assert.deepEqual(errors,[]);
   await fs.writeFile(path.join(out,'metrics.json'),JSON.stringify(metrics,null,2));
  }finally{await browser.close()}

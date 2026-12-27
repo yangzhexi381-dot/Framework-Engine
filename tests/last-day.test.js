@@ -108,3 +108,9 @@ test('adaptive resolution responds to camera gaze, retains quality through brief
  p.yaw=2*Math.PI+.07;tick(830);assert.equal(c.moving,false);
  assert.deepEqual(resize,[20,721,800,801]);
 });
+
+test('shared cinema respects the active scene motion budget without overriding it with device density',()=>{
+ const html=hostedAtlas(source);
+ assert.ok(html.includes('resolutionActive:coast?.resolutionActive'));
+ assert.ok(html.includes('resolutionMotion?.(Ie,hn||En,Ug)'));
+});
