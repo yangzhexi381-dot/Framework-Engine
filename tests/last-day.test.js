@@ -84,3 +84,27 @@ test('street birds give bikes more space, wait above a walker and return to a qu
   flight(high,1,{...p,seated:false,x:0,y:9});
   assert.equal(high.progress,0);
 });
+
+test('UHD defaults to adaptive on handheld or constrained devices and preserves desktop option',()=>{
+ const {defaultUhd}=window.lastDay;
+ assert.equal(defaultUhd('ANGLE NVIDIA',false,16),true);
+ assert.equal(defaultUhd('ANGLE Adreno',true,8),false);
+ assert.equal(defaultUhd('ANGLE',false,4),false);
+ assert.equal(defaultUhd('SwiftShader',false,16),false);
+ const html=hostedAtlas(source);
+ assert.ok(html.includes('defaultUhd(renderer,Sr,navigator.deviceMemory)'));
+ assert.ok(html.includes('if(saved!==null)toggle.checked=saved==="on"'));
+});
+test('adaptive resolution responds to camera gaze, retains quality through brief pauses and resets on photography',()=>{
+ const c=window.lastDay.motionController(),p={yaw:0,pitch:0,vx:0,vz:0},resize=[];
+ const tick=(t,paused=false)=>c.tick(p,paused,()=>resize.push(t),t);
+ tick(10);assert.equal(c.moving,false);
+ p.yaw=.07;tick(20);assert.equal(c.moving,true);
+ tick(200);p.pitch=.08;tick(300);tick(600);
+ assert.equal(c.moving,true);assert.deepEqual(resize,[20]);
+ tick(721);assert.equal(c.moving,false);
+ p.vx=1;tick(800);tick(801,true);assert.equal(c.moving,false);
+ p.vx=0;tick(810);assert.equal(c.moving,false);
+ p.yaw=2*Math.PI+.07;tick(830);assert.equal(c.moving,false);
+ assert.deepEqual(resize,[20,721,800,801]);
+});

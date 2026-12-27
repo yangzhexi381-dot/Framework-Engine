@@ -46,7 +46,7 @@ export function hostedLastDay(html){
       const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):"";
       for(const [id,key] of [["last-day-uhd","fe.lastDay.uhd"],["night-uhd","fe.night.uhd"]]){
         const toggle=we(id);
-        toggle.checked=!/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer);
+        toggle.checked=window.lastDay?.defaultUhd(renderer,Sr,navigator.deviceMemory)??false;
         try{
           const saved=localStorage.getItem(key);
           if(saved!==null)toggle.checked=saved==="on";
@@ -60,7 +60,7 @@ export function hostedLastDay(html){
     .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.resolutionMotion,we("night-setting").hidden=xt!=="night"||!$e.resolutionMotion,we("place").textContent=Si[xt].label')
     .replace(draw,draw+'$e?.resolutionMotion?.(Ie,hn||En,Ug);')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
-    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=10"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=11"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }
