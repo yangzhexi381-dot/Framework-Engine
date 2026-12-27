@@ -55,10 +55,16 @@
       g.addColorStop(0,'#fff');g.addColorStop(1,'transparent');
       c.scale(1,2);c.translate(0,-128);c.fillStyle=g;c.fillRect(0,128,w,256);
       c.globalCompositeOperation='source-atop';c.fillStyle='#161616aa';c.fillRect(0,128,w,256);
-      c.fillStyle='#fff';for(let i=0;i<680;i++)c.fillRect(random()*w,128+random()*256,2+random()*16,.35+random()*1.3);
+      c.fillStyle='#ffffff9c';for(let i=0;i<680;i++){
+        const x=random()*w,y=128+random()*256,rx=1+random()*8,ry=.175+random()*.65;
+        c.beginPath();c.ellipse(x,y,rx,ry,0,0,2*Math.PI);c.fill();
+      }
     });
     function spill(x,z,c,w=5,d=10){
-      const mesh=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:wet,color:c,transparent:true,opacity:.67,depthWrite:false,blending:T.AdditiveBlending}));
+      const material=new T.MeshBasicMaterial({map:wet,color:c,transparent:true,opacity:.67,depthWrite:false,blending:T.AdditiveBlending});
+      // The emissive storefront lies behind the curb, about window height.
+      window.atlasNightCity?.wetSpill(T,material,new T.Vector3(Math.sign(x)*6.1,2.75,z));
+      const mesh=new T.Mesh(new T.PlaneGeometry(w,d),material);
       mesh.rotation.x=-Math.PI/2;mesh.position.set(x,.037,z);root.add(mesh);
     }
     const glowMap=texture(128,128,c=>{

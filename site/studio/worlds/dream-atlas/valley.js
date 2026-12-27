@@ -1176,7 +1176,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         clock.value=Number.isFinite(time)?time:clock.value+dt;
         animate(clock.value);
       },
-      dayMotion(player,paused,resize){
+      resolutionMotion(player,paused,resize){
         if(controller){controller.tick(player,paused,resize);return;}
         const now=performance.now();
         if(Math.hypot(player.vx,player.vz)>.12)until=now+380;

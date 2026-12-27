@@ -187,13 +187,19 @@ async function afterFrames(page){
   if(worldId==='city')assert.equal(settled.uhd,false,'handset starts adaptive unless UHD was selected');
   assert.ok(settled.draws>0&&settled.width>393,'handset static buffer uses its display density');
   const during=await handset.evaluate(async()=>{
-    const before=atlasDev.state();
-    atlasDev.move(before.x,before.z,before.yaw+.22,before.pitch);
-    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
-    const c=document.querySelector('#view canvas');
-    return {width:c.width,height:c.height,...atlasDev.state()};
+    const before=atlasDev.state(),c=document.querySelector('#view canvas');
+    // Keep turning over successive real frames; software rendering can take
+    // longer than the motion hold, so one isolated sample can miss it.
+    let sample;
+    for(let i=0;i<6;i++){
+      atlasDev.move(before.x,before.z,before.yaw+.08*(i+1),before.pitch);
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      const next={width:c.width,height:c.height,...atlasDev.state()};
+      if(!sample||next.width<sample.width)sample=next;
+    }
+    return sample;
   });
-  assert.ok(during.width<settled.width&&during.draws>0,'camera-only turn adapts the real buffer');
+  assert.ok(during.width<settled.width&&during.draws>0,worldId+' camera-only turn adapts the real buffer: '+settled.width+' -> '+during.width);
   assert.equal(during.quality,settled.quality,'geometry tier stays unchanged during turn');
   await handset.waitForFunction(w=>document.querySelector('#view canvas').width===w,settled.width,{timeout:60000});
   assert.equal(await handset.locator('#fault').isVisible(),false);

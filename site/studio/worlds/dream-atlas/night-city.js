@@ -127,6 +127,54 @@
     }
     return data;
   }
+  // The pool is diffuse light on wet pavement; the additional lobe is
+  // evaluated from the real source and viewer, not painted camera-facing
+  // rectangles. The same helper serves street lamps and shop windows.
+  function wetSpill(T,m,source=null){
+    const prior=m.onBeforeCompile,key=m.customProgramCacheKey();
+    m.customProgramCacheKey=()=>key+'-wet-dielectric-1';
+    m.onBeforeCompile=function(shader,renderer){
+      prior.call(this,shader,renderer);
+      shader.uniforms.wetSourceUniform={value:source??new T.Vector3()};
+      const varying='varying vec3 wetWorld,wetSourceWorld;\n';
+      shader.vertexShader=varying+`
+        uniform vec3 wetSourceUniform;
+        #ifdef USE_INSTANCING
+          attribute vec3 wetSource;
+        #endif
+      `+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec4 wetP=vec4(position,1.);
+        #ifdef USE_INSTANCING
+          wetP=instanceMatrix*wetP;
+          wetSourceWorld=wetSource;
+        #else
+          wetSourceWorld=wetSourceUniform;
+        #endif
+        wetWorld=(modelMatrix*wetP).xyz;
+      `);
+      shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 wetV=normalize(cameraPosition-wetWorld),wetL=normalize(wetSourceWorld-wetWorld);
+        vec3 wetH=normalize(wetV+wetL);
+        vec2 wetST=wetWorld.xz;
+        float wetFoot=max(length(dFdx(wetST)),length(dFdy(wetST)));
+        float wetRipple=sin(wetST.x*31.+sin(wetST.y*5.1)*2.)*sin(wetST.y*89.);
+        wetRipple*=1.-smoothstep(.014,.067,wetFoot);
+        float wetPatch=.5+.25*sin(wetST.x*2.1+wetST.y*.78)+.25*cos(wetST.y*1.9-wetST.x*.63);
+        vec3 wetN=normalize(vec3(.015*wetRipple,1.,.028*wetRipple));
+        float wetNoH=max(0.,dot(wetN,wetH));
+        float wetF=.025+.62*pow(1.-clamp(dot(wetN,wetV),0.,1.),5.);
+        float wetSpec=pow(wetNoH,mix(18.,79.,wetPatch))*(.30+.70*wetPatch);
+        float wetAtten=1./(1.+.033*dot(wetSourceWorld-wetWorld,wetSourceWorld-wetWorld));
+        // Keep the diffuse spill readable, but concentrate its glossy peak
+        // where incidence and viewing directions agree. No neon amplification.
+        diffuseColor.rgb*=.76+wetSpec*wetAtten*(.78+wetF);
+        diffuseColor.a*=.78+.48*wetSpec;
+      `);
+    };
+    return m;
+  }
   function finishArchitecture(T,group,detail){
     const treated=new Set(),disposed=new Set();
     const size=detail<.65?512:detail<.9?1024:2048;
@@ -341,9 +389,11 @@
     }
     function placeSpill(glow,pool){
       const plane=new THREE.PlaneGeometry(1,1);
-      const poolMaterial=new THREE.MeshBasicMaterial({map:pool,color:'#ffcc8d',transparent:true,opacity:.79,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+      const poolMaterial=wetSpill(THREE,new THREE.MeshBasicMaterial({map:pool,color:'#ffcc8d',transparent:true,opacity:.79,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
       const glareMaterial=new THREE.SpriteMaterial({map:glow,transparent:true,opacity:.52,depthWrite:false});
       spill.push(poolMaterial,glareMaterial);
+      const sources=new Float32Array(streetPools.length*3);
+      plane.setAttribute("wetSource",new THREE.InstancedBufferAttribute(sources,3));
       const reflections=new THREE.InstancedMesh(plane,poolMaterial,streetPools.length);
       const transform=new THREE.Object3D();
       transform.rotation.x=-Math.PI/2;
@@ -352,6 +402,7 @@
         transform.scale.set(bridge?1.52:short?2.6:6.4,bridge?2.65:short?4.0:9.8,1);
         transform.position.set(bridge?x*.61:x,y,z);transform.updateMatrix();
         reflections.setMatrixAt(i,transform.matrix);
+        sources.set([x,y+h-.045,z],i*3);
         if(!short){
           const aura=new THREE.Sprite(glareMaterial);
           aura.scale.set(2.12,2.12,1);aura.position.set(x,y+h-.08,z);group.add(aura);
@@ -669,5 +720,5 @@
     }
     return {avenue,scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan,facadeField,eveningLight,homeLight,bounds,obstacles,blocked,height});
+  window.atlasNightCity=Object.freeze({create,treePlan,facadeField,wetSpill,eveningLight,homeLight,bounds,obstacles,blocked,height});
 })();
