@@ -20,7 +20,8 @@ for(const file of ['atlas-surfaces','atlas-facades','harbour','last-day','night-
 
 test('mineral detail uses a single linear, filtered map, bounded by quality',()=>{
   const {mineral}=window.atlasFacades;
-  for(const [detail,size] of [[.48,256],[.72,512],[1,1024]]){
+  let coarser;
+  for(const [detail,size] of [[.48,512],[.72,1024],[1,2048]]){
     const tile=mineral(T,detail);
     assert.equal(tile.image.width,size);
     assert.equal(tile.image.height,size);
@@ -30,9 +31,21 @@ test('mineral detail uses a single linear, filtered map, bounded by quality',()=
     assert.equal(tile.wrapT,T.RepeatWrapping);
     assert.ok(tile.generateMipmaps&&tile.anisotropy>=4);
     assert.equal(tile.minFilter,T.LinearMipmapLinearFilter);
-    if(detail!==.48)continue;
     const {data}=tile.image;
-    assert.deepEqual(data,mineral(T,detail).image.data);
+    if(coarser){
+      // Average each new 2x2 footprint to compare the same area of wall.
+      // Fresh white noise on every tier made the entire plaster crawl.
+      const n=size/2;
+      let pigment=0,weather=0;
+      for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+        const a=4*(x+n*y),b=8*(x+size*y);
+        const mean=c=>(data[b+c]+data[b+c+4]+data[b+c+size*4]+data[b+c+size*4+4])*.25;
+        pigment+=Math.abs(mean(2)-coarser[a+2]);
+        weather+=Math.abs(mean(3)-coarser[a+3]);
+      }
+      assert.ok(pigment/(n*n)<6&&weather/(n*n)<1);
+    }else assert.deepEqual(data,mineral(T,detail).image.data);
+    coarser=data;
     // Check both signs of both tangent slopes, pigment and weathering.
     for(let c=0;c<4;c++){
       let min=255,max=0,sum=0;
@@ -59,9 +72,27 @@ test('hosted Atlas binds the exterior layers to the actual day and night batches
       return scene;
     };
   })();`,context);
-  const maps=new Set(),kinds=new Set();
+  const maps=new Set(),kinds=new Set(),panes=new Set(),sizes=new Set();
   build('city').traverse(mesh=>{
     const m=mesh.material;
+    if(m?.name==='Last Day recessed glazing'){
+      assert.ok(mesh.isInstancedMesh&&mesh.instanceColor);
+      const shader={...T.ShaderLib.basic,uniforms:{}};
+      m.onBeforeCompile(shader);
+      assert.ok(shader.uniforms.skyNoise.value.isTexture);
+      assert.match(shader.vertexShader,/length\(instanceMatrix\[0\]\.xyz\)/);
+      assert.match(shader.fragmentShader,/travel=slope\/paneSize/);
+      assert.match(shader.fragmentShader,/distanceIn=min\(depth,side\)/);
+      assert.match(shader.fragmentShader,/fwidth\(uvRoom\)/);
+      panes.add(mesh.geometry.type);
+      const matrix=new T.Matrix4(),v=new T.Vector3();
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,matrix);
+        const w=v.setFromMatrixColumn(matrix,0).length(),h=v.setFromMatrixColumn(matrix,1).length();
+        assert.ok(w>.8&&h>1.4);
+        sizes.add(w.toFixed(2)+'x'+h.toFixed(2));
+      }
+    }
     if(!m?.name.startsWith('Atlas facade / '))return;
     assert.ok(mesh.isInstancedMesh&&m.isMeshStandardMaterial);
     const shader={...T.ShaderLib.standard,uniforms:{}};
@@ -72,6 +103,8 @@ test('hosted Atlas binds the exterior layers to the actual day and night batches
     kinds.add(m.name.slice('Atlas facade / '.length)+' '+mesh.geometry.type);
     maps.add(m.map);
   });
+  assert.deepEqual([...panes].sort(),['PlaneGeometry','ShapeGeometry']);
+  assert.ok(sizes.size>=3);
   assert.deepEqual([...kinds].sort(),['roof BoxGeometry','stone BoxGeometry','wall BoxGeometry','wall ShapeGeometry']);
   assert.equal(maps.size,1);
   maps.clear();

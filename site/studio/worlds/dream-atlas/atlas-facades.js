@@ -3,7 +3,7 @@
 (()=>{
   'use strict';
   function mineral(T,detail){
-    const size=detail<.65?256:detail<.9?512:1024;
+    const size=detail<.65?512:detail<.9?1024:2048;
     const {imul,max}=Math;
     const seed=new Float32Array(256*256);
     let state=355891;
@@ -21,22 +21,58 @@
       const row=seed[c+a]+s*(seed[c+b]-seed[c+a]);
       return row+t*(seed[d+a]+s*(seed[d+b]-seed[d+a])-row);
     }
-    const relief=new Float32Array(size*size);
-    const data=new Uint8ClampedArray(4*size*size);
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-      const u=(x+.5)/size,v=(y+.5)/size,i=y*size+x;
-      const patch=field(u,v,8),swipe=field(u,v+.06+.037*patch,16,64);
-      const sand=field(u,v,256);
-      const grain=(state=imul(1664525,state)+1013904223|0)/2147483648;
-      const pit=max(0,-1.08-sand-grain);
-      relief[i]=.27*swipe+.19*sand+.17*grain-.77*pit;
-      data[4*i+2]=128+37*patch+41*swipe+47*sand+42*grain-98*pit;
-      data[4*i+3]=128+66*patch+44*field(u,v,64,8)+26*sand;
+    // Sample periodic layers in physical space. A 2K tile covers the same
+    // 2.17 m as a 512px tile. Individual pits and float marks must not jump
+    // when a finer texture replaces a coarse one.
+    function layer(fx,fy,offset){
+      const left=new Uint16Array(size),right=new Uint16Array(size);
+      const weight=new Float32Array(size),samples=new Float32Array(size);
+      for(let x=0;x<size;x++){
+        const u=(x+.5)*fx/size,k=u|0,t=u-k;
+        left[x]=(k+offset)&255;
+        right[x]=(((k+1)&(fx-1))+offset)&255;
+        weight[x]=t*t*(3-2*t);
+      }
+      return y=>{
+        const v=(y+.5)*fy/size,k=v|0,t=v-k,w=t*t*(3-2*t);
+        const a=((k+offset)&255)<<8,b=((((k+1)&(fy-1))+offset)&255)<<8;
+        for(let x=0;x<size;x++){
+          const i=left[x],j=right[x],s=weight[x];
+          const l=seed[a+i]+(seed[a+j]-seed[a+i])*s;
+          const r=seed[b+i]+(seed[b+j]-seed[b+i])*s;
+          samples[x]=l+(r-l)*w;
+        }
+        return samples;
+      };
     }
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-      const i=y*size+x,mask=size-1;
-      data[4*i]=127.5+104*(relief[y*size+((x-1)&mask)]-relief[y*size+((x+1)&mask)]);
-      data[4*i+1]=127.5+104*(relief[((y-1)&mask)*size+x]-relief[((y+1)&mask)*size+x]);
+    const lime=layer(8,8,0),rain=layer(64,8,0),grit=layer(256,256,0);
+    const pores=layer(512,512,57),fine=layer(1024,1024,143);
+    // Only three height rows are live. Wrap the stencil across the tile
+    // boundary before computing the gradients, including the first scanline.
+    const data=new Uint8ClampedArray(4*size*size);
+    function row(y,height){
+      const broad=lime(y),wet=rain(y),aggregate=grit(y),medium=pores(y),dust=size>=1024?fine(y):null;
+      for(let x=0;x<size;x++){
+        const u=(x+.5)/size,v=(y+.5)/size,i=4*(y*size+x);
+        const patch=broad[x],swipe=field(u,v+.06+.037*patch,16,64);
+        const sand=aggregate[x],grain=medium[x]*.83+(dust?dust[x]*.61:0);
+        const pit=max(0,-1.08-sand-grain);
+        height[x]=.27*swipe+.19*sand+.17*grain-.77*pit;
+        data[i+2]=128+37*patch+41*swipe+47*sand+42*grain-98*pit;
+        data[i+3]=128+66*patch+44*wet[x]+26*sand;
+      }
+    }
+    const mask=size-1;
+    let prev=new Float32Array(size),curr=new Float32Array(size),next=new Float32Array(size);
+    row(mask,prev);row(0,curr);
+    for(let y=0;y<size;y++){
+      row((y+1)&mask,next);
+      for(let x=0;x<size;x++){
+        const i=4*(y*size+x);
+        data[i]=127.5+104*(curr[(x-1)&mask]-curr[(x+1)&mask]);
+        data[i+1]=127.5+104*(prev[x]-next[x]);
+      }
+      const reuse=prev;prev=curr;curr=next;next=reuse;
     }
     const map=new T.DataTexture(new Uint8Array(data.buffer),size,size,T.RGBAFormat);
     map.name='Atlas facade mineral slopes, pigment and weathering';

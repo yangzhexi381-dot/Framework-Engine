@@ -673,39 +673,77 @@
     // A virtual recess behind the original mullions. The far wall and drapes
     // move at different depths, with sky reflection strongest at grazing angles.
     const glass=new T.MeshBasicMaterial();
+    glass.name='Last Day recessed glazing';
     glass.onBeforeCompile=shader=>{
       shader.uniforms.skyNoise={value:grain};
-      const vary='varying vec2 pane;varying vec3 world;varying float turn;\n';
+      const vary='varying vec2 pane,paneSize;varying vec3 world;varying float turn,style;\n';
       shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         pane=uv;
+        paneSize=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+        style=fract(dot(instanceMatrix[3].yz,vec2(.319,.701)));
         world=(instanceMatrix*vec4(position,1.)).xyz;
         turn=sign(instanceMatrix[2].x);
       `);
-      shader.fragmentShader=vary+'uniform sampler2D skyNoise;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader=vary+`
+        uniform sampler2D skyNoise;
+        float paneNoise(vec2 p){
+          vec2 f=fract(p);
+          vec2 q=(floor(p)+f*f*(3.-2.*f)+.5)/256.;
+          float detail=1.-smoothstep(.42,1.4,max(length(dFdx(p)),length(dFdy(p))));
+          return mix(.5,texture2D(skyNoise,q).r,detail);
+        }
+      `+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 eye=normalize(cameraPosition-world);
-        vec2 slope=vec2(turn*eye.z,-eye.y)/max(.22,abs(eye.x));
-        vec2 uvRoom=pane+slope*vec2(.56,.37);
+        vec2 slope=vec2(turn*eye.z,-eye.y)/max(.14,abs(eye.x));
+        // Trace into a shallow room in metres. Oblique views hit the side
+        // reveal instead of sliding an infinite shelf across the glass.
+        vec2 travel=slope/paneSize;
+        float depth=.74+.39*style;
+        vec2 limit=(.5+sign(travel)*(.5-pane))/max(abs(travel),vec2(.0001));
+        float side=min(limit.x,limit.y),distanceIn=min(depth,side);
+        vec2 uvRoom=pane+travel*distanceIn;
+        vec2 foot=max(fwidth(uvRoom),vec2(.0003));
+        float boundary=clamp(.5*fwidth(side-depth),.006,.095);
+        float back=smoothstep(-boundary,boundary,side-depth);
         float warmth=vColor.r;
-        float back=1.-smoothstep(.41,.52,max(abs(uvRoom.x-.5),abs(uvRoom.y-.5)));
-        vec3 room=mix(vec3(.024,.038,.045),vec3(.83,.42,.135),warmth);
-        room*=.16+back*(.6+.36*smoothstep(.05,.8,uvRoom.y));
-        vec2 foot=fwidth(uvRoom);
-        float shelf=(1.-smoothstep(.0,.023+foot.y*.5,abs(uvRoom.y-.38)))*min(1.,.036/max(.001,foot.y));
-        float books=step(.38,uvRoom.y)*step(uvRoom.y,.46+.09*fract(sin(floor(uvRoom.x*16.))*733.));
-        float pages=1.-smoothstep(.018,.07,foot.x);
-        room*=1.-back*(.67*shelf+.55*books*(.6+.35*sin(floor(uvRoom.x*16.)))*pages);
-        float fold=pane.x+.037*slope.x;
-        float drape=smoothstep(.27,.32,abs(fold-.5)+.04*sin(pane.y*6.+warmth));
-        float pleats=cos(fold*81.)*(1.-smoothstep(.015,.045,fwidth(fold)));
-        room=mix(room,vec3(.74,.54,.32)*(.13+.21*warmth)*(.72+.28*pleats),drape);
+        vec3 tint=mix(vec3(.027,.046,.055),vec3(.76,.43,.18),warmth);
+        vec3 room=tint*(.32+.38*distanceIn/depth);
+        room*=mix(.96,.58,smoothstep(.06,.11,distanceIn));
+        vec3 farWall=tint*(.62+.44*smoothstep(.05,.8,uvRoom.y));
+        // Contact shadow below the shelves and a filtered row of spines.
+        float y=uvRoom.y-.36;
+        float board=1.-smoothstep(.008,.014+foot.y,abs(y));
+        float slot=(uvRoom.x+.27*style)*17.;
+        float book=fract(floor(slot)*.61803+style);
+        float height=.074+.083*book;
+        float fade=1.-smoothstep(.017,.06,foot.x);
+        float body=smoothstep(.01-foot.y,.01+foot.y,y)*(1.-smoothstep(height-foot.y,height+foot.y,y));
+        float gapBook=smoothstep(.01,.09+min(.34,foot.x*12.),abs(fract(slot+.5)-.5));
+        float band=1.-smoothstep(.002,.004+foot.y,abs(y-height+.019));
+        vec3 binding=mix(vec3(.17,.31,.27),vec3(.67,.25,.114),book)*(.49+.51*gapBook);
+        farWall=mix(farWall,tint*(binding+.31*band),body*fade);
+        farWall*=1.-.59*board*min(1.,.022/foot.y)-.28*exp(-abs(y+.019)*28.);
+        room=mix(room,farWall,back);
+        // A thin fabric layer sits in front of the shelves. Filter pleats
+        // and individual linen threads according to their projected widths.
+        vec2 cloth=pane+travel*.045;
+        float fold=cloth.x+.019*sin(cloth.y*5.+style*6.)*(cloth.x-.5);
+        float fw=max(.0001,fwidth(fold)),edge=.22+.14*style-.05*pow(abs(cloth.y-.47),2.);
+        float drape=smoothstep(edge-.006-fw,edge+.006+fw,abs(fold-.5));
+        float phase=fold*102.+style*5.;
+        float pleats=cos(phase+.43*sin(phase*.5))*(1.-smoothstep(.011,.036,fw));
+        float weave=sin(cloth.y*842.)*(1.-smoothstep(.001,.004,fwidth(cloth.y)));
+        vec3 linen=vec3(.72,.55,.38)*(.19+.36*warmth)*(.71+.27*pleats+.026*weave);
+        room=mix(room,linen,drape);
         vec2 sky=vec2(eye.z,-eye.y)+vec2(world.z*.023,world.y*.033);
-        float canopy=texture2D(skyNoise,sky*.061).r+.33*texture2D(skyNoise,sky*.25).r;
-        float gap=smoothstep(.54,.79,canopy-eye.y*.72);
+        float canopy=paneNoise(sky*18.)+.31*paneNoise(sky*54.)+.13*paneNoise(sky*127.);
+        float gap=smoothstep(.56,.84,canopy-eye.y*.72);
         vec3 image=mix(vec3(.028,.113,.097),vec3(.215,.45,.67),gap);
         float rim=pow(1.-abs(eye.x),3.);
-        outgoingLight=mix(room,image,.16+.68*rim);
-        outgoingLight*=.46+.54*smoothstep(0.,.075,min(min(pane.x,1.-pane.x),1.-pane.y));
+        outgoingLight=mix(room,image,.18+.68*rim);
+        vec2 margin=min(pane,1.-pane)*paneSize;
+        outgoingLight*=.43+.57*smoothstep(.0,.052,min(margin.x,margin.y));
         #include <opaque_fragment>`);
     };
     const arch=new T.Shape();

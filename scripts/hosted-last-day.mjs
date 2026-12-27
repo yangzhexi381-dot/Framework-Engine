@@ -51,7 +51,7 @@ export function hostedLastDay(html){
     })()`)
     .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.pixelRatio,we("night-setting").hidden=xt!=="night"||!$e.pixelRatio,we("place").textContent=Si[xt].label')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
-    .replace('<script src="./night-haven.js','<script src="./atlas-facades.js?v=1"> </script><script src="./harbour.js?v=1"> </script><script src="./last-day.js?v=12"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./atlas-facades.js?v=2"> </script><script src="./harbour.js?v=2"> </script><script src="./last-day.js?v=13"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }
