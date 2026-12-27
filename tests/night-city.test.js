@@ -18,7 +18,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=quays11"'));
+  assert.ok(html.includes('src="./night-city.js?v=quays12"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -358,3 +358,20 @@ test('wet pavement specular lobe uses the real light position, view vector and f
   assert.ok(hostedAtlas(sourceHtml()).includes('night-avenue.js?v=quays10'));
 });
 function sourceHtml(){return readFileSync(new URL('../site/studio/worlds/dream-atlas/index.html',import.meta.url),'utf8')}
+
+test('night canopy has continuous tapered growth and curved near leaf geometry',()=>{
+ const {treePlan,leafGeometry}=window.atlasNightCity,plan=treePlan(5.49,-22,.72);
+ const dist=(a,b)=>Math.hypot(...a.map((v,k)=>v-b[k]));
+ assert.equal(dist(plan.branches[0].b,plan.branches[1].a),0);
+ for(let i=2;i<plan.branches.length;i+=3){
+   const [main,tip,fork]=plan.branches.slice(i,i+3);
+   assert.equal(dist(main.b,tip.a),0);assert.equal(dist(main.b,fork.a),0);
+   assert.ok(main.radius>tip.radius&&tip.radius>fork.radius);
+   const trunk=plan.branches[1],t=(main.a[1]-trunk.a[1])/(trunk.b[1]-trunk.a[1]);
+   assert.ok(dist(main.a,trunk.a.map((v,k)=>v+(trunk.b[k]-v)*t))<1e-10);
+ }
+ const near=leafGeometry(T,true),high=leafGeometry(T,true,true),far=leafGeometry(T,false);
+ assert.equal(far.index.count,12);assert.equal(near.index.count,12);assert.equal(high.index.count,18);
+ assert.ok(near.attributes.position.getZ(2)>0&&high.attributes.position.getZ(6)>0);
+ near.dispose();high.dispose();far.dispose();
+});
