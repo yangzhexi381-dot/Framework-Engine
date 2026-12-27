@@ -6,10 +6,12 @@ const path='studio/worlds/dream-atlas/index.html';
 async function launch(page,config,touch){
   const url=new URL(path,base);
   url.search=new URLSearchParams({world:'fields',dev:'1',...config});
-  await page.goto(url.href);
+  // Retiring the previous WebGL scene can delay navigation on software
+  // renderers. Check the new document, start control and scene separately.
+  await page.goto(url.href,{waitUntil:'commit',timeout:90000});
   const start=page.locator('#start:enabled');
   if(touch)await start.tap({timeout:60000});else await start.click({timeout:60000});
-  await page.waitForFunction(world=>window.atlasDev?.ready()&&atlasDev.state().id===world,config.world??'fields');
+  await page.waitForFunction(world=>window.atlasDev?.ready()&&atlasDev.state().id===world,config.world??'fields',{timeout:60000});
   if(config.world==='train') await page.evaluate(()=>{atlasDev.scenery(0,5.58);atlasDev.move(0,10.8,0,-.01);});
   else await page.evaluate(()=>atlasDev.move(-7,-16,-1.46,-.19));
 }
