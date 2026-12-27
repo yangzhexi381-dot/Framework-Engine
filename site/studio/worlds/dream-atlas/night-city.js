@@ -5,22 +5,52 @@
     let s=seed>>>0;
     return ()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296);
   }
+  // A deterministic, connected woody scaffold. Side limbs originate along
+  // the actual trunk, taper through a mid-joint and split into finer twigs.
+  // Keep the existing crown centres, tree locations and random sample count.
   function treePlan(x,z,detail=1) {
     const random=rng(Math.round(x*1009+z*7907+4313));
-    const branches=[{a:[x,0,z],b:[x+.14,3.35,z-.08],radius:.22}];
+    const stem=[[x,0,z],[x-.04,1.78,z+.035],[x+.14,3.35,z-.08]];
+    const lerp=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+    const branches=[{a:stem[0],b:stem[1],radius:.22},{a:stem[1],b:stem[2],radius:.1342}];
     const leaves=[];
     const count=Math.round(7+3*detail);
     for(let i=0;i<count;i++){
       const angle=i*2.39996+(random()-.5)*.55, reach=1.0+random()*1.45;
-      const base=[x+.08,2.05+random()*1.15,z];
+      const level=2.05+random()*1.15;
+      const base=lerp(stem[1],stem[2],(level-stem[1][1])/(stem[2][1]-stem[1][1]));
       const tip=[x+Math.cos(angle)*reach,3.5+random()*1.45,z+Math.sin(angle)*reach];
-      branches.push({a:base,b:tip,radius:.075+random()*.035});
+      const radius=.075+random()*.035,mid=lerp(base,tip,.58);
+      mid[1]+=.11;mid[0]-=.10*Math.sin(angle);mid[2]+=.10*Math.cos(angle);
+      branches.push({a:base,b:mid,radius},{a:mid,b:tip,radius:radius*.61});
+      const fork=[tip[0]-.47*Math.sin(angle),tip[1]+.19,tip[2]+.47*Math.cos(angle)];
+      branches.push({a:mid,b:fork,radius:radius*.37});
       for(let j=0;j<Math.round(22+22*detail);j++){
         const theta=random()*Math.PI*2, rad=Math.sqrt(random())*.92;
-        leaves.push({p:[tip[0]+Math.cos(theta)*rad,tip[1]+(random()-.4)*1.1,tip[2]+Math.sin(theta)*rad],scale:.18+random()*.28,rotation:[random()*3,random()*6.28,random()*3],tone:random()});
+        // Interleave two terminal clusters, with mostly upward-tilted leaves.
+        const anchor=j%4===0?fork:tip;
+        leaves.push({p:[anchor[0]+Math.cos(theta)*rad,anchor[1]+(random()-.4)*1.1,anchor[2]+Math.sin(theta)*rad],
+          scale:.17+random()*.255,rotation:[random()*2.6,random()*6.28,random()*2.8],tone:random()});
       }
     }
     return {branches,leaves};
+  }
+
+  // Folded outline, gently swept tip and curved midrib. Only near leaves use
+  // the extra vertices; the original four-triangle far proxy stays cheap.
+  function leafGeometry(T,near){
+    const geo=new T.BufferGeometry();
+    if(near){
+      geo.setAttribute('position',new T.Float32BufferAttribute([
+        0,0,0,-.22,.21,0,-.35,.49,-.025,-.22,.77,.015, .035,1,.035,
+        .22,.77,.015,.35,.49,-.025,.22,.21,0,0,.35,.08,.01,.69,.10
+      ],3));
+      geo.setIndex([0,1,8,0,8,7,1,2,8,2,9,8,2,3,9,3,4,9,4,5,9,5,6,9,6,8,9,6,7,8]);
+    }else{
+      geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
+      geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
+    }
+    geo.computeVertexNormals();return geo;
   }
 
   const bounds=Object.freeze({minX:-30,maxX:window.nightHaven?.east??30,minZ:window.starryRiver?.rear??-157,maxZ:17.85});
@@ -688,9 +718,7 @@
         obj.scale.set(radius,dir.length(),radius);obj.updateMatrix();wood.setMatrixAt(i,obj.matrix);
       }
       wood.computeBoundingSphere();group.add(wood);
-      const geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
-      geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);geo.computeVertexNormals();
+      const nearGeo=leafGeometry(THREE,true),farGeo=leafGeometry(THREE,false);
       // Keep full leaf geometry nearby. Group distant leaves into larger cards
       // with the same overall coverage and use hysteresis at the transition.
       const leafMaterial=new THREE.MeshStandardMaterial({color:'#ffffff',side:THREE.DoubleSide,roughness:.89});
@@ -702,11 +730,11 @@
         strips.get(z).push(leaf);
       }
       function canopy(items,stride){
-        const mesh=new THREE.InstancedMesh(geo,leafMaterial,Math.ceil(items.length/stride));
+        const mesh=new THREE.InstancedMesh(stride===1?nearGeo:farGeo,leafMaterial,Math.ceil(items.length/stride));
         for(let i=0;i<items.length;i+=stride){
           const leaf=items[i],scale=leaf.scale*Math.sqrt(stride);
           obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation);
-          obj.scale.set(scale,scale*1.34,scale);obj.updateMatrix();
+          obj.scale.set(scale*(stride===1?1.18:1.08),scale*1.29,scale);obj.updateMatrix();
           mesh.setMatrixAt(i/stride,obj.matrix);mesh.setColorAt(i/stride,dark.clone().lerp(light,leaf.tone));
         }
         mesh.computeBoundingSphere();group.add(mesh);
@@ -720,5 +748,5 @@
     }
     return {avenue,scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan,facadeField,wetSpill,eveningLight,homeLight,bounds,obstacles,blocked,height});
+  window.atlasNightCity=Object.freeze({create,treePlan,leafGeometry,facadeField,wetSpill,eveningLight,homeLight,bounds,obstacles,blocked,height});
 })();
