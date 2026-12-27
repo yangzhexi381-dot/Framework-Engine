@@ -5,19 +5,42 @@
     let s=seed>>>0;
     return ()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296);
   }
+  // Sample the very same line segments that the wood instances span. Changing
+  // quality adds buds, never consuming the sequence that places the branches.
+  const along=(a,b,t)=>a.map((v,i)=>v+t*(b[i]-v));
+  const grow=(p,a,r,h)=>[p[0]+r*Math.cos(a),p[1]+h,p[2]+r*Math.sin(a)];
   function treePlan(x,z,detail=1) {
-    const random=rng(Math.round(x*1009+z*7907+4313));
-    const branches=[{a:[x,0,z],b:[x+.14,3.35,z-.08],radius:.22}];
-    const leaves=[];
-    const count=Math.round(7+3*detail);
-    for(let i=0;i<count;i++){
-      const angle=i*2.39996+(random()-.5)*.55, reach=1.0+random()*1.45;
-      const base=[x+.08,2.05+random()*1.15,z];
-      const tip=[x+Math.cos(angle)*reach,3.5+random()*1.45,z+Math.sin(angle)*reach];
-      branches.push({a:base,b:tip,radius:.075+random()*.035});
-      for(let j=0;j<Math.round(22+22*detail);j++){
-        const theta=random()*Math.PI*2, rad=Math.sqrt(random())*.92;
-        leaves.push({p:[tip[0]+Math.cos(theta)*rad,tip[1]+(random()-.4)*1.1,tip[2]+Math.sin(theta)*rad],scale:.18+random()*.28,rotation:[random()*3,random()*6.28,random()*3],tone:random()});
+    const seed=Math.round(x*1009+z*7907+4313),random=rng(seed);
+    const trunk={a:[x,0,z],b:[x+.14,3.35,z-.08],radius:.22};
+    const branches=[trunk],leaves=[];
+    const count=detail<.65?5:detail<.9?6:8;
+    const phase=random()*Math.PI*2;
+    // Each prefix fills both sides and both ends of the shoot. The first
+    // three blades also form its distant silhouette at every detail setting.
+    const order=[1,6,3,7,4,0,5,2];
+    for(let i=0;i<9;i++){
+      const level=i/8,angle=phase+i*2.39996+(random()-.5)*.5;
+      const reach=1.33+.82*random()-.62*level;
+      const base=along(trunk.a,trunk.b,.62+.36*level+.016*random());
+      const elbow=grow(base,angle,reach*.55,.47+.36*random());
+      const tip=grow(elbow,angle+(random()-.5)*.83,reach*.45,.55+.49*random());
+      const radius=.104-.034*level+.014*random();
+      branches.push({a:base,b:elbow,radius},{a:elbow,b:tip,radius:radius*.56});
+      for(let j=0;j<5;j++){
+        const turn=angle+(j%2?1:-1)*(1.53-.32*j+.29*random());
+        const a=along(elbow,tip,.14+.215*j);
+        const b=grow(a,turn,.50+.47*random(),.12+.52*random()+.21*level);
+        branches.push({a,b,radius:radius*(.21-.017*j),twig:true});
+        const bud=rng(seed+Math.imul(5*i+j+1,0x9e3779b9));
+        for(let k=0;k<count;k++){
+          const slot=order[k],t=.17+.112*slot+.035*bud();
+          const yaw=turn+(slot%2?1:-1)*(1.29-.77*t+.5*bud());
+          leaves.push({
+            p:along(a,b,t),scale:.21+.28*bud(),tone:.76*bud()+.24*level,
+            rotation:[.86+1.28*bud(),Math.PI/2-yaw,(bud()-.5)*1.25],
+            distant:k<3,treeZ:z
+          });
+        }
       }
     }
     return {branches,leaves};
@@ -563,41 +586,49 @@
     function finish(){
       finishArchitecture(THREE,group,detail);
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
-      const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
-      const wood=new THREE.InstancedMesh(barkGeo,mat('#514e43'),branches.length);
-      for(let i=0;i<branches.length;i++){
-        const {a,b,radius}=branches[i],start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
-        obj.position.copy(start).add(end).multiplyScalar(.5);
-        obj.quaternion.setFromUnitVectors(up,dir.clone().normalize());
-        obj.scale.set(radius,dir.length(),radius);obj.updateMatrix();wood.setMatrixAt(i,obj.matrix);
+      function woodBatch(geometry,items){
+        const wood=new THREE.InstancedMesh(geometry,mat('#514e43'),items.length);
+        items.forEach(({a,b,radius},i)=>{
+          const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
+          obj.position.copy(start).add(end).multiplyScalar(.5);
+          obj.quaternion.setFromUnitVectors(up,dir.clone().normalize());
+          obj.scale.set(radius,dir.length(),radius);obj.updateMatrix();wood.setMatrixAt(i,obj.matrix);
+        });
+        wood.computeBoundingSphere();group.add(wood);
       }
-      wood.computeBoundingSphere();group.add(wood);
+      woodBatch(new THREE.CylinderGeometry(.56,1,1,6),branches.filter(b=>!b.twig));
+      woodBatch(new THREE.ConeGeometry(1,1,3,1,true),branches.filter(b=>b.twig));
       const geo=new THREE.BufferGeometry();
       geo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
       geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);geo.computeVertexNormals();
-      // Keep full leaf geometry nearby. Group distant leaves into larger cards
-      // with the same overall coverage and use hysteresis at the transition.
+      // A two-sided fold preserves depth even on the cheaper distant leaves.
+      const farGeo=new THREE.BufferGeometry();
+      farGeo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,-.45,.44,-.12,.45,.44,-.12,0,1,0],3));
+      farGeo.setIndex([0,1,3,0,3,2]);farGeo.computeVertexNormals();
       const leafMaterial=new THREE.MeshStandardMaterial({color:'#ffffff',side:THREE.DoubleSide,roughness:.89});
       const dark=new THREE.Color('#30483a'),light=new THREE.Color('#829263');
       const strips=new Map();
       for(const leaf of leaves){
-        const z=Math.round(leaf.p[2]/20)*20;
+        // Keep each tree in a single strip so a change in detail never splits
+        // the canopy across two visibility thresholds.
+        const z=Math.round(leaf.treeZ/20)*20;
         if(!strips.has(z))strips.set(z,[]);
         strips.get(z).push(leaf);
       }
-      function canopy(items,stride){
-        const mesh=new THREE.InstancedMesh(geo,leafMaterial,Math.ceil(items.length/stride));
-        for(let i=0;i<items.length;i+=stride){
-          const leaf=items[i],scale=leaf.scale*Math.sqrt(stride);
-          obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation);
+      function canopy(geometry,items,enlarge){
+        const mesh=new THREE.InstancedMesh(geometry,leafMaterial,items.length);
+        items.forEach((leaf,i)=>{
+          const scale=leaf.scale*enlarge;
+          obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation,'YXZ');
           obj.scale.set(scale,scale*1.34,scale);obj.updateMatrix();
-          mesh.setMatrixAt(i/stride,obj.matrix);mesh.setColorAt(i/stride,dark.clone().lerp(light,leaf.tone));
-        }
+          mesh.setMatrixAt(i,obj.matrix);mesh.setColorAt(i,dark.clone().lerp(light,leaf.tone));
+        });
         mesh.computeBoundingSphere();group.add(mesh);
         return mesh;
       }
       for(const [z,items] of strips){
-        const near=canopy(items,1),far=canopy(items,4);
+        const retained=items.filter(leaf=>leaf.distant);
+        const near=canopy(geo,items,1),far=canopy(farGeo,retained,Math.sqrt(items.length/retained.length));
         far.visible=false;
         canopies.push({z,near,far});
       }

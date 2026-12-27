@@ -16,6 +16,75 @@ test('night street trees are stable and detail is bounded',()=>{
   assert.ok(plan.leaves.every(leaf=>leaf.p.every(Number.isFinite)&&leaf.p[1]>2));
   assert.ok(window.atlasNightCity.treePlan(5.49,-22,.48).leaves.length<plan.leaves.length);
 });
+test('street tree forks meet their parents and detail changes retain every existing bud',async()=>{
+  const T=await import('../site/between/vendor/three.core.min.js');
+  const {treePlan}=window.atlasNightCity;
+  const onWood=(p,lines)=>{
+    const point=new T.Vector3(...p),closest=new T.Vector3();
+    return lines.some(line=>line.closestPointToPoint(point,true,closest).distanceToSquared(point)<1e-14);
+  };
+  for(const [x,z] of [[-5.49,16.6],[5.49,9.55],[5.8,-111],[-7,-123.2],[14.6,-156.1]]){
+    const [low,medium,high]=[.48,.72,1].map(d=>treePlan(x,z,d));
+    assert.deepEqual(low.branches,medium.branches);
+    assert.deepEqual(high.branches,medium.branches);
+    const wood=[],twigs=[];
+    for(const {a,b,radius,twig} of high.branches){
+      if(wood.length)assert.ok(onWood(a,wood),'branch must start on existing wood');
+      const line=new T.Line3(new T.Vector3(...a),new T.Vector3(...b));
+      assert.ok(radius>0&&line.distance()>radius);
+      wood.push(line);
+      if(twig)twigs.push(line);
+    }
+    assert.ok(twigs.length>0);
+    const buds=new Map(high.leaves.map(leaf=>[leaf.p.join(','),leaf]));
+    for(const leaf of high.leaves)assert.ok(onWood(leaf.p,twigs),'floating leaf stem');
+    for(const leaf of [...low.leaves,...medium.leaves])assert.deepEqual(leaf,buds.get(leaf.p.join(',')));
+    assert.deepEqual(low.leaves.filter(l=>l.distant),high.leaves.filter(l=>l.distant));
+  }
+});
+test('night canopy switches as one tree and far leaves stay on rendered twigs',async()=>{
+  const T=await import('../site/between/vendor/three.module.min.js');
+  const w={};
+  runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-city.js',import.meta.url),'utf8'),{window:w});
+  const group=new T.Group(),city=w.atlasNightCity.create(T,group,{vegetation:.72});
+  // This trunk is within one crown radius of a 20 m batching boundary.
+  city.tree(5.49,9.55);
+  city.finish();
+  const visible=()=>group.children.filter(m=>m.visible);
+  const cost=()=>visible().reduce((sum,m)=>sum+m.count*m.geometry.index.count/3,0);
+  const leaves=()=>visible().find(m=>m.geometry.type==='BufferGeometry');
+  const shoots=visible().find(m=>m.geometry.type==='ConeGeometry');
+  const matrix=new T.Matrix4();
+  const twigs=Array.from({length:shoots.count},(_,i)=>{
+    shoots.getMatrixAt(i,matrix);
+    return new T.Line3(...[-.5,.5].map(y=>new T.Vector3(0,y,0).applyMatrix4(matrix)));
+  });
+  function inspect(mesh){
+    assert.equal(visible().length,3);
+    const positions=mesh.geometry.attributes.position;
+    const root=new T.Vector3().fromBufferAttribute(positions,0);
+    const attached=new Set();
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);
+      const p=root.clone().applyMatrix4(matrix);
+      const j=twigs.findIndex(line=>line.closestPointToPoint(p,true,new T.Vector3()).distanceTo(p)<1e-5);
+      assert.ok(j>=0);
+      attached.add(j);
+    }
+    assert.equal(attached.size,twigs.length);
+    assert.ok(positions.getZ(1)!==positions.getZ(2)||positions.getZ(0)!==positions.getZ(1),'retain the fold');
+  }
+  const near=leaves(),nearCost=cost();
+  assert.ok(nearCost<=1688);
+  inspect(near);
+  const move=z=>city.updateLight(.5,{z},1/60,0);
+  move(-49);assert.equal(leaves(),near);
+  move(-53);const far=leaves();
+  assert.ok(far.count<near.count&&cost()<nearCost*.55);
+  inspect(far);
+  move(-49);assert.equal(leaves(),far);
+  move(-45);assert.equal(leaves(),near);
+});
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
   assert.ok(html.includes('src="./night-city.js?v=quays10"'));
