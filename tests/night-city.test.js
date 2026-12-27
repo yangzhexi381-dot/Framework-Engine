@@ -18,7 +18,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=quays10"'));
+  assert.ok(html.includes('src="./night-city.js?v=quays11"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -187,7 +187,7 @@ test('avenue breaks both rows at the same junction and keeps the central approac
   assert.ok(solids.every(s=>window.atlasNightCity.obstacles.includes(s)));
   assert.ok(solids.every(s=>s.maxZ<=-103||s.maxX< -2.5||s.minX>2.5));
   const html=hostedAtlas(source);
-  assert.ok(html.includes('night-avenue.js?v=quays9'));
+  assert.ok(html.includes('night-avenue.js?v=quays10'));
   assert.ok(html.includes('nightCity?.avenue?.replaces(R,H)'));
 });
 
@@ -342,3 +342,19 @@ test('night façades have stable independent linear mineral channels with bounde
   assert.equal(facadeField(1024).length,1024*1024*4);
   assert.throws(()=>facadeField(123),/texture size/);
 });
+
+import * as T from '../site/between/vendor/three.module.min.js';
+test('wet pavement specular lobe uses the real light position, view vector and filtered world ripples',()=>{
+  const source=new T.Vector3(6.1,2.75,-20),base=new T.MeshBasicMaterial({transparent:true,depthWrite:false});
+  const m=window.atlasNightCity.wetSpill(T,base,source);
+  assert.equal(m,base);
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+  m.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.wetSourceUniform.value,source);
+  assert.ok(shader.vertexShader.includes('attribute vec3 wetSource'));
+  for(const part of ['cameraPosition-wetWorld','wetSourceWorld-wetWorld','dot(wetN,wetH)','dFdx(wetST)','wetF'])
+    assert.ok(shader.fragmentShader.includes(part));
+  assert.equal(m.depthWrite,false);assert.equal(m.transparent,true);
+  assert.ok(hostedAtlas(sourceHtml()).includes('night-avenue.js?v=quays10'));
+});
+function sourceHtml(){return readFileSync(new URL('../site/studio/worlds/dream-atlas/index.html',import.meta.url),'utf8')}
