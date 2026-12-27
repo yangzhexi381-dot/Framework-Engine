@@ -63,3 +63,9 @@ test('the overlook rises smoothly without displacing the lake, gates or station 
     assert.ok(Math.abs(rise(23,z+.25)-rise(23,z))<.11);
   }
 });
+
+test('lake surface uses two filtered wind directions and a shallow transparent shore',()=>{
+ const source=readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8');
+ for(const part of ['fwidth(windward)','fwidth(diagonal)','float waveA=','float waveB=','float waterAlpha=mix(.17+.39*fresnel','fwidth(finePhase)','float air=smoothstep'])
+   assert.ok(source.includes(part),part);
+});

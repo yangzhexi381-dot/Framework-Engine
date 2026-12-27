@@ -905,14 +905,21 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       fragmentShader:`varying vec3 flow; varying vec3 world; uniform float time;
         void main(){
           float t=flow.y, age=t-time;
-          float streak=flow.x*7.+flow.z*31.+.75*sin(age*13.+flow.z);
-          float threads=sin(streak)*.5+.5;
-          float air=smoothstep(.1,1.78,t+.19*sin(age*22.+streak)+.26*threads);
+          // Coherent descent breaks into turbulent entrained air. Filter each
+          // narrow stream by its screen footprint, not by a distance cutoff.
+          float streak=flow.x*4.3+flow.z*7.71+.69*sin(age*7.4+flow.z);
+          float broadswell=sin(age*9.1+flow.z*2.37+sin(flow.x*2.));
+          float finePhase=flow.x*15.7+flow.z*27.1+age*19.9;
+          float threads=sin(streak)*(.5-.5*smoothstep(.55,2.7,fwidth(streak)));
+          float fine=sin(finePhase)*(1.-smoothstep(.8,3.8,fwidth(finePhase)));
+          float air=smoothstep(.10,1.75,t+.18*broadswell+.12*threads);
           vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-          float rim=pow(1.-clamp(dot(n,normalize(cameraPosition-world)),0.,1.),2.);
-          vec3 c=mix(vec3(.105,.34,.37),vec3(.82,.95,1.),.04+.68*air);
-          c*=.56+.35*threads+.18*n.x+.17*sin(age*38.+streak);
-          gl_FragColor=vec4(c+rim*.16,1.);
+          float viewDot=abs(dot(n,normalize(cameraPosition-world)));
+          float rim=.021+.53*pow(1.-clamp(viewDot,0.,1.),5.);
+          vec3 coherent=vec3(.09,.29,.34),aerated=vec3(.79,.91,.93);
+          vec3 c=mix(coherent,aerated,.12+.69*air);
+          c*=.78+.16*threads+.075*broadswell+.055*fine+.09*n.x;
+          gl_FragColor=vec4(c+rim*vec3(.23,.29,.33),1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`
@@ -1372,9 +1379,12 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       vec2 uvBank=vec2(screen.x,1.-screen.y);
       float windward=dot(p,vec2(.9,2.17))-time*.66;
       float crosswind=dot(p,vec2(1.4,.46))+time*.79;
-      float stripe=cos(windward+.33*sin(crosswind));
-      vec2 wake=vec2(.0018,.0039)*stripe*(1.-smoothstep(.8,2.8,fwidth(windward)));
-      vec2 warp=normal.xz*vec2(.12,.28)*(.67+.33*sin(dot(p,vec2(3.7,10.9))+time))+wake;
+      float diagonal=dot(p,vec2(-1.8,1.05))-time*.52;
+      float waveA=cos(windward+.51*sin(crosswind))*(1.-smoothstep(.8,2.8,fwidth(windward)));
+      float waveB=cos(diagonal+.38*sin(windward))*(1.-smoothstep(.8,2.8,fwidth(diagonal)));
+      float stripe=.58*waveA+.42*waveB;
+      vec2 wake=vec2(.0025*waveB,.0034*waveA);
+      vec2 warp=normal.xz*vec2(.083,.19)*(.82+.18*stripe)+wake;
       vec2 samplePoint=clamp(uvBank+warp,.001,.999);
       vec3 bank=texture2D(bankImage,samplePoint).rgb;
       bank+=.5*(texture2D(bankImage,samplePoint+vec2(.001,.002)).rgb+
@@ -1413,12 +1423,13 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
         -1.68*(1.-smoothstep(.8,1.07,shore))+4.2*rise*rise;
       float depthHere=max(0.,vWorld.y-bed);
       float swash=depthHere+.024*a+.014*b;
-      float waterAlpha=mix(.22+.35*fresnel,1.,smoothstep(-.015,.34,swash));
+      float waterAlpha=mix(.17+.39*fresnel,1.,smoothstep(-.015,.43,swash));
       float shallows=(1.-smoothstep(.0,.68,swash))*(1.-.78*fresnel);
-      vec3 stones=mix(vec3(.14,.109,.076),vec3(.082,.23,.18),smoothstep(.0,.37,swash));
-      color=mix(color,stones*(.94+.075*b+.055*a),shallows*.93);
+      vec3 stones=mix(vec3(.16,.139,.097),vec3(.075,.22,.19),smoothstep(.0,.53,swash));
+      color=mix(color,stones*(.89+.12*b+.09*a),shallows*.74);
       float lace=1.-smoothstep(.0,.066+fwidth(swash),abs(swash-.057));
-      color+=vec3(.082,.094,.082)*lace*(.56+.29*a+.15*b);
+      float broken=smoothstep(.23,.72,.5+.28*a+.22*b);
+      color+=vec3(.077,.087,.075)*lace*broken;
       vec2 pool=p-vec2(19.,-46.1);
       float radial=length(pool*vec2(.57,1.))+.12*b+.095*a;
       float foam=1.-smoothstep(.65,1.75,radial);
