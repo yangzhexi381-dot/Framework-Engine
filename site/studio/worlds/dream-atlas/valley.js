@@ -42,6 +42,15 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       return vec2(flow,.39*flow+.14*sin(phase*1.18+root.x*.37));
     }
   `;
+  // A scaffold limb is grown in two connected segments. The secondary
+  // branch emerges from the first segment's actual end, not a guessed card anchor.
+  function branchGrowth(x,y,z,azimuth,tilt,length,bend){
+    const direction=(a,t)=>[Math.cos(a)*Math.sin(t),Math.cos(t),-Math.sin(a)*Math.sin(t)];
+    const origin=[x,y,z],d0=direction(azimuth,tilt),d1=direction(azimuth+bend,Math.max(.12,tilt*.72));
+    const middle=origin.map((p,i)=>p+d0[i]*length*.62);
+    const tip=middle.map((p,i)=>p+d1[i]*length*.38);
+    return {origin,middle,tip};
+  }
   function valleyPlants(r,clock,density=1,nearGrass){
     const rand=sg(41363),tau=Math.PI*2;
     const card=new r.PlaneGeometry(1,1).translate(0,.5,0);
@@ -73,6 +82,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       ctx.fillStyle=moss;ctx.fillRect(0,395,256,117);
     }
     const bark=new r.MeshStandardMaterial({map:barkMap,roughness:1,...(clock?{bumpMap:barkMap,bumpScale:.009}:{})});
+    const limb=clock?bark.clone():bark;
+    const limbWood=clock?new r.CylinderGeometry(.62,1,1,7,1,false).translate(0,.5,0):wood;
     function shadeSpray(m,kind){
       const ground=kind==='grass'||kind==='flower';
       m.customProgramCacheKey=()=>'meadow-'+kind;
@@ -292,6 +303,16 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         if(!rows.has(mat))rows.set(mat,[]);
         rows.get(mat).push([dummy.matrix.clone(),new r.Color(color)]);
       }
+      function segment(from,to,radius,color=0xffffff){
+        const dx=to[0]-from[0],dy=to[1]-from[1],dz=to[2]-from[2];
+        const horizontal=Math.hypot(dx,dz),length=Math.hypot(horizontal,dy);
+        if(length<.001)return;
+        put(limb,...from,radius,length,Math.atan2(-dz,dx),color,-Math.atan2(horizontal,dy));
+      }
+      function actualLeaves(point,angle,color,size,count){
+        if(!shoots){shoots=buildShoot();blade=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});shadeSpray(blade,'leaf');}
+        for(let k=0;k<count;k++)put(blade,...point,size*(.87+.13*k),size,angle+k*2.4,color,-.78+k*.52);
+      }
       function tree(x,y,z,h,kind,tint){
         if(kind==='palm'){
           put(bark,x,y-.09,z,h*.028,h,0,0xffffff);
@@ -299,6 +320,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           return;
         }
         const pine=kind==='fir',angle=random()*tau;
+        const near=!!clock&&z> -36&&Math.abs(x-20)<40;
         put(bark,x,y-.09,z,h*.024,h*.88,angle,0xffffff);
         if(clock&&Math.abs(x-16)<39&&z> -36){
           for(let j=0;j<7;j++){
@@ -322,6 +344,11 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             const rotation=angle+2.4*tier;
             const col=new r.Color(tint).multiplyScalar(.56+.58*k+random()*.24);
             for(let j=0;j<3;j++){
+              if(near&&tier<tiers-1){
+                const shape=branchGrowth(x,bottom+h*.05,z,rotation+j*tau/3,1.16,w*.33,.14*Math.sin(j+tier));
+                segment(shape.origin,shape.middle,h*.009*(1-.5*k));
+                segment(shape.middle,shape.tip,h*.0056*(1-.5*k));
+              }
               put(fir,x,bottom,z,w*(.84+random()*.3),h*(.36-.16*k),rotation+j*1.047,col,(random()-.5)*.26);
             }
           }
@@ -333,33 +360,33 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         for(let j=0;j<9;j++){
           const a=angle+j*2.4,s=j/9,b=h*(crownBase+s*(.76-crownBase)+random()*.07),tilt=(1-s)*(.68+random()*.55);
           const len=h*(.19+.14*(1-s)),dx=Math.sin(tilt)*len;
-          put(bark,x,y+b,z,h*.007,len,a,0xffffff,-tilt);
+          const shape=near?branchGrowth(x,y+b,z,a,tilt,len,.17*Math.sin(a*2.7+j)):null;
+          const radius=h*.012*(1-.44*s);
+          if(shape){segment(shape.origin,shape.middle,radius);segment(shape.middle,shape.tip,radius*.62);}
+          else put(bark,x,y+b,z,h*.007,len,a,0xffffff,-tilt);
           const light=(clock ? .52+.53*s+.23*Math.cos(a-1.23) : .5+.64*s+.38*Math.cos(a+1.7))+random()*.26;
           const col=new r.Color(tint).multiplyScalar(light);
           col.lerp(new r.Color('#ffe499'),Math.max(0,light-1)*.19);
-          const px=x+Math.cos(a)*dx,pz=z-Math.sin(a)*dx;
-          if(clock&&kind!=='bare'&&z> -36&&Math.abs(x-20)<40&&j%2===0){
-            // Lateral shoots grow from the last third of the scaffold branch.
+          const [px,py,pz]=shape?shape.tip:[x+Math.cos(a)*dx,y+b+len*Math.cos(tilt),z-Math.sin(a)*dx];
+          if(shape&&j%2===0){
+            // Secondary wood is bonded to the same parent junction, even on bare trees.
             const fork=a+(j%4===0?1.07:-1.26),reach=h*(.104+.061*(1-s));
-            const fx=x+.69*(px-x),fz=z+.69*(pz-z),fy=y+b+.69*len*Math.cos(tilt);
-            put(bark,fx,fy,fz,h*.0039,reach,fork,0xdbc3a4,-1.06);
-            if(!shoots){
-              shoots=buildShoot();
-              blade=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
-              shadeSpray(blade,'leaf');
+            const lateral=branchGrowth(...shape.middle,fork,1.06,reach,-.2*Math.sin(a));
+            segment(lateral.origin,lateral.middle,radius*.42,0xe4d0b2);
+            segment(lateral.middle,lateral.tip,radius*.26,0xe4d0b2);
+            if(kind!=='bare'){
+              actualLeaves(lateral.tip,fork,col,Math.min(.88,h*.11),density<.65?1:2);
+              put(leaf,...lateral.tip,h*(.34-.10*s),h*.24,fork,col.clone().multiplyScalar(.78),-.9);
             }
-            for(let n=0;n<(density<.65?1:3);n++){
-              const len=Math.min(.57,h*(.05+.009*n));
-              put(blade,fx+Math.cos(fork)*reach*.872,fy+reach*.489,fz-Math.sin(fork)*reach*.872,
-                  len,len,fork+n*2.4,col,-.9+n*.53);
-            }
-            put(leaf,fx+Math.cos(fork)*reach*.872,fy+reach*.489,fz-Math.sin(fork)*reach*.872,
-              h*(.37-.11*s),h*.26,fork,col.clone().multiplyScalar(.78),-.9);
           }
-          put(kind==='bare'?bare:leaf,px,y+b+len*Math.cos(tilt),pz,
-            h*spread*(.82-.37*s),h*(.57-.19*s),a+.25+random()*1.35,col,drift-.47+random()*.94-(clock?.39*(1-s):0));
+          // Close leaves are small, folded blades attached to terminal shoots. Keep
+          // the larger folded crown sheets behind them for distant silhouette and LOD.
+          if(shape&&kind!=='bare'&&j%2===0)actualLeaves(shape.tip,a,col,Math.min(.92,h*.125),density<.65?1:2);
+          const sheetScale=shape&&kind!=='bare'?.89:1;
+          put(kind==='bare'?bare:leaf,px,py,pz,
+            h*spread*(.82-.37*s)*sheetScale,h*(.57-.19*s)*sheetScale,a+.25+random()*1.35,col,drift-.47+random()*.94-(clock?.39*(1-s):0));
           if(kind!=='bare'&&(j%2===0||clock)){
-            put(leaf,px,y+b+len*Math.cos(tilt),pz,h*spread*.52,h*(.29+random()*.34),
+            put(leaf,px,py,pz,h*spread*.52*sheetScale,h*(.29+random()*.34)*sheetScale,
               a+2.14,col.clone().multiplyScalar(.82+random()*.28),drift-.6+random()*1.2);
           }
         }
@@ -383,7 +410,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         for(const [material,items] of rows){
           // Front-to-back order from the overlook benefits early depth rejection.
           if(clock)items.sort((a,b)=>b[0].elements[14]-a[0].elements[14]);
-          const shape=material===bark?wood:material===blade?shoots:cutout(material);
+          const shape=material===bark?wood:material===limb?limbWood:material===blade?shoots:cutout(material);
           const mesh=new r.InstancedMesh(shape,material,items.length);
           items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
           if(clock&&(material===grass||material===wildflowers||material===blade))mesh.layers.set(1);
@@ -1211,7 +1238,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       });
     }};
   }
-  return {rail:valleyRail,field:valleyField,soil,terrain,path};
+  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth};
 };
 // Apply exactly the same smooth rise to walkers, the terrain and path.
 window.atlasValley.rise=(x,z)=>{
