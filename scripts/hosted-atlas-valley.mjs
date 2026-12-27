@@ -3,7 +3,7 @@ export function hostedValley(html){
     if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   }
-  patch('<script>/* Three.js','<script src="../understory.js?v=1"></script><script src="./valley.js?v=seasons2&light=5&grove=2"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="../understory.js?v=1"></script><script src="./valley.js?v=seasons2&light=5&grove=5"></script><script>/* Three.js');
   patch('</head>','<script type="module" src="./emergence.js"></script></head>');
   patch('<script>/* Three.js','<script src="./emergence-shader.js"></script><script>/* Three.js');
   // One uniform and no additional draw calls, even on lower quality.
@@ -18,6 +18,9 @@ export function hostedValley(html){
   patch('function og(r,e,t){',runtime+'function og(r,e,t){if(valleyActive())return valley().rail(r,e,t?.vegetation??1);');
   patch('feDreamMeadow(r,o,i);','if(!valleyActive())feDreamMeadow(r,o,i);');
   patch('function q(X,S,Q,ee){let $=_n','const valleyTrees=[];function q(X,S,Q,ee){if(valleyActive()){valleyTrees.push([X,S,Q,ee]);return}let $=_n');
+  // Use the medium forest's original seed after the density-dependent grass
+  // pass. Keep the unmodified random stream when the valley is disabled.
+  patch('for(let X=0;X<172;X++)','if(valleyActive())n=b_(3527040278);for(let X=0;X<172;X++)');
   const start=String.raw`Y("\u767D\u6768\u4E0E\u67F3\u6811",C,Ue,b)`;
   patch(start,'let vp;if(valleyActive())vp=valley().field(r,o,i,valleyTrees,se,J,j);else '+start);
   patch('return .18+t+n-1.68','return (valleyActive()?window.atlasValley.rise(r,e):0)+.18+t+n-1.68');

@@ -3,12 +3,13 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {runInNewContext} from 'node:vm';
 import * as T from '../site/between/vendor/three.core.min.js';
+import {hostedAtlas} from '../scripts/hosted-atlas.mjs';
 
 const window={};
 runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8'),{window});
 const sg=s=>()=>(s=Math.imul(s,1664525)+1013904223>>>0)/4294967296;
 const terrain=(x,z)=>.34*x-.18*z+.1*Math.sin(z);
-const {treePlan,treeWood}=window.atlasValley({sg,_n:terrain});
+const {treePlan,treeWood,seasonalGrove,meadowHabitat}=window.atlasValley({sg,_n:terrain});
 const tree=(kind,density=1,x=7,z=19)=>treePlan(T,x,terrain(x,z),z,7.3,kind,density);
 
 test('root tips follow the hillside and every fork and bud touches its parent wood',()=>{
@@ -44,6 +45,51 @@ test('higher detail adds three-dimensional shoots without moving existing branch
   assert.deepEqual(foliage(a),foliage(c));
   const shoots=plan=>plan.buds.filter(v=>v.type==='shoot').length;
   assert.ok(shoots(a)>0&&shoots(a)<shoots(b)&&shoots(b)<shoots(c));
+});
+
+test('hosted forest sampling is independent of how much grass was drawn before the trees',()=>{
+  const html=hostedAtlas(readFileSync(new URL('../site/studio/worlds/dream-atlas/index.html',import.meta.url),'utf8'));
+  const start=html.indexOf('])q(X,S,Q,ee);'),end=html.indexOf('let vp;if(valleyActive())',start);
+  assert.ok(start>0&&end>start);
+  // Only run the hosted scatter loop. A fixed terrain keeps the test
+  // independent of canvas textures and real-time WebGL shader startup.
+  const loop=html.slice(start+'])q(X,S,Q,ee);'.length,end);
+  const run=runInNewContext(`(n,active,q)=>{const valleyActive=()=>active;${loop}}`,{
+    b_:sg,Ul:()=>0,Mr:()=>({radius:2}),se:()=>true,d:()=>60
+  });
+  function forest(seed,active=true){
+    const rows=[];
+    run(sg(seed),active,(...row)=>rows.push(row));
+    return rows;
+  }
+  const medium=forest(3527040278,false);
+  assert.ok(medium.length>50);
+  assert.notDeepEqual(forest(2400513156,false),medium);
+  for(const seed of [2400513156,3527040278,850852098])assert.deepEqual(forest(seed),medium);
+});
+
+test('thinning the distant forest never changes near-bank tree positions, species, colour or stature',()=>{
+  function grove(low,seed){
+    const trees=[];
+    seasonalGrove(sg(seed),low,(...row)=>trees.push(row));
+    return trees;
+  }
+  const near=trees=>trees.filter(([,z])=>z>=-49);
+  for(const seed of [2057,47361,98114]){
+    const low=grove(true,seed),high=grove(false,seed);
+    assert.ok(low.length<high.length);
+    assert.ok(near(high).length>20);
+    assert.deepEqual(near(low),near(high));
+  }
+});
+
+test('shore moisture, slope and continuous colony patches determine meadow habitat',()=>{
+  const near=meadowHabitat(6,14,1.03,.06),far=meadowHabitat(6,14,1.3,.06);
+  const steep=meadowHabitat(6,14,1.03,.6);
+  assert.ok(near.wet>far.wet&&near.height>far.height);
+  assert.ok(steep.soil<near.soil&&steep.height<near.height);
+  assert.ok(Math.abs(meadowHabitat(6.01,14,1.03,.06).colony-near.colony)<.01);
+  assert.deepEqual(meadowHabitat(6,14,1.03,.06),near);
 });
 
 test('swept valley bark has no zero-area faces or inverted rings and a bounded triangle count',()=>{

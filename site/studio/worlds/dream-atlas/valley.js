@@ -161,6 +161,18 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     geometry.setIndex(indices);
     return geometry;
   }
+  // Colony edges are smooth and fixed in the landscape across quality levels.
+  function meadowHabitat(x,z,radius,slope){
+    const clamp=v=>Math.max(0,Math.min(1,v));
+    const patch=clamp(.5+.23*Math.sin(x*.29+z*.21)+.16*Math.cos(z*.47-x*.35)+.09*Math.sin(x*.82+z*.65));
+    const wet=clamp(1-(radius-1.02)/.18);
+    const soil=clamp(1-slope*2.6);
+    const colony=clamp(.5+.33*Math.cos(x*.44-z*.31)+.17*Math.sin(z*.84+x*.32));
+    return {patch,wet,soil,colony,height:(.68+.43*patch+.20*wet)*(.8+.20*soil)};
+  }
+  function habitatAt(x,y,z,radius){
+    return meadowHabitat(x,z,radius,Math.hypot(_n(x+.55,z)-y,_n(x,z+.55)-y)/.55);
+  }
   function valleyPlants(r,clock,density=1,nearGrass){
     const rand=sg(41363),tau=Math.PI*2;
     const card=new r.PlaneGeometry(1,1).translate(0,.5,0);
@@ -476,15 +488,23 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           }
         }
       }
-      function tuft(x,y,z,h,tint,bloom=false){
+      function tuft(x,y,z,h,tint,bloom=false,habitat){
         const near=nearGrass&&z> -32&&z<40&&x> -24&&x<46;
         if(bloom){
           const color=Math.sin(x*.94+z*.32)+random()<.42?'#bf98ef':'#fffced';
+          if(near)habitat??=habitatAt(x,y,z,Mr(x,z).radius);
           // Keep the distribution seed independent of the chosen mesh.
           for(let j=0;j<2;j++){
             const width=h*(.84+random()*.5),height=h*(1.03+random()*.69),yaw=j*1.57+random()*.52;
             if(!near)put(wildflowers,x,y,z,width,height,yaw,color);
-            else if(j===0)nearGrass.flowers.push([x,_n(x,z)-.016,z,height*.83,yaw+x*3.15,new r.Color(color)]);
+            else{
+              const {colony,soil}=habitat;
+              if(colony<=.19||soil<=.35||j&&(density<.65||colony<.47))continue;
+              const X=x+j*Math.cos(yaw)*h*.35,Z=z+j*Math.sin(yaw)*h*.35;
+              if(j&&(Mr(X,Z).radius<1.01||Math.abs(X-Ul(Z))<dg(Z)*.73))continue;
+              const family=colony>.44?'#ad81ef':'#fff0cb';
+              nearGrass.flowers.push([X,_n(X,Z)-.016,Z,height*(j?.57:.83)*(.88+.37*colony),yaw+x*3.15,new r.Color(family)]);
+            }
           }
         }
         const a=random()*tau,w=h*(1.45+random())*(clock?1.18:1);
@@ -654,6 +674,37 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       plant('Meadow seed heads',cover.ears(r),heads);
       plant('Meadow flowers',cover.flowers(r),flowers);
     }};
+  }
+  // Draw every candidate's palette and stature even when a lower density
+  // omits the back row. The nearby banks then sample the same trees.
+  function seasonalGrove(random,low,emit){
+    const palettes=[['#ff91b1','#ffcfde','#ffedf2'],['#85be45','#418555','#b8d758'],
+      ['#ff9c28','#d63e16','#ffcd49'],['#e1f1ff','#f8fcff','#c8e3f8']];
+    function plant(x,z,h,zone,visible=true){
+      if(z< -49&&Math.abs(x-19)<9)h=Math.min(h,Math.max(3,1.15*Math.abs(x-19)));
+      const kind=zone===3?'fir':'green',c=palettes[zone][Math.floor(random()*3)];
+      if(visible)emit(x,z,h,kind,c);
+    }
+    for(let j=0;j<151;j++){
+      const x=-8+random()*65,z=-52-random()*7;
+      if(Math.abs(x-19)<3.6)continue;
+      plant(x,z,7+random()*12,x<11?0:x<27?1:x<35?2:3,!low||j<94);
+    }
+    for(let j=0;j<58;j++){
+      const s=j%2?1:-1,z=16-random()*55,x=23+s*(28+random()*5);
+      if(Math.abs(z+20)<4||Math.abs(z+12)<4||z>4&&s>0)continue;
+      plant(x,z,4+random()*5,s<0?(z< -25?1:0):(z< -25?2:3));
+    }
+    for(const [x,z,zone] of [[7,19,0],[11,24,0],[35,14,2],[38,12,2],[39,18,3],[3,13,0],[45,-4,3]]){
+      plant(x,z,6+random()*2.5,zone);
+    }
+    for(const [x,z,h] of [[39,11,12],[42,10,10],[44,7,14],[46,4,11],[48,2,14],[49,-4,10]]){
+      plant(x,z,h,3);
+    }
+    for(let j=0;j<18;j++){
+      const x=j<7?11+j*.65:22+(j-7)*1.23;
+      plant(x,-51.3-random()*2,12+random()*7,x<27?1:2);
+    }
   }
   // One continuous shoreline. The viaduct spans the unwalkable part of the lake.
   function panorama(r,parent,grove,trees,clock,blocks,density){
@@ -1013,35 +1064,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         }
       }
     }
-    // A compact seasonal sequence is repeated along both banks.
-    const palettes=[['#ff91b1','#ffcfde','#ffedf2'],['#85be45','#418555','#b8d758'],
-      ['#ff9c28','#d63e16','#ffcd49'],['#e1f1ff','#f8fcff','#c8e3f8']];
-    function plant(x,z,h,zone){
-      if(z< -49&&Math.abs(x-19)<9)h=Math.min(h,Math.max(3,1.15*Math.abs(x-19)));
-      const kind=zone===3?'fir':'green',c=palettes[zone][Math.floor(random()*3)];
+    seasonalGrove(random,low,(x,z,h,kind,c)=>{
       grove.tree(x,_n(x,z),z,h,kind,c);
       trees.push([x,z,h,kind]);
-    }
-    for(let j=0;j<(low?94:151);j++){
-      const x=-8+random()*65,z=-52-random()*7;
-      if(Math.abs(x-19)<3.6)continue;
-      plant(x,z,7+random()*12,x<11?0:x<27?1:x<35?2:3);
-    }
-    for(let j=0;j<58;j++){
-      const s=j%2?1:-1,z=16-random()*55,x=23+s*(28+random()*5);
-      if(Math.abs(z+20)<4||Math.abs(z+12)<4||z>4&&s>0)continue;
-      plant(x,z,4+random()*5,s<0?(z< -25?1:0):(z< -25?2:3));
-    }
-    for(const [x,z,zone] of [[7,19,0],[11,24,0],[35,14,2],[38,12,2],[39,18,3],[3,13,0],[45,-4,3]]){
-      plant(x,z,6+random()*2.5,zone);
-    }
-    for(const [x,z,h] of [[39,11,12],[42,10,10],[44,7,14],[46,4,11],[48,2,14],[49,-4,10]]){
-      plant(x,z,h,3);
-    }
-    for(let j=0;j<18;j++){
-      const x=j<7?11+j*.65:22+(j-7)*1.23;
-      plant(x,-51.3-random()*2,12+random()*7,x<27?1:2);
-    }
+    });
     reeds();
     flush(parent);
     const train=new r.Group();parent.add(train);
@@ -1093,13 +1119,17 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     for(let i=0;i<21500*density;i++){
       const z=39-rand()*(i%3?62:165),x=Ul(z)+(rand()-.5)*(i%3?39:165);
-      if(Mr(x,z).radius<1.01||Math.abs(x-Ul(z))<dg(z)*.73||(!clear(x,z)&&Math.abs(x-Ul(z))>dg(z)+.32))continue;
+      const radius=Mr(x,z).radius;
+      if(radius<1.01||Math.abs(x-Ul(z))<dg(z)*.73||(!clear(x,z)&&Math.abs(x-Ul(z))>dg(z)+.32))continue;
       const patch=.5+.21*Math.sin(.88*x+z*.47)+.19*Math.cos(x*.54-z*.81)+rand()*.18;
-      const c=new r.Color('#3b613b').lerp(new r.Color('#baba66'),patch*.89);
-      const shade=.94+.22*Math.sin(.37*x-.25*z)+.27*Math.sin(.61*z+.09*x);
+      const bloom=z> -50&&patch>.48&&rand()<.19;
+      const y=_n(x,z),habitat=habitatAt(x,y,z,radius);
+      const c=new r.Color('#365a37').lerp(new r.Color('#c3b76b'),.48*patch+.44*habitat.patch);
+      c.lerp(new r.Color('#365b43'),.23*habitat.wet);
+      const shade=.88+.14*Math.sin(.37*x-.25*z)+.19*Math.sin(.61*z+.09*x);
       c.multiplyScalar(shade);
       c.lerp(new r.Color('#d4dfdc'),Math.max(xn(45,95,-z),xn(35,46,x)*xn(29,14,z)));
-      grove.tuft(x,_n(x,z),z,.2+patch*.42,c,z> -50&&patch>.48&&rand()<.19);
+      grove.tuft(x,y,z,(.2+patch*.42)*habitat.height,c,bloom,habitat);
     }
     // A separate random stream keeps every existing tree and train in place.
     const fringe=makeGrove(parent,217),seed=sg(76123);
@@ -1311,7 +1341,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       });
     }};
   }
-  return {rail:valleyRail,field:valleyField,soil,terrain,path,treePlan,treeWood};
+  return {rail:valleyRail,field:valleyField,soil,terrain,path,treePlan,treeWood,meadowHabitat,seasonalGrove};
 };
 // Apply exactly the same smooth rise to walkers, the terrain and path.
 window.atlasValley.rise=(x,z)=>{
