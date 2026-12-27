@@ -54,6 +54,51 @@
     b.progress=Math.min(1,Math.max(0,old+dt*(b.away?1:-.76)/b.duration));
     return old===0&&b.progress>0;
   }
+  // Mirror pass is shared by film and photography through the existing drawLake hook.
+  // A moving camera never changes the reflection to a cheaper colour-only fallback.
+  function coastReflection(T,scene,water,sky,density){
+    const target=new T.WebGLRenderTarget(1,1,{depthBuffer:true,stencilBuffer:false});
+    const uniforms=water.material.uniforms, level=water.position.y;
+    uniforms.bankImage.value=target.texture;
+    const clip=new T.Plane(new T.Vector3(0,1,0),-level+.025);
+    let mirror,key='',lastTime=-Infinity;
+    scene.userData.drawLake=(renderer,camera)=>{
+      const {x,y,z}=camera.position,{x:pitch,y:yaw,z:roll=0}=camera.rotation;
+      // The inlet begins just past the town. Do not render the whole city twice
+      // in the avenue or while the water lies entirely behind the camera.
+      if(y<=level||z> -82||(z> -116&&Math.cos(yaw)<-.32)){
+        uniforms.bankVisible.value=0;return;
+      }
+      const max=density<.65?256:density<.9?448:768;
+      const w=Math.max(1,Math.round(max*Math.min(1,camera.aspect)));
+      const h=Math.max(1,Math.round(max*Math.min(1,1/camera.aspect)));
+      const pose=[x,y,z,pitch,yaw,roll,camera.fov,camera.aspect,camera.zoom,camera.near,camera.far,w,h].join('/');
+      const time=uniforms.time.value;
+      // Update every camera move; refresh parked views slowly for the tram and sky.
+      if(pose!==key||Math.abs(time-lastTime)>.095){
+        if(!mirror)mirror=camera.clone();
+        mirror.position.set(x,2*level-y,z);
+        mirror.rotation.set(-pitch,yaw,-roll,'YXZ');
+        mirror.projectionMatrix.copy(camera.projectionMatrix);
+        mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+        target.setSize(w,h);
+        const previous=renderer.getRenderTarget(), shadows=renderer.shadowMap.autoUpdate;
+        const planes=renderer.clippingPlanes, skyOrigin=sky.position.clone(), visible=water.visible;
+        water.visible=false;renderer.shadowMap.autoUpdate=false;
+        renderer.clippingPlanes=[...(planes||[]),clip];
+        try{
+          sky.position.copy(mirror.position);
+          renderer.setRenderTarget(target);renderer.render(scene,mirror);
+          key=pose;lastTime=time;
+        }finally{
+          renderer.setRenderTarget(previous);renderer.clippingPlanes=planes;
+          renderer.shadowMap.autoUpdate=shadows;sky.position.copy(skyOrigin);water.visible=visible;
+        }
+      }
+      uniforms.bankVisible.value=1;
+    };
+    water.material.addEventListener('dispose',()=>target.dispose());
+  }
   function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots,palms=[],spires=[]}){
     blocks.push(...fixtures);
     const pi=Math.PI,tau=2*pi,low=(quality.vegetation??1)<.65;
@@ -841,47 +886,58 @@
       box(cream,X,pier+.56,-115.82,2,.11,.49);
     }
     const water=new T.Mesh(new T.PlaneGeometry(312,112),new T.ShaderMaterial({
-      uniforms:{time:t},vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader:`varying vec3 p;uniform float time;
+      uniforms:{time:t,bankImage:{value:null},bankVisible:{value:0},grain:{value:grain}},
+      vertexShader:`varying vec3 p;varying vec4 clip;
+        void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=clip=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader:`varying vec3 p;varying vec4 clip;
+        uniform float time,bankVisible;uniform sampler2D bankImage,grain;
+        float band(float phase){return 1.-smoothstep(.7,3.14,fwidth(phase));}
         void main(){
-          vec3 v=normalize(p-cameraPosition);
-          // Attenuate ripples smaller than a screen pixel at grazing angles.
-          float footprint=fwidth(p.z);
-          float a=sin(p.z*3.+sin(p.x*1.3+time)*1.4+time)*(1.-smoothstep(.25,1.,footprint));
-          a+=sin(p.z*13.+p.x*2.+sin(p.x*6.)-time)*(1.-smoothstep(.07,.23,footprint));
-          float b=sin(p.z*33.+sin(p.x*11.+time)+a)*(1.-smoothstep(.03,.1,footprint));
-          float shine=pow(max(0.,dot(normalize(vec3(v.x+.058*a,.02,v.z)),normalize(vec3(-.28,.02,-1.)))),48.);
-          vec3 c=mix(vec3(.012,.28,.43),vec3(.035,.436,.65),smoothstep(.01,.62,1.-abs(v.y)));
-          c+=.018*a+.03*b+shine*vec3(.83,.73,.56)*(.09+smoothstep(.49,1.23,b+.47*a));
-          // Mirror the viaduct and both towers in world space. A reflected
-          // ray crosses the bridge before the town, so its arches mask the towers.
-          vec3 ray=vec3(v.x+.017*a,abs(v.y)+.012*b,-min(-.001,v.z+.006*a));
-          if(v.z<-.03 && p.z>-149.){
-            vec2 bridge=p.xy+ray.xy*((-149.-p.z)/ray.z);
-            float y=bridge.y+8.12;
-            float u=abs(mod(bridge.x+3.6,7.2)-3.6);
-            float rim=2.13*sqrt(max(0.,1.-u*u/12.6))-.31;
-            vec3 reflected=vec3(.40,.68,.83);
-            for(int i=0;i<2;i++){
-              float farZ=i==0?-155.:-172.;
-              vec2 town=p.xy+ray.xy*((farZ-p.z)/ray.z);
-              float dx=abs(town.x-(i==0?-6.:12.));
-              float top=i==0?8.58:15.28;
-              if(dx<(i==0?3.75:2.65)&&town.y<top)
-                reflected=mix(vec3(.74,.62,.46),vec3(.076,.21,.26),smoothstep(.2,.7,cos(5.*dx)));
-            }
-            if(abs(bridge.x)<46.8&&y<2.3&&(u>3.04||y>rim-.21))
-              reflected=vec3(.83,.71,.52)*(.54+.46*smoothstep(1.7,2.3,y));
-            c=mix(c,reflected,.37*exp(-.07*abs(p.z+149.))*(.85+.12*a));
+          vec3 eye=normalize(cameraPosition-p);
+          // Multiple independent travelling waves with screen-footprint filtering.
+          float a=dot(p.xz,vec2(1.42,2.3))-time*1.44;
+          float b=dot(p.xz,vec2(-3.73,5.91))-time*2.67;
+          float c=dot(p.xz,vec2(11.7,14.2))-time*4.1;
+          float d=dot(p.xz,vec2(-19.1,9.1))+time*4.7;
+          vec2 slope=vec2(.022,.035)*cos(a)*band(a)+vec2(-.028,.045)*cos(b)*band(b)
+            +vec2(.018,.022)*cos(c)*band(c)+vec2(-.013,.009)*cos(d)*band(d);
+          vec3 n=normalize(vec3(slope.x,1.,slope.y));
+          vec3 ray=reflect(-eye,n);
+          float facing=clamp(dot(eye,n),0.,1.);
+          float fresnel=.0204+.9796*pow(1.-facing,5.);
+          float detail=texture2D(grain,p.xz*.023+slope*.12).r;
+          vec3 deep=mix(vec3(.035,.19,.22),vec3(.057,.24,.255),detail);
+          // The shallow landing and pilings absorb less blue-green light.
+          float landing=(1.-smoothstep(.4,5.5,abs(p.x+3.)))*smoothstep(-134.,-129.,p.z)*(1.-smoothstep(-118.,-114.,p.z));
+          float shore=(1.-smoothstep(0.,8.,abs(p.z+116.)))+landing*.45;
+          vec3 below=mix(deep,vec3(.13,.29,.26),clamp(shore,0.,1.));
+          float h=max(0.,ray.y);
+          vec3 reflected=mix(vec3(.77,.86,.91),vec3(.24,.49,.69),1.-exp(-4.4*h));
+          if(bankVisible>.001){
+            vec2 uv=clip.xy/clip.w*vec2(.5,-.5)+.5;
+            vec2 border=min(uv,1.-uv);
+            float warp=smoothstep(.0,.028,min(border.x,border.y));
+            vec2 offset=slope*vec2(.11,.28)*warp;
+            reflected=texture2D(bankImage,clamp(uv+offset,.001,.999)).rgb;
           }
+          // Water stays blue-green at steep incidence and mirrors the actual sky,
+          // boats and bridge at grazing incidence; no artificial cyan wash.
+          vec3 color=mix(below,reflected,clamp(.17+.81*fresnel,0.,.98));
+          vec3 sunlight=normalize(vec3(-.34,.68,-1.06));
+          float glint=pow(max(0.,dot(n,normalize(eye+sunlight))),210.);
+          float silver=.62+.38*cos(c+b);
+          color+=vec3(.92,.77,.53)*glint*silver*.36;
           float span=abs(p.z+149.);
-          float arch=abs(mod(p.x+.18*a+3.6,7.2)-3.6);
-          c*=1.-.36*smoothstep(2.65,3.45,arch)*exp(-.16*span);
-          c=mix(c,vec3(.11,.38,.48),.56*exp(-.37*abs(p.x+3.))*(1.-smoothstep(0.,5.,-132.-p.z)));
-          gl_FragColor=vec4(c,1.);
+          float arch=abs(mod(p.x+.16*slope.x+3.6,7.2)-3.6);
+          color*=1.-.23*smoothstep(2.65,3.45,arch)*exp(-.19*span);
+          float haze=1.-exp(-.0035*length(cameraPosition-p));
+          gl_FragColor=vec4(mix(color,vec3(.60,.76,.85),haze*.62),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`
     }));
     water.rotation.x=-pi/2;water.position.set(0,pier-.61,-171.76);root.add(water);
+    coastReflection(T,scene,water,sky,quality.vegetation??1);
     // Tapered hulls, wheelhouses, a foremast and mooring lines.
     function boat(x,z,c){
       const y=pier-.54;
@@ -1305,5 +1361,5 @@
     const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,moving);
     return {update,interaction,blocked,ratio,motion};
   }
-  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,build});
+  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,coastReflection,build});
 })();
