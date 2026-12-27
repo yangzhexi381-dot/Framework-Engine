@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { Script } from 'node:vm';
 import test from 'node:test';
 import { prepareHostedStory } from '../scripts/hosted-story.mjs';
 
@@ -85,11 +86,20 @@ test('static build preserves the demo route and local module graph without publi
     assert.match(atlas, /function feFilmRound\(/);
     assert.match(atlas, /function feFilmRail\(/);
     assert.doesNotMatch(atlasOriginal, /function feFilmRound\(/);
-    const module = [...atlas.matchAll(/<script[^>]*>([\s\S]+?)<\/script>/g)]
-      .map(match => match[1]).find(script => script.includes("function feFilmRound("));
-    assert.ok(module, 'hosted Atlas has an inline ES module to check');
-    const syntax = spawnSync(process.execPath, ['--check'], { input: module, encoding: 'utf8' });
-    assert.equal(syntax.status, 0, syntax.stderr);
+    // Empty external scripts can immediately precede the inline renderer.
+    // Compile the complete source in process so a closed stdin cannot mask errors.
+    for (const [filename, html] of [['index.html', atlas], ['lightbound.html', train]]) {
+      const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)];
+      const renderer = scripts.find(([, body]) => body.includes('function feFilmRound('));
+      assert.ok(renderer, filename + ' includes the inline Atlas renderer');
+      for (const name of ['atlas-surfaces.js', 'optics.js']) {
+        assert.ok(html.slice(0, renderer.index).includes('src="./' + name + '?'), name + ' loads first');
+      }
+      new Script(renderer[1], { filename });
+    }
+    for (const filename of ['atlas-surfaces.js', 'optics.js']) {
+      new Script(await readFile(path.join(output, 'studio/worlds/dream-atlas', filename), 'utf8'), { filename });
+    }
     assert.ok(Buffer.byteLength(atlas) - Buffer.byteLength(atlasOriginal) < 26000,
       'hosted mode stays compact without image downloads');
     const craft = await readFile(path.join(output, 'studio/worlds/dream-atlas/railcraft.js'), 'utf8');

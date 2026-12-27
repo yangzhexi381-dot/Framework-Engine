@@ -168,7 +168,7 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
     box(scene,-6.11,2.05,z,.078,3.69,.082,rust);
     bar([-6.11,3.86,z],[-5.82,4.16,z],.080,rust);
   }
-  const woodSlats=[], metal=[];
+  const woodSlats=[], metal=[], footprints=[];
   // View-side café deck, planting beds, worn timber seats and warm fixtures.
   const planks=tex(512,256,(c,W,H)=>{
     noise(c,W,H,[139,108,83],25);
@@ -179,6 +179,7 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   terrace.name='Timber café terrace';
   for(const z of [7.9,10.5,16.5,19.1,-5.7,-17.4]){
     const x=z>0?-5.64:4.4;
+    footprints.push([x,z,.64,1.95,.35,.17]);
     for(let i=0;i<4;i++)woodSlats.push([x-.23+i*.14,.69,z,.125,.076,1.86]);
     for(let i=0;i<3;i++)woodSlats.push([x-.30,.86+i*.12,z,.064,.096,1.86]);
     for(const dz of [-.61,.61]){
@@ -211,6 +212,7 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   const flowers=new T.InstancedMesh(new T.IcosahedronGeometry(.10,1),flower,252);
   const stems=[];let index=0;
   for(const [x,z,len] of [[-7.33,7.2,2.4],[-7.33,14,2.4],[-7.33,20,1.64],[-7.41,-11,4.0],[-7.41,-22,4.5],[-7.41,-30,3.1]]){
+    footprints.push([x,z,.72,len]);
     box(scene,x,.37,z,.72,.34,len,concrete);box(scene,x,.552,z,.64,.035,len-.09,dark);
     for(let i=0;i<42;i++){
       const xx=x+(rng()-.5)*.52, zz=z+(rng()-.5)*(len-.14), scale=.65+rng()*.65;
@@ -295,8 +297,25 @@ export function buildPlatform(T, scene, routes, tex, box, mat) {
   }
   for(const [id,x,z] of routes){
     if(id==='train')continue;
+    footprints.push([x,z,1.22,2.64,.13,.42]);
     box(scene,x,.218,z,1.22,.045,2.64,coping);
     for(const dz of [-1.29,1.29])box(scene,x,.244,z+dz,.94,.022,.047,brass);
   }
+  // The paving repeats in tile space. Its ambient visibility spans the deck
+  // just once, including the instanced bench feet omitted from the shadow map.
+  for(const z of frames)footprints.push([-5.9,z,.49,.49]);
+  for(const [x,y,z,w,h,d] of metal)if(y-h*.5<.25)footprints.push([x,z,w,d,.13,.69]);
+  floor.aoMap=tex(256,1024,(ctx,w,h)=>{
+    ctx.fillStyle='white';ctx.fillRect(0,0,w,h);
+    // Canvas top = north edge of the rotated plane (v=1).
+    ctx.scale(w/15.6,h/57);ctx.translate(7.8,34.5);
+    ctx.fillStyle='black';ctx.shadowColor='black';
+    for(const [x,z,width,depth,spread=.22,opacity=.56] of footprints){
+      ctx.shadowBlur=spread*h/57;ctx.globalAlpha=opacity;
+      ctx.fillRect(x-width/2,z-depth/2,width,depth);
+    }
+  });
+  floor.aoMap.colorSpace=T.NoColorSpace;
+  floor.aoMapIntensity=.87;
   return (x,z)=>x>=-7.8&&x<=8.05&&z>=-34.5&&z<=22.5?.203:null;
 }

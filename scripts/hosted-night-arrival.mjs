@@ -53,13 +53,50 @@ export function hostedNightArrival(source) {
     document.body.dataset.feArrival='lightbound-east-quay';
   }
   $e(false);`);
+  // Average the painted and unpainted intervals inside one pixel. A centre
+  // dash or a grout line still contributes when narrower than a pixel.
+  hook('uniform vec3 groundFog; varying vec4 ref; varying vec3 world;',`
+    uniform vec3 groundFog; varying vec4 ref; varying vec3 world;
+    float feBand(float phase,float span,float duty){
+      span=clamp(span,.001,4.);
+      vec2 ends=fract(phase)+vec2(-.5,.5)*span;
+      vec2 area=floor(ends)*duty+min(fract(ends),vec2(duty));
+      return clamp((area.y-area.x)/span,0.,1.);
+    }
+    float feLine(float offset,float halfWidth,float span){
+      vec2 ends=clamp(offset+vec2(-.5,.5)*span,-halfWidth,halfWidth);
+      return clamp((ends.y-ends.x)/span,0.,1.);
+    }`);
+  hook('float pebble=hash(floor(p*92.));',`
+      vec2 footprint=max(fwidth(p),vec2(.0001));
+      float span=max(footprint.x,footprint.y);
+      float pebble=mix(.5,hash(floor(p*92.)),1.-smoothstep(.004,.018,span));`);
+  hook('float cracks=noise(p*8.)*.44;',
+    'float cracks=mix(.22,noise(p*8.)*.44,1.-smoothstep(.045,.22,span));');
+  hook('(1.-smoothstep(.044,.073,side))*step(.57,fract((p.y+1.)*.22))',
+    'feLine(p.x,.058,footprint.x)*feBand((p.y+1.)*.22-.57,footprint.y*.22,.43)');
+  hook('(1.-smoothstep(.028,.064,abs(side-3.92)))','feLine(side-3.92,.046,footprint.x)');
+  hook('step(34.35,-p.y)*step(-p.y,37.)*step(.36,fract((p.x+.12)*1.68))',
+    'feLine(p.y+35.675,1.325,footprint.y)*feBand((p.x+.12)*1.68-.36,footprint.x*1.68,.64)');
+  hook('(1.-smoothstep(.03,.065,abs(p.x-4.05)))*step(abs(p.y+28.),4.5)',
+    'feLine(p.x-4.05,.0475,footprint.x)*feLine(p.y+28.,4.5,footprint.y)');
+  hook('vec2 grid=fract(vec2(p.x,p.y+mod(floor(p.x/tile.x),2.)*tile.y*.5)/tile);',`
+        vec2 tilePos=p/tile;
+        tilePos.y+=mod(floor(tilePos.x),2.)*.5;
+        vec2 pixel=footprint/tile;`);
+  hook('float grout=1.-smoothstep(.008,.043,min(min(grid.x,grid.y),min(1.-grid.x,1.-grid.y)));',`
+        float jointX=feBand(tilePos.x+.025,pixel.x,.05);
+        float jointY=feBand(tilePos.y+.025,pixel.y,.05);
+        float grout=jointX+jointY-jointX*jointY;`);
+  hook('float tileVariation=hash(floor(p/tile));',
+    'float tileVariation=mix(.5,hash(floor(tilePos)),1.-smoothstep(.35,1.45,max(pixel.x,pixel.y)));');
   // Shape wetness around the gutters and broken puddles rather than applying more glow.
   hook('float patchyWet=mix(.12,.57,pools)*wet;', `
       float gutters=(1.-smoothstep(.045,.46,abs(side-4.23)))*float(mainRoad);
       float canopyShelter=smoothstep(5.18,6.82,side)*float(!road&&!lane);
       float patchyWet=(mix(.075,.54,pools)+gutters*.14)*wet*(1.-canopyShelter*.59);`);
   hook('vec2 wave=vec2(wobble*(.002+rain*.007), (cracks-.22)*.014);',`
-      vec2 wave=vec2(wobble*(.002+rain*.007), (cracks-.22)*.014);
+      vec2 wave=vec2(wobble*(.002+rain*.007)*(1.-smoothstep(.04,.16,span)), (cracks-.22)*.014);
       vec2 cell=floor(p*1.26);
       float phase=fract(tick*.67+noise(cell));
       // Jitter the impact centres and keep the ring inside its cell.
@@ -67,9 +104,25 @@ export function hostedNightArrival(source) {
       vec2 local=fract(p*1.26)-.5-jitter*.28;
       float radius=length(local);
       float ring=radius-.34*phase;
-      float resolved=1.-smoothstep(.013,.052,fwidth(radius));
-      wave+=resolved*local*(.012*rain*pools)*sin(ring*98.)*exp(-abs(ring)*42.)*(1.-phase);
-      patchyWet*=1.+.11*grazing*(.5-noise(p*23.));`);
+      float resolved=1.-smoothstep(.009,.031,span);
+      float impact=rain*pools*exp(-abs(ring)*42.)*smoothstep(0.,.08,phase)*(1.-phase)*resolved;
+      wave+=local*.012*impact*sin(ring*98.);
+      patchyWet*=1.+.11*grazing*(.5-noise(p*23.))*resolved;
+      c+=groundFog*impact*(.25+.75*grazing);`);
+  // Keep the three existing reflection taps, narrowing the lobe over puddles.
+  // Fade the projection near its edges to avoid smearing clamped border texels.
+  hook('r=texture2D(tDiffuse,clamp(uv+wave,.001,.999)).rgb*.48;',`
+        vec2 border=min(uv,1.-uv);
+        float fade=smoothstep(.002,.038,min(border.x,border.y));
+        float gloss=clamp(pools*wet,0.,1.);
+        float core=.39+.37*gloss;
+        vec2 spread=vec2(.003,.007)*(1.3-gloss);
+        r=texture2D(tDiffuse,clamp(uv+wave,.001,.999)).rgb*core;`);
+  hook('uv+wave*2.2+vec2(.003,.007),.001,.999)).rgb*.26;',
+    'uv+wave*2.2+spread,.001,.999)).rgb*(.5-.5*core);');
+  hook('uv-wave+vec2(-.003,-.007),.001,.999)).rgb*.26;',`
+          uv-wave-spread,.001,.999)).rgb*(.5-.5*core);
+        r*=fade;`);
   hook('mix(vec3(gray),r,1.28)', 'mix(vec3(gray),r,1.13)');
   // One inhabited noodle shop in the foreground, rather than repeating the same detail everywhere.
   const shop='function ge(P,C,B,S,U,q,te=50){';
