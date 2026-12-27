@@ -175,7 +175,8 @@ async function afterFrames(page){
   // high-density handset. No walk velocity or geometry quality changes.
   const handset=await browser.newPage({viewport:{width:393,height:736},hasTouch:true,isMobile:true,deviceScaleFactor:2});
   captureErrors(handset,errors);
-  await visit(handset,'city','film',true);
+  for(const worldId of ['city','fields']){
+  await visit(handset,worldId,'film',true);
   await handset.evaluate(()=>atlasDev.quality('low'));
   await handset.waitForFunction(()=>atlasDev.ready()&&atlasDev.state().quality==='low');
   const settled=await handset.evaluate(async()=>{
@@ -183,7 +184,7 @@ async function afterFrames(page){
     const c=document.querySelector('#view canvas');
     return {width:c.width,height:c.height,uhd:document.querySelector('#last-day-uhd').checked,...atlasDev.state()};
   });
-  assert.equal(settled.uhd,false,'handset starts adaptive unless UHD was selected');
+  if(worldId==='city')assert.equal(settled.uhd,false,'handset starts adaptive unless UHD was selected');
   assert.ok(settled.draws>0&&settled.width>393,'handset static buffer uses its display density');
   const during=await handset.evaluate(async()=>{
     const before=atlasDev.state();
@@ -196,7 +197,8 @@ async function afterFrames(page){
   assert.equal(during.quality,settled.quality,'geometry tier stays unchanged during turn');
   await handset.waitForFunction(w=>document.querySelector('#view canvas').width===w,settled.width,{timeout:60000});
   assert.equal(await handset.locator('#fault').isVisible(),false);
-  metrics.push({id:'city-handset-turn',rest:[settled.width,settled.height],motion:[during.width,during.height],quality:during.quality});
+  metrics.push({id:worldId+'-handset-turn',rest:[settled.width,settled.height],motion:[during.width,during.height],quality:during.quality});
+  }
   await handset.close();
   assert.deepEqual(errors,[]);
   await fs.writeFile(path.join(out,'metrics.json'),JSON.stringify(metrics,null,2));
