@@ -87,7 +87,7 @@ test('night canopy switches as one tree and far leaves stay on rendered twigs',a
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=quays10"'));
+  assert.ok(html.includes('src="./night-city.js?v=quays12"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -256,7 +256,7 @@ test('avenue breaks both rows at the same junction and keeps the central approac
   assert.ok(solids.every(s=>window.atlasNightCity.obstacles.includes(s)));
   assert.ok(solids.every(s=>s.maxZ<=-103||s.maxX< -2.5||s.minX>2.5));
   const html=hostedAtlas(source);
-  assert.ok(html.includes('night-avenue.js?v=quays9'));
+  assert.ok(html.includes('night-avenue.js?v=quays10'));
   assert.ok(html.includes('nightCity?.avenue?.replaces(R,H)'));
 });
 
@@ -397,4 +397,19 @@ test('one coplanar river mesh spans the channel and basin with a welded seam',as
   assert.equal(shared,2);
   assert.equal(pos.count,8);
   mesh.dispose();
+});
+
+test('wet pavement specular lobe uses the real light position, view vector and filtered world ripples',async()=>{
+  const T=await import('../site/between/vendor/three.module.min.js');
+  const lamp=new T.Vector3(6.1,2.75,-20),base=new T.MeshBasicMaterial({transparent:true,depthWrite:false});
+  const m=window.atlasNightCity.wetSpill(T,base,lamp);
+  assert.equal(m,base);
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+  m.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.wetSourceUniform.value,lamp);
+  assert.ok(shader.vertexShader.includes('attribute vec3 wetSource'));
+  for(const part of ['cameraPosition-wetWorld','wetSourceWorld-wetWorld','dot(wetN,wetH)','dFdx(wetST)','wetF'])
+    assert.ok(shader.fragmentShader.includes(part));
+  assert.equal(m.depthWrite,false);assert.equal(m.transparent,true);
+  assert.ok(hostedAtlas(source).includes('night-avenue.js?v=quays10'));
 });
