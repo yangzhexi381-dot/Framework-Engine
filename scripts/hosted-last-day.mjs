@@ -8,6 +8,13 @@ export function hostedLastDay(html){
     city=city.replace(a,()=>b);
   }
   hook('let n={minX:-35','const day=feFilm()&&feFilmMode!=="legacy-film"&&window.lastDay,palms=[],spires=[];let n={minX:-35');
+  // Only the masonry wall material is changed; existing window, roof,
+  // vegetation and other batches remain on the original code path.
+  hook('new r.MeshLambertMaterial({color:U,map:B??null,side:r.DoubleSide})',
+       'day&&B?.userData?.feLastDayPlaster?feTiles.worldFacade(r,U,B):new r.MeshLambertMaterial({color:U,map:B??null,side:r.DoubleSide})');
+  hook('te.dispose();te=feAtlasMaterial(r,"warmWall",()=>null,1);',
+       'te.dispose();te=day?feTiles.create(r,"warmWall",1,1,Sr?"low":ds):feAtlasMaterial(r,"warmWall",()=>null,1);if(day)te.userData.feLastDayPlaster=true;');
+
   hook('maxX:35,minZ:-116','maxX:35,minZ:day?-132:-116');
   hook('function p(U,B){return','function p(U,B){if(day)return day.height(U,B);return');
   hook('de(-138,62,','de(day?-116:-138,62,');

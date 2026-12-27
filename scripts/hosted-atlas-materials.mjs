@@ -15,7 +15,7 @@ function feAtlasMaterial(r,kind,legacy,repeat,repeatY=repeat){
     if (html.split(anchor).length !== 2) throw new Error('Atlas material hook changed: '+anchor);
     html=html.replace(anchor,()=>result);
   }
-  replace('<script>/* Three.js','<script src="./atlas-surfaces.js?v=1"></script><script>/* Three.js');
+  replace('<script>/* Three.js','<script src="./atlas-surfaces.js?v=2"></script><script>/* Three.js');
   replace('function zt(r,e,t,n=1,i=!1)',runtime+'function zt(r,e,t,n=1,i=!1)');
   // Add relief only in the two stock material factories. Custom terrain,
   // the coastal road and the gallery own their own shader inputs.
