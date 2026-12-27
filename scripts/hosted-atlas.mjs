@@ -42,7 +42,18 @@ export function hostedAtlas(source) {
     }
     pf(!1,Bl);
   }`);
-  return hostedAtlasFilm(hostedAtlasArt(hostedAtlasMaterials(source.slice(0, intro) + html)));
+  html = hostedAtlasFilm(hostedAtlasArt(hostedAtlasMaterials(source.slice(0, intro) + html)));
+  patch('<script>/* Three.js', '<script src="./optics.js?v=1"></script><script>/* Three.js');
+  const size = 'us.setSize(t.x,t.y)';
+  const optics = 'feFilm()&&feFilmMode!=="legacy-film"&&!Sr&&window.feAtlasOptics';
+  patch(size, `${optics}?feAtlasOptics.resize(Cu,Ft,us,t,ds,window.feCinema?.enabled):${size}`);
+  const disk = `c*=.24;
+        for(int i=0;i<8;i++){
+          float a=float(i)*.785398;
+          c+=.095*texture2D(image,point+r*vec2(cos(a),sin(a)));
+        }`;
+  patch(disk, '${' + optics + '?feAtlasOptics.lens:' + JSON.stringify(disk) + '}');
+  return html;
 }
 
 // Apply the portal preference only to vertical one-finger look. No pointer

@@ -32,6 +32,33 @@ CI publishes a depth/film screenshot pair per destination and checks render
 budgets, both touch orientations, and the station dialog in low quality. The
 transition, movement, save and deployment regressions are still required.
 
+## Hosted image quality
+
+The static build and preview server both apply `hostedWorld` and `cinemaPage`.
+Use those entry points when checking the hosted image. The bundled offline
+HTML still renders its original assets.
+
+- Atlas builds a tile at 128, 256 or 512 pixels per side for low, medium or
+  high quality. Touch uses the smallest size. Larger wood, stone and asphalt
+  tiles share one linear RG map for height and roughness. The colour map is
+  sRGB. Comparison links keep the earlier painted tiles.
+- The desktop film pass keeps linear highlights in RGBA16F through grading
+  when the device supports float colour attachments. Auto uses this format
+  up to 6 million pixels on devices reporting over 4 GiB of memory or no
+  memory estimate. Explicit UHD keeps its own float preference. High quality
+  adds 4× multisampling up to 2.1 million pixels when both attachments support
+  it. Changing quality also replaces attachments at unchanged viewport sizes.
+- Focus the camera on a desk with a bright window behind it. With the aperture
+  open, the near edge should stay sharp. At zero aperture the lens taps are
+  skipped. Compare the same view at low quality and with `&art=depth`.
+- In the hub, move past the station lamps and switch the street sky. Reflected
+  lights move with the view while contact shadows stay under the feet of the
+  benches. The floor maps are baked once from permanent geometry before
+  instancing. Platform Zero has its own map.
+- Check the sea and the river from both ends of each passage. Distant ripples
+  should fade smoothly. In ENDLESS, cross a road segment boundary and return.
+  Nearby lamps and trees should retain their positions.
+
 ## Four Seasons and Lightbound valley
 
 The hosted default uses local valley.js for the fields, departure platform and

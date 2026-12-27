@@ -22,6 +22,55 @@ export function hostedCoastalArt(html){
             float scrub=texture2D(surfaceNoise,surfacePoint.xz*vec2(.055,.16)).r;
             diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.11,.98,.83),terrace*smoothstep(.42,.68,scrub)*.63);
             diffuseColor.rgb*=1.+terrace*(.14*strata*(stains*.85)+.21*(scrub-.56));`);
+  // Filter celestial silhouettes at their projected scale. Broaden subpixel
+  // stars while keeping their total light proportional to their original area.
+  patch('float star=(1.-smoothstep(.025,.13,length(starCenter)))*smoothstep(.966,.998,starGate);',`
+    float starScale=clamp(5.*max(fwidth(a),fwidth(b)),1.,3.8);
+    float star=(1.-smoothstep(.025,.13,length(starCenter)/starScale))*
+      smoothstep(.966,.998,starGate)/(starScale*starScale);`);
+  patch('float disk=smoothstep(.999933,.999957,sunDot);',`
+    float sunEdge=max(.000012,.5*fwidth(sunDot));
+    float disk=smoothstep(.999945-sunEdge,.999945+sunEdge,sunDot);`);
+  patch('float moon=smoothstep(.99988,.99992,moonDot)*(1.-smoothstep(.99987,.99992,dot(ray,notch))*.84);',`
+    float moonEdge=max(.00002,.5*fwidth(moonDot));
+    float shadowDot=dot(ray,notch);
+    float shadowEdge=max(.000025,.5*fwidth(shadowDot));
+    float moon=smoothstep(.99990-moonEdge,.99990+moonEdge,moonDot)*
+      (1.-smoothstep(.999895-shadowEdge,.999895+shadowEdge,shadowDot)*.84);`);
+  // Filter the two wave bands separately. Looking along the water a pixel can
+  // span several ripples even near the camera, especially on narrow screens.
+  patch('float shortWave=(1.-smoothstep(30.,260.,distanceToEye))*(1.+humidity*.54);',`
+        float rippleCoverage=1.-smoothstep(.75,3.14,max(fwidth(fineA),fwidth(fineB)));
+        float swellCoverage=1.-smoothstep(.8,3.14,max(fwidth(coarseA),fwidth(coarseB)));
+        float shortWave=(1.-smoothstep(30.,260.,distanceToEye))*(1.+humidity*.54)*rippleCoverage;`);
+  patch('vec3 normal=normalize(vec3(-dx,1.,-dz));',`
+        dx*=swellCoverage;
+        dz*=swellCoverage;
+        vec3 normal=normalize(vec3(-dx,1.,-dz));`);
+  patch('(.052*cos(coarseA)+rippleB*.32+rippleA*.08)',
+    '(.052*cos(coarseA)*swellCoverage+(rippleB*.32+rippleA*.08)*rippleCoverage)');
+  // Shallow, sunlit breakers transmit more of the blue-green light than the
+  // troughs. Use the same phase as the moving wave rather than a second clock.
+  patch('color=mix(color,skyReflection,fresnel);',`
+        float crest=smoothstep(.35,1.12,sin(coarseA)+.46*cos(coarseB))*swellCoverage;
+        float backlit=max(0.,dot(-view.xz,sunDir.xz));
+        float transmitted=coast*day*(1.-rain)*(.14+.58*backlit*backlit);
+        color+=shoalColor*transmitted*(.35+crest);
+        color=mix(color,skyReflection,fresnel);`);
+  // Broaden the unresolved solar glints while preserving integrated brightness.
+  patch('float glints=pow(max(0.,dot(halfSun,normal)),395.)*(.55+rippleA*.75);',`
+        float sharpness=mix(92.,395.,rippleCoverage);
+        float glints=pow(clamp(dot(halfSun,normal),0.,1.),sharpness)*
+          ((sharpness+1.)/396.)*(.55+rippleA*.75*rippleCoverage);`);
+  patch('float swash=exp(-pow((shoreDistance-.54-.26*sin(worldTime*1.7+p.x*.11))/.44,2.))*(.19+field*.34);',`
+        // Break up the leading edge, and leave a thin, receding foam line
+        // behind it. Squaring explicitly is defined on both sides of the crest.
+        float front=shoreDistance-.54-.26*sin(worldTime*1.7+p.x*.11)+(field-.5)*.65;
+        float swash=exp(-front*front*5.17)*(.19+field*.34);
+        float wake=abs(front-.9-shoreDistance*.05+(lace-.5)*.28);
+        float foam=(1.-smoothstep(.025,.17,wake))*smoothstep(.28,.7,lace);
+        swash+=foam*.38*rippleCoverage;`);
+
   const wall='d(F,we+ne/2,bt,z,ne,M,tt.wall,0,"solid",!0)';
   patch(wall,`(()=>{${wall};
     // Limewashed elevations are expressed in the same instance batches as their houses.

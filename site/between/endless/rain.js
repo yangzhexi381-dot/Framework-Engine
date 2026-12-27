@@ -22,11 +22,29 @@ export function reflector(s, renderer, camera) {
       vec2 p=pos.xz;vec2 uv=clip.xy/clip.w*.5+.5;
       float grain=texture2D(stone,p*.31).r;
       float wet=smoothstep(.15,.48,texture2D(stone,p*.132+.21).r);
-      float ripple=length(fract(p*.34)-.5)-mod(time*.12,.45);
+      // In low quality a stationary view refreshes every .25 s. Keep the
+      // travelling wave below half a cycle per refresh, and fade it out
+      // below two pixels per cycle before wrapping the world-space cells.
+      vec2 cell=p*.34;
+      vec2 span=fwidth(cell);
+      float resolved=1.-smoothstep(.014,.032,max(span.x,span.y));
+      vec2 id=floor(cell);
+      vec2 jitter=fract(mat2(.413,.783,.641,.257)*id)-.5;
+      vec2 radial=fract(cell)-.5-jitter*.16;
+      float radius=length(radial);
+      float phase=fract(time*.26+dot(id,vec2(.618,.377)));
+      float ripple=radius-phase*.4;
+      float rings=sin(ripple*96.)*exp(-abs(ripple)*35.)*resolved
+          *smoothstep(0.,.09,phase)*(1.-smoothstep(.62,1.,phase));
+      vec2 slope=(mat3(viewMatrix)*vec3(radial.x,0.,radial.y)).xy/max(radius,.02);
       uv.y=1.-uv.y;
       uv+=vec2(grain-.32,texture2D(stone,p*vec2(.8,4.)).r-.32)*vec2(.029,.091)
-          +.003*sin(ripple*180.)*exp(-abs(ripple)*35.);
-      vec3 color=texture2D(reflection,uv).rgb;
+          +.004*vec2(slope.x,-slope.y)*rings;
+      // Distorted rays near the border lose the reflected scene. Fade to
+      // the local cool fill instead of stretching the last row of texels.
+      vec2 margin=min(uv,1.-uv);
+      float confidence=smoothstep(0.,.026,min(margin.x,margin.y));
+      vec3 color=mix(vec3(.065,.087,.124),texture2D(reflection,uv).rgb,confidence);
       float grazing=pow(1.-clamp(abs(normalize(cameraPosition-pos).y),0.,1.),5.);
       color=color*(.14+wet*(.48+.3*grazing))*smoothstep(.02,.17,grain)+vec3(.087,.104,.12)*grain;
       if(pos.z < -27.){
@@ -173,10 +191,12 @@ export function alley(s, roads) {
     new T.MeshBasicMaterial({ map: s.texture('sky'), side: T.BackSide, fog: false, color: 0x62638b }),
   );
   scene.add(sky);
-  const segments = [];
+  // Each slab keeps its own geometry, but the stone fields and lamp sprite
+  // are identical. Use the studio cache local to this road and its lifetime.
+  const segments = [], roadMaps = {};
   for (let i = 0; i < 20; i++) {
     const group = new T.Group(),
-      kit = studio(group, false);
+      kit = studio(group, false, roadMaps);
     for (const side of [-1, 1]) {
       const x = side * 6;
       kit.cyl('metal', 0xc7a683, x, 1.86, 0, 0.101, 3.72, 0.101);
@@ -239,8 +259,11 @@ export function alley(s, roads) {
     const fade = Math.min(1, Math.max(0, (-camera.position.z - 18) / 13));
     scene.fog.color.set(0x34446a).lerp(new T.Color(0xffd6a2), fade * 0.65);
     const start = Math.max(0, Math.floor((-camera.position.z - 38) / 10) - 9);
-    segments.forEach((group, i) => {
-      group.position.z = -43 - (start + i) * 10;
-    });
+    // Associate each world slot with a fixed group. Crossing a 10 m boundary
+    // recycles only the distant slab, even after a reversal or a saved jump.
+    for (let i = 0; i < segments.length; i++) {
+      const slot = start + i;
+      segments[slot % segments.length].position.z = -43 - slot * 10;
+    }
   };
 }

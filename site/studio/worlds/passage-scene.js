@@ -29,6 +29,8 @@ function main(){
     for(let k=0;k<4;k++){g.fillStyle='#68665b8c';g.fillRect(k*48,0,1,128);}
     return c;
   })());wear.colorSpace=T.SRGBColorSpace;
+  // The submerged bed uses world coordinates, spanning many repeats.
+  wear.wrapS=wear.wrapT=T.RepeatWrapping;
   asphalt.map=wear;asphalt.bumpMap=wear;asphalt.bumpScale=coast?.035:.012;
   if(!coast){
     // Broken specular pools around the five real pairs of rail lights.
@@ -174,25 +176,35 @@ function main(){
   // the refracted ray. Only the surface ripples when the viewpoint is still.
   const bank=new T.WebGLRenderTarget(1,1),mirror=camera.clone();
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sunDirection=new T.Vector3(coast?-.31:-.49,coast?.15:.21,coast?.9:-.84).normalize();
+  const daylight=coast?1:.34;
   const water=new T.Mesh(new T.PlaneGeometry(260,220),new T.ShaderMaterial({
     uniforms:{bank:{value:bank.texture},time:{value:0},bed:{value:wear},
+      sunDirection:{value:sunDirection},daylight:{value:daylight},
       tint:{value:new T.Color(coast?0x457f81:0x1f355f)}},
     vertexShader:`varying vec3 wp; varying vec4 clip;
       void main(){wp=(modelMatrix*vec4(position,1.)).xyz;
         gl_Position=clip=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
-    fragmentShader:`uniform sampler2D bank,bed;uniform float time;uniform vec3 tint;
+    fragmentShader:`uniform sampler2D bank,bed;uniform float time,daylight;uniform vec3 tint,sunDirection;
       varying vec3 wp;varying vec4 clip;
       void main(){
         vec3 v=normalize(cameraPosition-wp);
-        vec2 ripple=vec2(sin(dot(wp.xz,vec2(2.4,3.9))+time),cos(wp.z*6.-time*.7+sin(wp.x*.85)));
-        ripple+=.46*sin(wp.zx*vec2(21.,15.)+time*1.4);
+        vec2 swell=vec2(dot(wp.xz,vec2(2.4,3.9))+time,wp.z*6.-time*.7+sin(wp.x*.85));
+        vec2 detail=wp.zx*vec2(21.,15.)+time*1.4;
+        vec2 ripple=vec2(sin(swell.x),cos(swell.y))*(1.-smoothstep(.85,3.14,fwidth(swell)));
+        ripple+=.46*sin(detail)*(1.-smoothstep(.85,3.14,fwidth(detail)));
         vec3 n=normalize(vec3(.035*ripple.x,1.,.051*ripple.y));
         vec3 r=refract(-v,n,.751);
         vec3 below=tint*(.73+.42*texture2D(bed,(wp.xz+r.xz/max(.1,-r.y))*.14).r);
         vec2 uv=clip.xy/clip.w*vec2(.5,-.5)+.5;
-        vec3 sky=texture2D(bank,clamp(uv+ripple*vec2(.003,.012),.002,.998)).rgb;
+        vec2 border=min(uv,1.-uv);
+        float distortion=smoothstep(.0,.028,min(border.x,border.y));
+        vec3 sky=texture2D(bank,uv+distortion*ripple*vec2(.003,.012)).rgb;
         float edge=pow(1.-clamp(dot(v,n),0.,1.),5.);
-        gl_FragColor=vec4(mix(below,sky,.23+.62*edge),1.);
+        vec3 halfSun=normalize(v+sunDirection);
+        float glint=pow(clamp(dot(n,halfSun),0.,1.),420.);
+        vec3 light=mix(vec3(.43,.54,.85),vec3(1.,.72,.34),daylight);
+        gl_FragColor=vec4(mix(below,sky,.23+.62*edge)+light*glint*daylight*edge,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
@@ -277,8 +289,8 @@ function main(){
   }
   const skyUniforms={
     nearTint:{value:new T.Color()},farTint:{value:new T.Color()},
-    sunDirection:{value:new T.Vector3(coast?-.31:-.49,coast?.15:.21,coast?.9:-.84).normalize()},
-    daylight:{value:coast?1:.34}, drift:{value:0}
+    sunDirection:{value:sunDirection},
+    daylight:{value:daylight}, drift:{value:0}
   };
   const sky=new T.Mesh(new T.SphereGeometry(125,32,20),new T.ShaderMaterial({
     uniforms:skyUniforms,side:T.BackSide,depthWrite:false,

@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import { floorField, floorObstacles, lightFloor, lampHalos } from './floor-light.js';
 
 // Immutable opaque components only. Keep signs, glass and interactive meshes separate.
 export function batchSolids(parent, ...geometries) {
@@ -397,7 +398,9 @@ export function buildStreet({ scene, blocked, textures, light, sky }) {
     }
   });
   seed = oldSeed;
+  const lanterns = [];
   function lantern(x, z) {
+    lanterns.push([x, z, .25, .25]);
     barrier(x, z, 0.36, 0.36);
     piece(pole, x, 1.54, z, 0.062, 3.08, 0.062, iron);
     for (const [y, r, h] of [
@@ -579,6 +582,12 @@ export function buildStreet({ scene, blocked, textures, light, sky }) {
   piece(bulb, -41, 18.75, -15.5, 0.12, 0.12, 0.12, brass);
   // Seal the station end of the street outside the original west gate.
   for (const s of [-1, 1]) box(-5.27, 2.35, -15.5 + s * 3.24, 0.29, 4.7, 1.46, 0xac8c73, brick);
+  const lane = [-39, -5, -19.5, -11.5];
+  const field = floorField(lane, floorObstacles(district), lanterns);
+  const lampColor = new T.Color();
+  lightFloor(paving, lane, field, sky.color, lampColor, 3.08);
+  textures.push(field);
+  const halos = lampHalos(district, lanterns.map(([x, z]) => [x, 2.89, z]), lampColor);
   for (const geo of [solid, leaf, pole, bulb]) {
     batchSolids(district, geo);
     batchSolids(close, geo);
@@ -616,6 +625,15 @@ export function buildStreet({ scene, blocked, textures, light, sky }) {
         vec3 c=mix(bottom,top,smoothstep(0.,.8,d.y));
         c+=vec3(1.,.74,.48)*(pow(sun,16.)*.43+pow(sun,500.)*1.6);
         c=mix(c,bottom*1.24,smoothstep(.49,.73,n)*smoothstep(.02,.16,d.y)*.48);
+        // Two distant ridgelines share the sky's horizon colours. Sample
+        // the unit circle continuously so there is no seam at north.
+        vec2 rim = d.xz / max(.01, length(d.xz));
+        float distant = .034 + .107 * cloud(7. * rim) + .023 * cloud(35. * rim);
+        float nearHill = .018 + .054 * cloud(11. * rim + 4.) + .012 * cloud(72. * rim);
+        float aa = max(fwidth(d.y), .001);
+        c = mix(bottom * vec3(.68,.78,.89), c, smoothstep(distant-aa,distant+aa,d.y));
+        c = mix(bottom * vec3(.36,.57,.61), c, smoothstep(nearHill-aa,nearHill+aa,d.y));
+        c = mix(c,bottom,.48 * (1.-smoothstep(-.018,.08,abs(d.y))));
         gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -641,13 +659,15 @@ export function buildStreet({ scene, blocked, textures, light, sky }) {
       light.target.updateMatrixWorld();
       warm.emissiveIntensity = p.lamps;
       pool.opacity = p.lamps * 0.53;
-      shimmer.opacity = p.lamps * 0.69;
+      lampColor.copy(pool.color).multiplyScalar(p.lamps);
+      shimmer.opacity = p.lamps * 0.31;
       for (const mat of glowWindows) mat.color.setScalar(id === 'sun' ? 0.78 : 1.36);
       paving.material.shininess = id === 'sun' ? 16 : 55;
     },
     detail(room, low, nearStreet) {
       // The lane is behind the solid north walls of the archive.
       district.visible = nearStreet;
+      halos.visible = !low;
       canopy.visible = !low || room === 'west';
       close.visible = !low && (room === 'west' || room === 'station');
     }

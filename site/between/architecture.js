@@ -2,9 +2,10 @@ import * as THREE from './vendor/three.module.min.js';
 import { outgoing, destinations, rooms, spaces } from './network.js?v=55';
 
 import { archiveWorks } from './archive-catalog.js?v=2';
-import { buildStation, stationSigns } from './station.js?v=cinema-art-2';
+import { buildStation, stationSigns } from './station.js?v=lighting1';
 import { buildInstitute } from './institute.js?v=cinema1';
-import { buildStreet, batchSolids } from './street.js?v=cinema1';
+import { buildStreet, batchSolids } from './street.js?v=lighting1';
+import { floorField, floorObstacles, lightFloor, lampHalos } from './floor-light.js';
 const white = 0xe1e3dc;
 const stone = 0xa7b6ad;
 const trim = 0x495b51;
@@ -30,6 +31,13 @@ export function buildArchitecture(scene) {
   const clickable = [];
   const textures = [];
   const blocked = [];
+  const floors = {};
+  const guidedLights = [];
+  const hallLamps = [];
+  const wingLamps = { archive: [], institute: [] };
+  const opal = new THREE.MeshStandardMaterial({
+    color: 0xffd598, emissive: 0xffb660, emissiveIntensity: 1.7, roughness: .38
+  });
 
   function material(color, opacity = 1) {
     const id = `${color}-${opacity}`;
@@ -204,8 +212,7 @@ export function buildArchitecture(scene) {
     const z = (north + south) / 2;
     const slab=box(x, -0.17, z, width, 0.34, depth, id === 'archive' ? 0xbca78e : 0xd0cfc1);
     if(id==='threshold'||id==='zero'){
-      // Bake wall contact and long, offset joints into the floor UVs. One
-      // map per room keeps doorways clear and avoids transparent decals.
+      // Aggregate and joints are independent of the room's lighting field.
       const tiles=document.createElement('canvas');
       tiles.width=tiles.height=512;
       const g=tiles.getContext('2d');
@@ -221,14 +228,11 @@ export function buildArchitecture(scene) {
           g.fillRect(col,row,2,.021);
         }
       }
-      for(const [w,h] of [[width,0],[0,depth]]){
-        const shade=g.createLinearGradient(0,0,w,h);
-        const inset=.8/(w+h);
-        shade.addColorStop(0,'rgba(39,30,23,.24)');
-        shade.addColorStop(inset,'rgba(39,30,23,0)');
-        shade.addColorStop(1-inset,'rgba(39,30,23,0)');
-        shade.addColorStop(1,'rgba(39,30,23,.24)');
-        g.fillStyle=shade;g.fillRect(0,0,width,depth);
+      let aggregate = 231;
+      const speck = () => (aggregate = (Math.imul(aggregate, 1664525) + 1013904223) >>> 0) / 4294967296;
+      for(let i=0;i<width*depth*78;i++){
+        g.fillStyle=i%3?'#75593916':'#3651521d';
+        g.fillRect(speck()*width,speck()*depth,.014+speck()*.051,.016+speck()*.024);
       }
       const floorMap=new THREE.CanvasTexture(tiles);
       floorMap.colorSpace=THREE.SRGBColorSpace;
@@ -236,10 +240,12 @@ export function buildArchitecture(scene) {
       slab.material=slab.material.clone();
       slab.material.map=floorMap;
       slab.material.roughness=.51;
+      floors[id] = slab;
     }
     if(id==='institute'||id==='archive'){
       const surface=shape(new THREE.PlaneGeometry(width,depth),interiorSurface(id),x,.004,z);
       surface.rotation.x=-Math.PI/2;
+      floors[id] = surface;
     }
     for (let stripe = left + 2; !['station','institute','archive'].includes(id) && stripe < right; stripe += 2) {
       box(stripe, 0.002, z, 0.012, 0.005, depth, 0x929c8f);
@@ -285,9 +291,46 @@ export function buildArchitecture(scene) {
         for (const end of [a, b]) {
           box(axis === 'z' ? end : at, 1.9, axis === 'z' ? at : end, 0.34, 3.8, 0.34, trim);
         }
+        if (hall) {
+          // Recess the light in the existing jamb, clear of the walking span
+          // and the three clickable signs mounted 27–28 cm off the wall.
+          const frame = (u, v, inset, w, h, depth, color) => axis === 'z'
+            ? box(u, v, at + inset, w, h, depth, color)
+            : box(at - Math.sign(at) * inset, v, u, depth, h, w, color);
+          const bronze = 0xbf9059;
+          for (const end of [a, b]) {
+            const lamp = frame(end, 1.99, .196, .058, 2.76, .035, trim);
+            lamp.material = opal;
+            guidedLights.push([lamp.position.x, lamp.position.z, .2, .2, false]);
+            for (const side of [-1, 1]) frame(end + side * .088, 1.99, .193, .025, 2.94, .052, bronze);
+            for (const v of [.32, 3.57]) frame(end, v, .205, .29, .16, .10, bronze);
+          }
+          for (const v of [4.83, 6.84]) frame(middle, v, .285, b - a + .22, .083, .13, bronze);
+          for (let i = -9; i <= 9; i++) {
+            const h = 1.86 - .88 * Math.abs(i / 9);
+            frame(middle + i * .238, 5.83, .281, .105, h, .12, i % 3 ? trim : bronze);
+          }
+        }
       } else {
         wall(axis, at, start, end, height, windows);
       }
+    }
+    if (id === 'archive' || id === 'institute') {
+      // Keep a continuous opening across the signs, including their margins.
+      const side = Math.sign(x), wood = id === 'archive';
+      const finish = wood ? darkWood : 0x445c65;
+      const fillet = wood ? 0xc0975f : 0x94b7b9;
+      const front = side * (Math.abs(x) + width / 2 - .15);
+      for (let i = 0; i < depth; i++) {
+        const z0 = north + i + .5;
+        box(front, .56, z0, .11, .91, .966, finish);
+        for (const [y, h] of [[1.28, .38], [4, .73]]) {
+          box(front - side * .049, y, z0 - .49, .074, h, .044, fillet);
+        }
+      }
+      for (const end of [north + .16, south - .16]) box(front, 2.54, end, .136, 2.14, .08, finish);
+      for (const v of [.14, 1.07, 4.39]) box(front, v, z, .16, .065, depth, fillet);
+      for (const v of [1.48, 3.61]) box(front, v, z, .135, .045, depth, finish);
     }
   }
 
@@ -527,9 +570,11 @@ export function buildArchitecture(scene) {
   for(let i=0;i<6;i++)floorGuide(.42,-15.85-i*.70,.045,.28);
   for(let i=0;i<6;i++)floorGuide(.42+i*.76,-19.45,.29,.046);
   const zeroLamps=new THREE.MeshBasicMaterial({color:0xbbdaf3});
+  const platformLights = [];
   for(const x of [7.08,10.18,13.28,16.38]){
     const lamp=new THREE.Mesh(boxGeometry,zeroLamps);
     lamp.position.set(x,3.8,-19.15);lamp.scale.set(.78,.09,.28);zeroGroup.add(lamp);
+    platformLights.push([x, -19.15, .78, .28]);
   }
   const mistCanvas=document.createElement('canvas');
   mistCanvas.width=128;mistCanvas.height=128;
@@ -574,6 +619,7 @@ export function buildArchitecture(scene) {
   for (const side of [-1, 1]) {
     box(side * 1.88, .009, -.95, .036, .008, 16, 0xc9ad76);
     box(side * 6.36, .009, -2, 8.88, .008, .036, 0xc9ad76);
+    hallLamps.push([side * 5.95, .4, .14, 17.8]);
     box(side * 5.95, 7.08, .4, .14, .055, 17.8, 0xffdfae).material =
       new THREE.MeshBasicMaterial({ color: 0xffdfae });
   }
@@ -602,7 +648,8 @@ export function buildArchitecture(scene) {
     blocked.push([x - w / 2 - .15, x + w / 2 + .15, z - d / 2 - .15, z + d / 2 + .15]);
   }
 
-  buildStation({ box, shape, material, panel, sign, blocked, textures });
+  const station = buildStation({ box, shape, material, panel, sign, blocked, textures });
+  floors.station = station.floor;
   sign({ x: -4.58, y: 3.57, z: -15.5, rotation: Math.PI / 2, title: 'Station West', english: 'West Exit', target: 'west', width: 2.35, station: true });
   sign({ x: -5.37, y: 3.57, z: -15.5, rotation: -Math.PI / 2, title: 'Central Station', english: 'East Entrance', target: 'station', width: 2.35, station: true });
 
@@ -675,6 +722,7 @@ export function buildArchitecture(scene) {
   const diffuser = new THREE.MeshBasicMaterial({ color: 0xffe6b9 });
   for (const x of [-19, 19]) {
     for (const z of [-4.7, .65]) {
+      wingLamps[x < 0 ? 'archive' : 'institute'].push([x, z, 8.25, .21]);
       box(x, 4.53, z, 8.4, .12, .32, trim);
       shape(boxGeometry, diffuser, x, 4.456, z).scale.set(8.25, .04, .21);
     }
@@ -687,15 +735,38 @@ export function buildArchitecture(scene) {
   light.castShadow = true;
   light.shadow.mapSize.set(1536, 1536);
   Object.assign(light.shadow.camera, { left: -31, right: 31, top: 28, bottom: -28, far: 80 });
+  light.shadow.camera.updateProjectionMatrix();
   light.shadow.normalBias = 0.032;
   scene.add(light);
   const sky = new THREE.HemisphereLight();
   scene.add(sky);
+  // Exclude switchable props from permanent contact. The zero platform
+  // owns a separate field and its light colour follows the active event.
+  const solids = floorObstacles(scene, shut);
+  function illuminate(id, lamps, color, height, roof, roofHeight) {
+    const bounds = spaces[id].floor;
+    const field = floorField(bounds, id === 'zero' ? floorObstacles(zeroGroup) : solids, lamps, roof);
+    textures.push(field);
+    lightFloor(floors[id], bounds, field, sky.color, color, height, roofHeight);
+  }
+  const warm = new THREE.Color(0xffc274);
+  const halos = lampHalos(scene, station.pendants.map(([x, z]) => [x, 3.88, z]), warm);
+  illuminate('threshold', hallLamps.concat(guidedLights), warm, 7.08,
+    [0, .5, 12, 9.2, [-4,-2,0,2,4].map(x => [x, .5, .11, 10.2])], 7.6);
+  illuminate('station', station.pendants, warm, 3.95,
+    [0, -15.5, 9.8, 12.8, station.ribs.map(z => [0, z, 10, .18])], 6.4);
+  illuminate('archive', wingLamps.archive, new THREE.Color(0xffd59a), 4.456);
+  illuminate('institute', wingLamps.institute, new THREE.Color(0xcbe7fa), 4.456);
+  illuminate('zero', platformLights, zeroLamps.color, 3.8);
   const street = buildStreet({ scene, blocked, textures, light, sky });
   batchSolids(scene, boxGeometry, foliage, trunk);
 
   return {
     ...street,
+    detail(room, low, nearStreet) {
+      halos.visible = !low;
+      street.detail(room, low, nearStreet);
+    },
     clickable,
     blocked,
     setAnomaly,

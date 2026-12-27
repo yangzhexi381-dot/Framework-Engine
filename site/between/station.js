@@ -233,10 +233,12 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
   box(0, 4.55, -17.15, .083, .52, .096, iron);
   box(0, 4.87, -17.15, 9.65, .11, .15, iron);
 
+  const pendants = [];
   for (const z of [-12.15, -15.5, -19.15, -21.56]) for (const x of [-2.9, 2.9]) {
     box(x, 4.45, z, .062, .85, .062, iron);
     box(x, 4.02, z, .62, .11, .32, iron);
     shape(unit, milk, x, 3.95, z).scale.set(.46, .062, .24);
+    pendants.push([x, z, .46, .24]);
   }
 
   // A second canopy reads as the rail edge, beyond the walkable glazing.
@@ -284,4 +286,5 @@ export function buildStation({ box, shape, material, panel, sign, blocked, textu
   sign({ x: 0, y: 2.72, z: -21.71, width: 4.15, title: 'Valley Platform',
     english: 'Transfer to Lightbound', marker: 'PLATFORM TRANSFER', target: 'valley', station: true });
   sign({ x: -2.65, y: 2.69, z: -12.9, width: 1.86, title: 'Waiting Hall', english: 'Central Station', station: true });
+  return { floor, pendants, ribs };
 }
