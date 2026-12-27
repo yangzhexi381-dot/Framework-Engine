@@ -212,9 +212,9 @@
       }
     });
     // A shallow curve keeps edge-on sprays from turning into straight spikes.
-    const spray=new T.PlaneGeometry(1,1,2,2),points=spray.attributes.position;
+    const spray=new T.PlaneGeometry(1,1,2,2),points=spray.attributes.position,camber=.14;
     for(let i=0;i<points.count;i++){
-      points.setZ(i,.14-.51*(points.getX(i)**2+points.getY(i)**2));
+      points.setZ(i,camber-.51*(points.getX(i)**2+points.getY(i)**2));
     }
     const foliage=new T.MeshBasicMaterial({map:leaves,side:T.DoubleSide,alphaTest:.28});
     foliage.onBeforeCompile=shader=>{
@@ -222,8 +222,15 @@
       shader.vertexShader=windGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 stem=instanceMatrix[3].xyz;
+        #if defined(AVENUE_CROWN) && !defined(AVENUE_SHOOT)
+          stem+=instanceMatrix[2].xyz*${camber};
+        #endif
         float gust=air(stem.z);
-        float tip=clamp(length(position.xy)*1.55,0.,1.);
+        #ifdef AVENUE_SHOOT
+          float tip=position.y;
+        #else
+          float tip=clamp(length(position.xy)*1.55,0.,1.);
+        #endif
         float flutter=sin(dayTime*.74+stem.x*1.7+stem.y+stem.z);
         #ifdef AVENUE_CROWN
         float heightWeight=1.;
@@ -233,7 +240,12 @@
         #else
         float heightWeight=smoothstep(.2,6.,stem.y);
         #endif
-        vec3 sway=vec3(.08*gust+.042*flutter*tip,.033*flutter*tip,.032*gust);
+        #ifdef AVENUE_CROWN
+          // Linear bending on the stem keeps every leaf base on its axis.
+          vec3 sway=tip*vec3(.08*gust+.042*flutter,.033*flutter,.032*gust);
+        #else
+          vec3 sway=vec3(.08*gust+.042*flutter*tip,.033*flutter*tip,.032*gust);
+        #endif
         // Convert the world-space breeze into the local frame of each spray.
         mat3 basis=mat3(instanceMatrix);
         transformed+=transpose(basis)*sway*mix(.13,1.,heightWeight)/
@@ -261,8 +273,8 @@
       for(let i=0;i<11;i++){
         const a=i*2.4,l=118+next()*93;
         const stem=(u,b)=>[256+l*u*Math.cos(a)-b*Math.sin(a),256+l*u*Math.sin(a)+b*Math.cos(a)];
-        g.lineWidth=2.4;g.strokeStyle='#ada385';g.beginPath();g.moveTo(...stem(.12,-5));
-        g.quadraticCurveTo(...stem(.45,-22),...stem(1,0));g.stroke();
+        g.lineWidth=2.4;g.strokeStyle='#ada385';g.beginPath();g.moveTo(...stem(0,0));
+        g.quadraticCurveTo(...stem(.5,-22),...stem(1,0));g.stroke();
         for(let j=0;j<7;j++){
           const s=j%2?1:-1,u=.23+j*.103;
           const base=stem(u,-44*u*(1-u)),b=a+s*(.59+next()*.72),d=34+next()*46;
@@ -278,6 +290,30 @@
     const canopy=new T.MeshBasicMaterial({map:crown,side:T.DoubleSide,alphaTest:.27});
     canopy.defines={AVENUE_CROWN:1};
     canopy.onBeforeCompile=foliage.onBeforeCompile;
+    // A single instanced shoot for the exposed crown edges. The tapered
+    // triangular stem and the seven alternating blades share a local Y axis.
+    const shoot=new T.BufferGeometry(),bladePoints=[],bladeTones=[];
+    function facet(a,b,c,light){
+      bladePoints.push(...a,...b,...c);
+      for(let i=0;i<3;i++)bladeTones.push(light,light*.98,light*.88);
+    }
+    for(let j=0;j<3;j++){
+      const foot=i=>[.019*Math.cos(i*tau/3),0,.019*Math.sin(i*tau/3)];
+      facet(foot(j),foot(j+1),[0,1,0],.45);
+    }
+    for(let j=0;j<7;j++){
+      const a=j*2.39996,y=.11+.125*j,reach=.34-.13*y;
+      const p=(d,w,lift)=>[d*Math.cos(a)-w*Math.sin(a),y+lift,d*Math.sin(a)+w*Math.cos(a)];
+      const base=[0,y,0],tip=p(reach,0,.084+.041*y);
+      facet(base,p(reach*.52,-.28*reach,.115),tip,.82+.19*y);
+      facet(base,tip,p(reach*.48,.29*reach,.093),.56+.22*y);
+    }
+    shoot.setAttribute('position',new T.Float32BufferAttribute(bladePoints,3));
+    shoot.setAttribute('color',new T.Float32BufferAttribute(bladeTones,3));
+    shoot.computeVertexNormals();
+    const folded=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+    folded.defines={AVENUE_CROWN:1,AVENUE_SHOOT:1};
+    folded.onBeforeCompile=foliage.onBeforeCompile;
     bud=1994758315; // Original crown seed keeps each tree in its own silhouette.
     // Seamless bark. Broad exfoliating plates, twisting grooves and fine
     // longitudinal fibres share one height/albedo field and one UV scale.
@@ -330,7 +366,7 @@
     function limb(path,radii,sides,phase,palm=false){
       const curve=new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)));
       curve.arcLengthDivisions=Math.max(12,radii.length*2);
-      const count=radii.length-1,frame=curve.computeFrenetFrames(count,false);
+      const count=radii.length-1,frame=curve.computeFrenetFrames(count,false),rings=[];
       const center=new T.Vector3(),offset=new T.Vector3(),prev=new T.Vector3();
       let distance=0;
       for(let j=0;j<=count;j++){
@@ -340,6 +376,7 @@
         prev.copy(center);
         // Tuck the first ring into the parent and round off fork junctions.
         if(!j&&!palm)center.addScaledVector(frame.tangents[j],-radii[j]*.49);
+        rings.push(center.toArray());
         for(let i=0;i<=sides;i++){
           const a=tau*i/sides,f=Math.cos(a*5+phase+q*1.5)+.54*Math.sin(a*3-q+phase);
           const r=radii[j]*(1+f*(palm?.018:.046+.085*(1-q)**6));
@@ -361,14 +398,15 @@
           }
         }
       }
+      return rings;
     }
-    function finishWood(){
+    function finishWood(name=''){
       const shape=new T.BufferGeometry();
       shape.setAttribute('position',new T.Float32BufferAttribute(woodPos,3));
       shape.setAttribute('uv',new T.Float32BufferAttribute(woodUV,2));
       shape.setAttribute('color',new T.Float32BufferAttribute(woodTint,3));
       shape.setIndex(woodIndex);shape.computeVertexNormals();
-      root.add(new T.Mesh(shape,bark));
+      const mesh=new T.Mesh(shape,bark);mesh.name=name;root.add(mesh);
       woodPos.length=woodTint.length=woodUV.length=woodIndex.length=0;
     }
     function tree(x,z,h,autumn){
@@ -379,34 +417,46 @@
       const hues=blossom?['#a9616d','#e897ac','#ffcbd8','#fff3e5']:autumn?['#a64221','#d67622','#ffbd3e','#ffe671']:['#336e4d','#74ae4f','#c0e15e','#f3ff99'];
       const top=[fork[0]+lean*.46,fork[1]+1.17,fork[2]-.14];
       const scale=.94+.12*Math.sin(z);
-      limb([[x,y-.13,z],bend,fork,top],
-        [.5,.406,.34,.303,.28,.27,.26,.268,.257,.18,.04].map(r=>r*scale),low?9:18,z);
+      const trunk=limb([[x,y-.13,z],bend,fork,top],
+        [.5,.406,.34,.303,.28,.27,.26,.258,.245,.18,.04].map(r=>r*scale),low?9:16,z);
       for(let j=0;j<5;j++){
         const a=j*2.4+next()*.47;
         const elbow=[x+lean+Math.cos(a)*1.04,y+h*(.47+next()*.14),z+Math.sin(a)*1.14];
-        const origin=[fork[0]+lean*(j-1)*.085,fork[1]-.48+j*.29,fork[2]-.026*j];
+        // Branch on the actual swept rings. A Catmull-Rom control point
+        // need not lie on the polygonal centreline at this tessellation.
+        const y0=fork[1]-.48+j*.29,idx=trunk.findIndex(p=>p[1]>=y0);
+        const left=trunk[idx-1],right=trunk[idx];
+        const origin=left.map((v,i)=>v+(right[i]-v)*(y0-left[1])/(right[1]-left[1]));
         elbow[1]=Math.max(elbow[1],origin[1]+.87);
         const mid=[(origin[0]+elbow[0])*.5+.15*Math.cos(a),origin[1]+(elbow[1]-origin[1])*.47,(origin[2]+elbow[2])*.5+.12*Math.sin(a)];
-        limb([origin,mid,elbow],[.19,.17,.137,.119,.1],low?6:10,z+j);
+        limb([origin,mid,elbow],[.19-.006*j,.154,.137,.119,.1],low?5:8,z+j);
         for(let k=-1;k<=1;k++){
           const angle=a+k*.68,r=1.3+next()*2.08;
           const tip=[x+lean*1.78+Math.cos(angle)*r,y+h*(.71+next()*.36),z+Math.sin(angle)*r];
           const twig=tip.map((v,i)=>v*.67+elbow[i]*.33);
           twig[0]+=.29*Math.cos(angle);twig[2]+=.32*Math.sin(angle);
           const end=[tip[0]+.84*Math.sin(angle),tip[1]-.52,tip[2]-.86*Math.cos(angle)];
-          limb([elbow,twig,tip],[.096,.071,.051,.032,.008],low?4:6,angle);
-          limb([twig,end],[.045,.01],4,angle);
-          for(let b=0;b<(low?4:7);b++){
+          const branch=limb([elbow,twig,tip],[.092,.071,.051,.032,.008],low?4:5,angle);
+          const spur=[tip[0]-.77*Math.sin(angle),tip[1]+.38,tip[2]+.77*Math.cos(angle)];
+          limb([branch[2],end],[.038,.01],3,angle);
+          limb([branch[3],spur],[.024,.007],3,angle);
+          const nodes=[tip,end,spur,branch[2],tip,spur];
+          // Preserve the full-detail seed sequence for every tree and all
+          // subsequent street decoration. Only the drawn subset changes.
+          for(let b=0;b<7;b++){
             const dy=next()*2.25-1.13,dx=next()*2.5-1.25;
             const tone=Math.max(0,Math.min(3,Math.floor(1.3+dy*.94-dx*.5+next())));
-            const size=1.72+next()*1.49;
-            add(spray,hues[tone],tip[0]+dx,tip[1]+dy,tip[2]+next()*2.5-1.25,size,size*.9,size,canopy,
-              [next()*2.9,angle+b,angle]);
-          }
-          // Short drooping lateral shoots break up the underside of the crown.
-          for(let b=0;b<(low?1:2);b++){
-            const p=b===1?end:twig;
-            add(spray,hues[b===0?0:1],p[0],p[1]-.24,p[2],1.65,1.34,1,canopy,[.39+b*.57,angle+2*b,.72]);
+            const size=2.04+next()*1.69,yaw=angle+b+next()*.55,roll=next()*2.9;
+            if(b===6){
+              const length=.67+size*.11;
+              add(shoot,hues[1],...end,length,length,length,folded,new T.Vector3(Math.sin(angle),-.88,-Math.cos(angle)).normalize());
+              if(!low)add(shoot,hues[2],...spur,length,length,length,folded,new T.Vector3(-Math.sin(angle),.48,Math.cos(angle)).normalize());
+            }else if(b<4||!low){
+              // Align the curved centre vertex with its terminal in world space.
+              const rotation=new T.Euler(roll,yaw,angle);
+              const p=new T.Vector3(0,0,-camber*size).applyEuler(rotation).add(new T.Vector3(...nodes[b]));
+              add(spray,hues[tone],p.x,p.y,p.z,size,size*.9,size,canopy,[roll,yaw,angle]);
+            }
           }
         }
       }
@@ -417,7 +467,7 @@
       tree(x,z,7.38+rand()*2.57,z< -83);
       blocks.push(rect(x,z,.52,.52));
     }
-    finishWood();
+    finishWood('Avenue limbs');
     // Ribbed fronds stand out in silhouette as the road opens onto the water.
     const palmVertices=[],palmColors=[];
     const frondColor=new T.Color();
@@ -482,17 +532,28 @@
       blocks.push(rect(x,z,.45,.45));
     }
     for(const args of palms)palm(...args);
-    // The small evergreens at the quay retain a narrow silhouette.
+    // The quay and station evergreens share one spiral of tapered branches
+    // at every quality. Extra sprays fork from the same wood halfway along.
     for(const [x,z,h] of spires){
       const y=height(x,z);
-      limb([[x,y,z],[x+.1,y+h*.5,z],[x+.19,y+h*.95,z+.12]],[.19,.13,.06,.005],7,z);
-      for(let j=0;j<(low?14:24);j++){
-        const u=j/(low?14:24),a=j*2.4+z,r=h*(.105-.088*u);
-        add(spray,['#377352','#618c41','#85a957'][j%3],x+.13+r*Math.sin(a),y+h*(.42+.49*u),
-          z+r*Math.cos(a),.72+2*r,1.5+r,1,canopy,[-.48,a,.17]);
+      const trunk=limb([[x,y,z],[x+.1,y+h*.5,z],[x+.19,y+h*.95,z+.12]],[.19,.13,.06,.005],7,z);
+      for(let j=0;j<14;j++){
+        const u=j/13,a=j*2.4+z,r=h*(.105-.088*u);
+        const q=1.29+1.55*u,i=Math.floor(q);
+        const base=trunk[i].map((v,k)=>v+(trunk[i+1][k]-v)*(q-i));
+        const tip=[base[0]+r*Math.sin(a),base[1]+r*(u-.42)*.34,base[2]+r*Math.cos(a)];
+        const [inside]=limb([base,tip],[.047-.035*u,.005],3,a);
+        for(let k=0;k<(!low&&j%3!==2?2:1);k++){
+          const p=new T.Vector3(...tip);
+          if(k)p.lerp(new T.Vector3(...inside),.5);
+          const rotation=new T.Euler(-.48+k*.73,a+k*1.28,.17-k*.51);
+          p.add(new T.Vector3(0,0,-camber).applyEuler(rotation));
+          add(spray,['#377352','#618c41','#85a957'][(j+k)%3],p.x,p.y,p.z,
+            .72+2*r,1.5+r,1,canopy,[rotation.x,rotation.y,rotation.z]);
+        }
       }
     }
-    finishWood();
+    finishWood('Palms and evergreens');
     for(let z=26;z>=-97;z-=5.7){
       const x=axis(z)+(rand()-.5)*2.2;
       box('#f7e5ac',axis(z),height(x,z)+.024,z,.085,.009,1.63,lit,[-.059,0,0]);
@@ -929,9 +990,10 @@
         line(pt(k),pt(k+1),.28,cream);
       }
     }
+    const peaks=[];
     for(const s of [-1,1])for(let k=0;k<15;k++){
       const z=41-k*10.9,x=s*(54+rand()*16);
-      add(oval,pick(['#639887','#548d81','#81a075']),x,-11,z,21,17+rand()*18,25);
+      peaks.push({x,z,w:pick([20,21,22]),h:17+rand()*18,d:25});
       if(z< -49){
         const u=s*(25+rand()*7),y=height(u,z)-1,h=7+rand()*7;
         box('#eee1cd',u,y+h/2,z,7,h,8.72);
@@ -1032,16 +1094,22 @@
       bubbles.push({x:x+i%2*.74,z:z+i%2*1.18,phase:next()*tau,r:i%2?.042+next()*.052:.105+next()*.096});
     }
     bud=coastSeed;
-    // Extend the old viaduct into grass headlands. The tram reverses behind the ridge.
+    // Root the distant trees in the triangles used by the harbour reflection.
+    const coast=window.atlasHarbour.headlands(T,level,low,peaks);
+    root.add(coast.mesh);
     for(const s of [-1,1]){
       for(let j=0;j<5;j++){
-        const x=s*(59+j*9),z=-149+Math.sin(j*2)*4,h=11+j*1.15;
-        add(oval,'#849da0',x,pier-4,z,13,h,14);
-        add(oval,j%2?'#97bb69':'#81ac68',x,pier-2.6,z,12.9,h,13.9);
+        const x=s*(59+j*9),z=-149+Math.sin(j*2)*4;
         for(let n=0;n<7;n++){
-          const X=x+(next()-.5)*10,Z=z+(next()-.5)*8,Y=pier+h-3.6;
-          line([X,Y-1,Z],[X,Y+2,Z],.12,wood);
-          for(let f=0;f<4;f++)add(plane,f%2?'#488661':'#96b954',X,Y+1.9+.26*f,Z,3.2,3.6,1,foliage,[.25,f*1.57,.32*f]);
+          const X=x+(next()-.5)*13,Z=z+(next()-.5)*11,Y=coast.height(X,Z);
+          const h=2.2+.63*Math.sin(X+Z*2),crown=Y+h;
+          line([X,Y-.22,Z],[X+.25,crown,Z],.091,wood);
+          for(let f=0;f<3;f++){
+            const a=2.4*f+X;
+            add(leaf,['#326746','#4e7843','#729947'][f],X+.25+.41*Math.cos(a),crown-.25+.4*f,Z+.39*Math.sin(a),
+              1.24,1.16-.1*f,1.32,lit,[.23,a,.18*f]);
+          }
+          add(plane,'#6e9957',X+.25,crown,Z,3.28,3.38,1,foliage,[.18,-s*1.08,.21*Math.sin(Z)]);
         }
       }
     }
@@ -1137,7 +1205,7 @@
     }
     flush(tram);
     root.add(window.atlasHarbour.create(T,{root,tram,sky,sun,fill,mountains,fog:scene.fog,
-      boats,hulls,time:t,level,low}));
+      boats,hulls,coast,time:t,level,low}));
     const wings=new T.InstancedMesh(plane,new T.MeshBasicMaterial({side:T.DoubleSide,color:'#425e76'}),28);
     wings.frustumCulled=false;root.add(wings);
     const petalMap=canvas(64,64,g=>{

@@ -16,8 +16,9 @@ export function hostedLastDay(html){
   hook('for(let U of[25,-32,-84])','if(!day)for(let U of[25,-32,-84])');
   hook('for(let U of[34,27,18,10','if(!day)for(let U of[34,27,18,10');
   hook('for(let U of L){','if(!day)for(let U of L){');
-  // Preserve the scene RNG consumed by the original fronds and evergreen clumps.
-  hook('function C(U,B,Z,le=.5){','function C(U,B,Z,le=.5){if(day){palms.push([U,B,Z,le]);for(let j=0;j<Math.round(7+4*(t.vegetation??1));j++)d();return}');
+  // Keep the medium preset's ten frond samples per palm. The same random
+  // stream also picks the positions and heights of the trees behind the station.
+  hook('function C(U,B,Z,le=.5){','function C(U,B,Z,le=.5){if(day){palms.push([U,B,Z,le]);for(let j=0;j<10;j++)d();return}');
   hook('function q(U,B,Z,le=!1){','function q(U,B,Z,le=!1){if(day){if(le){spires.push([U,B,Z]);for(let j=0;j<30;j++)d()}return}');
   hook('for(let U=0;U<Math.round(25*','if(!day)for(let U=0;U<Math.round(25*');
   hook('for(let U=0;U<9;U++){let B=-90','if(!day)for(let U=0;U<9;U++){let B=-90');
@@ -50,7 +51,7 @@ export function hostedLastDay(html){
     })()`)
     .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.pixelRatio,we("night-setting").hidden=xt!=="night"||!$e.pixelRatio,we("place").textContent=Si[xt].label')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
-    .replace('<script src="./night-haven.js','<script src="./atlas-facades.js?v=1"> </script><script src="./harbour.js?v=1"> </script><script src="./last-day.js?v=10"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./atlas-facades.js?v=1"> </script><script src="./harbour.js?v=1"> </script><script src="./last-day.js?v=12"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }

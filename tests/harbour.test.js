@@ -20,8 +20,9 @@ function fixture(low=false){
   const sky=new T.Mesh(new T.SphereGeometry(),new T.MeshBasicMaterial());
   const boats=[[4.21,-123.64,'#bd5440'],[-11.1,-129,'#429494'],[19,-142,'#d78b50']];
   const hulls=window.atlasHarbour.hulls(T,boats,level,low);
-  root.add(hulls);
-  const water=window.atlasHarbour.create(T,{sky,root,tram,time,low,level,boats,hulls,
+  const coast=window.atlasHarbour.headlands(T,level,low);
+  root.add(hulls,coast.mesh);
+  const water=window.atlasHarbour.create(T,{sky,root,tram,time,low,level,boats,hulls,coast,
     sun:new T.DirectionalLight(),fill:new T.HemisphereLight(),mountains:new T.MeshBasicMaterial()});
   const camera=new T.PerspectiveCamera(67,16/9,.05,360);
   camera.position.set(-4,level+2.29,-131);
@@ -38,8 +39,44 @@ function fixture(low=false){
       assert.equal(this.info.autoReset,false);
     },
   };
-  return {camera,water,time,draws,renderer,photo,hulls,draw:()=>water.onBeforeRender(renderer,null,camera)};
+  return {camera,water,time,draws,renderer,photo,hulls,coast,draw:()=>water.onBeforeRender(renderer,null,camera)};
 }
+
+test('viaduct slopes share their geometry with the reflection, tree roots and optical depths',()=>{
+  for(const low of [true,false]){
+    const {coast,water,draw,draws}=fixture(low);
+    const {mesh,height,bed,projection}=coast,{index,attributes:{position,normal}}=mesh.geometry;
+    assert.ok(index.count/3<=50*14*16,'stay below the original 50 hills');
+    for(let i=0;i<index.count;i+=3){
+      const p=new T.Vector3();
+      for(let j=0;j<3;j++){
+        const k=index.getX(i+j);
+        p.add(new T.Vector3().fromBufferAttribute(position,k));
+        assert.ok(normal.getY(k)>0,'upward normals on both banks');
+      }
+      p.divideScalar(3);
+      assert.ok(Math.abs(height(p.x,p.z)-p.y)<.0001);
+    }
+    for(const sign of [-1,1]){
+      assert.ok(height(sign*46.8,-149)>level+2.5,'no gap under the viaduct');
+      assert.ok(height(sign*58,-149)>level+7,'the train reverses inside the hillside');
+    }
+    assert.equal(water.material.uniforms.bedDepth.value,bed);
+    assert.equal(bed.format,T.RedFormat);
+    const {width:w,height:d,data}=bed.image;
+    for(let k=0;k<data.length;k++){
+      const x=((k%w+.5)/w-projection.z)/projection.x;
+      const z=((Math.floor(k/w)+.5)/d-projection.w)/projection.y;
+      assert.ok(Math.abs(5*data[k]/255-T.MathUtils.clamp(level-height(x,z),0,5))<.01);
+    }
+    draw();
+    const far=draws[0].scene.getObjectByName(mesh.name);
+    assert.equal(far.geometry,mesh.geometry);
+    assert.equal(far.material,mesh.material);
+    let released=0;bed.addEventListener('dispose',()=>released++);
+    water.material.dispose();assert.equal(released,1);
+  }
+});
 
 test('paint seams leave a closed hull at each mooring and the mirror shares the waterline',()=>{
   for(const low of [true,false]){
