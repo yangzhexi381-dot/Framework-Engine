@@ -1,0 +1,44 @@
+name: Four Seasons branch growth evidence
+on:
+  push:
+    branches: [nyquist/fe-tree-evidence]
+permissions:
+  contents: read
+jobs:
+  views:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+      - name: Render the old and new growth at identical viewpoints
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/fe-before" 1ac2b41f05e841f143abb394237384f51a76975c
+          (cd "$RUNNER_TEMP/fe-before" && npm run build:static)
+          npm run build:static
+          python3 -m http.server 8083 --bind 127.0.0.1 --directory "$RUNNER_TEMP/fe-before/dist" > "$RUNNER_TEMP/before.log" 2>&1 &
+          a=$!
+          python3 -m http.server 8084 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/after.log" 2>&1 &
+          b=$!
+          trap 'kill "$a" "$b" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8083/ && curl -fsS -o /dev/null http://127.0.0.1:8084/; then break; fi
+            sleep 1
+          done
+          FE_TREE_OUTPUT="$RUNNER_TEMP/tree-views" node tests/valley-growth-evidence.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: valley-growth-views
+          path: ${{ runner.temp }}/tree-views/
+          if-no-files-found: warn
+          retention-days: 14
