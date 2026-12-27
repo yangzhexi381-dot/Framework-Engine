@@ -84,11 +84,11 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       tri(b,e,c,leafColor,.85);tri(b,c,f,leafColor,1.06);
     }
     for(let tier=0;tier<4;tier++){
-      const y=.55+tier*.105,rad=.12-.018*tier;
+      const y=.53+tier*.112,rad=.19-.027*tier;
       for(let j=0;j<3;j++){
         const a=j*2.094+tier*1.26,dx=Math.cos(a),dz=Math.sin(a),tx=-dz,tz=dx;
-        const b=[.045,y,.02],c=[.045+dx*rad+tx*.035,y+.04,.02+dz*rad+tz*.035];
-        const d=[.045+dx*rad*1.18,y+.064,.02+dz*rad*1.18],e=[.045+dx*rad-tx*.035,y+.04,.02+dz*rad-tz*.035];
+        const b=[.045,y,.02],c=[.045+dx*rad+tx*.052,y+.04,.02+dz*rad+tz*.052];
+        const d=[.045+dx*rad*1.18,y+.064,.02+dz*rad*1.18],e=[.045+dx*rad-tx*.052,y+.04,.02+dz*rad-tz*.052];
         tri(b,c,d,petal,.75+.10*tier);tri(b,d,e,petal,.91+.11*tier);
       }
     }
@@ -442,21 +442,23 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           const color=Math.sin(x*.94+z*.32)+random()<.42?'#bf98ef':'#fffced';
           const near=!!nearGrass&&z> -20&&z<39&&x> -15&&x<41;
           // Keep the original RNG stream and distant silhouette; close
-          // flowers become actual botanical form (one spike for two cards).
+          // flowers become actual botanical form: dense colonies get a second,
+          // shorter rooted stalk within the same triangle and draw budgets.
           for(let j=0;j<2;j++){
             const w=h*(.84+random()*.5),tall=h*(1.03+random()*.69),a=j*1.57+random()*.52;
             if(!near)put(wildflowers,x,y,z,w,tall,a,color);
-            else if(!j){
+            else{
               const slope=Math.hypot(_n(x+.55,z)-y,_n(x,z+.55)-y)/.55;
               const habitat=meadowHabitat(x,z,Mr(x,z).radius,slope);
-              if(habitat.colony<=.25||habitat.soil<=.35)continue;
-              const family=habitat.colony>.41?'#a69ae8':'#f8f4d5';
+              if(habitat.colony<=.19||habitat.soil<=.35||j&&(density<.65||habitat.colony<.47))continue;
+              const family=habitat.colony>.44?'#ad81ef':'#fff0cb';
               if(!flowerMaterials.has(family)){
                 const m=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
                 shadeSpray(m,'flower');
                 flowerMaterials.set(family,m);flowerGeometries.set(m,flowerSpike(r,family));
               }
-              put(flowerMaterials.get(family),x,y-.025,z,w*.82,tall*(.8+.38*habitat.colony),a,0xffffff);
+              put(flowerMaterials.get(family),x+j*Math.cos(a)*h*.35,y-.025,z+j*Math.sin(a)*h*.35,
+                w*(j?.74:1.05),tall*(j?.7:1.04)*(.88+.37*habitat.colony),a,0xffffff);
             }
           }
         }

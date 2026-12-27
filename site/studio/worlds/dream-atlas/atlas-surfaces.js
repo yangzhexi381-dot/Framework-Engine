@@ -16,7 +16,7 @@
     floor:['#807364','#33261d','#cdb695']
   };
   const relief={veneer:.0016,wornOak:.0025,floor:.004,plaster:.003,
-    limestone:.004,terrazzo:.0015,concrete:.007,asphalt:.009};
+    limestone:.004,terrazzo:.0015,concrete:.007,asphalt:.009,warmWall:.0045};
   const layers=new WeakMap();
 
   function tile(T,kind,data,size,format,rx,ry){
@@ -38,7 +38,7 @@
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 
   function create(T,kind,rx,ry,quality){
-    const size=quality==='high'?512:quality==='medium'?256:128;
+    const size=kind==='warmWall'?(quality==='high'?2048:quality==='medium'?1024:512):quality==='high'?512:quality==='medium'?256:128;
     const [base,dark,light]=palette[kind].map(rgb);
     const color=new Uint8Array(size*size*4);
     const detail=size>=256&&relief[kind]?new Uint8Array(size*size*2):null;
@@ -105,6 +105,14 @@
         tone=.09*broad+.08*middle+.08*grain+(terrazzo?.64*chips*Math.sign(fine):.13*fine-.19*vein);
         height=.48+.09*grain+.09*middle+.12*chips-.14*vein;
         rough=.93+.04*middle-(terrazzo?.24*chips:.1*vein);
+      }else if(kind==='warmWall'){
+        // Sun-dried lime plaster: mineral grains, irregular float strokes
+        // and sparse pinholes. Material colours remain supplied by each lot.
+        const stroke=noise(u+.018*middle,v+.012*broad,32,8);
+        const pores=smooth(clamp((-fine-grain-.72)*2.2));
+        tone=.13*broad+.13*stroke+.09*fine+.065*grain-.14*pores;
+        height=.54+.13*stroke+.12*fine+.07*grain-.22*pores;
+        rough=.88+.065*stroke+.045*pores;
       }else{
         // A shallow plaster float, or a lighter wind-scoured field below
         // the valley's vertex colours and its existing relief shader.
@@ -131,6 +139,44 @@
       layers.set(map,{bumpMap:surface,bumpScale:relief[kind],roughnessMap:surface});
     }
     return map;
+  }
+
+  // Apply only to the authored Last Day wall/roof-gable batch. World-space
+  // projection keeps the plaster footprint the same on each building and
+  // avoids stretching a single 256px tile across an entire facade.
+  function worldFacade(T,color,map){
+    const m=new T.MeshStandardMaterial({
+      color,map,side:T.DoubleSide,metalness:0,roughness:1,...layers.get(map)
+    });
+    m.customProgramCacheKey=()=>'fe-last-day-world-plaster-1';
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 plasterWorld;\n'+shader.vertexShader.replace('#include <uv_vertex>',`
+        #include <uv_vertex>
+        mat4 plasterBasis=modelMatrix;
+        #ifdef USE_INSTANCING
+          plasterBasis=plasterBasis*instanceMatrix;
+        #endif
+        plasterWorld=(plasterBasis*vec4(position,1.)).xyz;
+        vec3 plasterN=normalize(mat3(plasterBasis)*normal);
+        vec2 plasterST=abs(plasterN.y)>.7?plasterWorld.xz:
+          vec2(dot(plasterWorld.xz,normalize(vec2(plasterN.z,-plasterN.x))),plasterWorld.y);
+        plasterST*=.5;
+        vMapUv=plasterST;
+        #ifdef USE_BUMPMAP
+          vBumpMapUv=plasterST;
+        #endif
+        #ifdef USE_ROUGHNESSMAP
+          vRoughnessMapUv=plasterST;
+        #endif
+      `);
+      shader.fragmentShader='varying vec3 plasterWorld;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        // Broad uneven weathering, not noise tied to screen pixels.
+        float plasterWear=sin(plasterWorld.x*.39+plasterWorld.z*.31)*sin(plasterWorld.y*.65+plasterWorld.z*.11);
+        diffuseColor.rgb*=1.+.055*plasterWear;
+      `);
+    };
+    return m;
   }
 
   // The top face of a Three box has v=0 at +Z. Bake one non-repeating
@@ -207,5 +253,5 @@
     texture.repeat.set(rx,ry);
     return texture;
   }
-  window.feAtlasSurfaces=Object.freeze({create,archive,school,layers:map=>layers.get(map)});
+  window.feAtlasSurfaces=Object.freeze({create,archive,school,worldFacade,layers:map=>layers.get(map)});
 })();
