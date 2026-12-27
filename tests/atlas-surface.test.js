@@ -52,7 +52,7 @@ function build(search = '') {
   const html = cinemaPage('dream-atlas', hostedWorld('dream-atlas', read('index.html')));
   const start = html.indexOf('<script>/* Three.js MIT License');
   const end = html.indexOf('try{Ft=new Dl', start);
-  const surfaces = html.indexOf('./atlas-surfaces.js?v=1');
+  const surfaces = html.indexOf('./atlas-surfaces.js?v=2');
   assert.ok(surfaces > 0 && start > surfaces && end > start);
   const paint = new Proxy({}, { get: () => () => paint });
   const context = {
@@ -89,4 +89,31 @@ test('the hosted train shares its veneer and the school uses distinct desk and f
   assert.ok(visibility(0, -3.34) < visibility(.95, 5.9), 'aisle is brighter than under the desk');
   assert.equal(atlas(build('?art=depth')('school')).some(m => m.aoMap), false);
   assert.equal(atlas(build('?materials=classic')('school')).length, 0);
+});
+
+test('Last Day plaster uses tiered world-scale PBR layers instead of one stretched wall stamp', () => {
+  const { worldFacade } = window.feAtlasSurfaces;
+  for (const [tier, size] of [['low',512],['medium',1024],['high',2048]]) {
+    const map=create(T,'warmWall',1,1,tier);
+    const {bumpMap,roughnessMap}=layers(map);
+    assert.equal(map.image.width,size);
+    assert.equal(bumpMap.image.width,size);
+    assert.equal(bumpMap,roughnessMap);
+    assert.equal(bumpMap.colorSpace,T.NoColorSpace);
+    assert.equal(map.minFilter,T.LinearMipmapLinearFilter);
+    const m=worldFacade(T,'#e2c6a4',map);
+    assert.ok(m.isMeshStandardMaterial);
+    assert.equal(m.map,map);
+    assert.equal(m.bumpMap,bumpMap);
+    assert.equal(m.roughnessMap,roughnessMap);
+    const shader={vertexShader:'#include <uv_vertex>',fragmentShader:'#include <color_fragment>'};
+    m.onBeforeCompile(shader);
+    assert.ok(shader.vertexShader.includes('plasterBasis*instanceMatrix'));
+    for(const name of ['vMapUv','vBumpMapUv','vRoughnessMapUv']) assert.ok(shader.vertexShader.includes(name+'=plasterST'));
+    assert.ok(shader.fragmentShader.includes('plasterWear'));
+    m.dispose();map.dispose();bumpMap.dispose();
+  }
+  const hosted=hostedWorld('dream-atlas',read('index.html'));
+  assert.ok(hosted.includes('day&&B?.userData?.feLastDayPlaster?feTiles.worldFacade'));
+  assert.ok(hosted.includes('if(day)te.userData.feLastDayPlaster=true'));
 });
