@@ -83,17 +83,68 @@
   }
   // World-scale stone, joinery and glass. The box batches span several city
   // blocks, so compute dimensions per instance, never from the batch bounds.
-  function finishArchitecture(group){
-    const treated=new Set();
+  // One periodic, linear mineral field for every building. R albedo variation,
+  // G microsurface roughness, BA signed height slopes. Physical scale is set in
+  // world metres, independent of the size or rotation of the individual façade.
+  function facadeField(size){
+    if(![512,1024,2048].includes(size))throw Error('Invalid night facade texture size');
+    const random=rng(78231),noise=new Uint8Array(256*256);
+    for(let i=0;i<noise.length;i++)noise[i]=random()*255;
+    const height=new Uint8Array(size*size),data=new Uint8Array(size*size*4);
+    // Precompute interpolation coordinates once per axis and frequency. Row
+    // buffers cap temporary memory and avoid millions of per-texel divisions.
+    function sampler(f){
+      const first=new Uint16Array(size),second=new Uint16Array(size),blend=new Float32Array(size),row=new Float32Array(size);
+      for(let i=0;i<size;i++){
+        const v=i*f/size,k=Math.floor(v),q=v-k;
+        first[i]=k&255;second[i]=((k+1)&(f-1))&255;blend[i]=q*q*(3-2*q);
+      }
+      return y=>{
+        const y0=first[y]*256,y1=second[y]*256,t=blend[y],r=1-t;
+        for(let x=0;x<size;x++){
+          const i=first[x],j=second[x],s=blend[x],p=1-s;
+          row[x]=r*(noise[y0+i]*p+noise[y0+j]*s)+t*(noise[y1+i]*p+noise[y1+j]*s);
+        }
+        return row;
+      };
+    }
+    const broad=sampler(8),pebbles=sampler(64),pores=sampler(256),small=size>=1024?sampler(512):pores;
+    for(let y=0;y<size;y++){
+      const c=broad(y),g=pebbles(y),f=pores(y),m=small(y);
+      for(let x=0;x<size;x++){
+        const i=y*size+x,k=i*4,coarse=c[x],aggregate=g[x],fine=.75*f[x]+.25*m[x];
+        const pore=Math.max(0,(92-fine)*.8);
+        height[i]=Math.round(96+.18*coarse+.27*aggregate+.16*fine-pore*.18);
+        data[k]=Math.round(128+(coarse-128)*.22+(aggregate-128)*.38+(fine-128)*.17);
+        data[k+1]=Math.round(146+aggregate*.24+pore*.32);
+      }
+    }
+    const mask=size-1;
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const i=y*size+x,k=i*4;
+      data[k+2]=Math.max(0,Math.min(255,128+3*(height[y*size+((x+1)&mask)]-height[y*size+((x-1)&mask)])));
+      data[k+3]=Math.max(0,Math.min(255,128+3*(height[((y+1)&mask)*size+x]-height[((y-1)&mask)*size+x])));
+    }
+    return data;
+  }
+  function finishArchitecture(T,group,detail){
+    const treated=new Set(),disposed=new Set();
+    const size=detail<.65?512:detail<.9?1024:2048;
+    const micro=new T.DataTexture(facadeField(size),size,size,T.RGBAFormat);
+    micro.colorSpace=T.NoColorSpace;micro.wrapS=micro.wrapT=T.RepeatWrapping;
+    micro.generateMipmaps=true;micro.minFilter=T.LinearMipmapLinearFilter;micro.magFilter=T.LinearFilter;
+    micro.anisotropy=detail<.65?2:4;micro.needsUpdate=true;
     group.traverse(mesh=>{
       const m=mesh.material;
       if(mesh.geometry?.type!=='BoxGeometry'||!m||treated.has(m)||
         !(m.isMeshBasicMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial))return;
       treated.add(m);
+      m.addEventListener('dispose',()=>{disposed.add(m);if(disposed.size===treated.size)micro.dispose();});
       const before=m.onBeforeCompile,key=m.customProgramCacheKey();
-      m.customProgramCacheKey=()=>key+'-night-stone-1';
+      m.customProgramCacheKey=()=>key+'-night-mineral-2';
       m.onBeforeCompile=function(shader,renderer){
         before.call(this,shader,renderer);
+        shader.uniforms.cityMineral={value:micro};
         const vary='varying vec3 cityWorld,cityFace,citySpan; varying vec2 cityPanel;\n';
         shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
@@ -108,6 +159,7 @@
           cityPanel=vec2(abs(normal.x)>.5?position.z:position.x,position.y)+.5;
         `);
         shader.fragmentShader=vary+`
+          uniform sampler2D cityMineral;
           float cityHash(vec2 v){
             vec3 p=fract(vec3(v.xyx)*vec3(.1031,.103,.0973));
             p+=dot(p,p.yzx+33.33);
@@ -122,9 +174,12 @@
           }
         `+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
+          vec2 cityST=vec2(dot(cityWorld.xz,vec2(cityFace.z,-cityFace.x)),cityWorld.y);
+          vec4 cityMicro=texture2D(cityMineral,cityST*.32);
+          vec2 citySlope=vec2(0.);float cityRough=0.;
           if(abs(cityFace.y)<.1 && citySpan.x>.28 && citySpan.y>.28){
             vec3 eye=normalize(cameraPosition-cityWorld);
-            vec2 st=vec2(dot(cityWorld.xz,vec2(cityFace.z,-cityFace.x)),cityWorld.y);
+            vec2 st=cityST;
             float grazing=pow(clamp(1.-abs(dot(eye,cityFace)),0.,1.),3.);
             float seed=cityHash(floor(vec2(st.x-sign(cityFace.z-cityFace.x)*cityPanel.x*citySpan.x,st.y-cityPanel.y*citySpan.y)*2.+.1));
             float y=cityPanel.y;
@@ -152,19 +207,35 @@
                 vec2 toLamp=vec2(lateral,cityWorld.y-2.03);
                 diffuseColor.rgb+=vec3(.71,.32,.089)*exp(-1.54*length(toLamp*vec2(1.51,1.)));
               }
-              float grain=cityHash(floor(st*96.))-.5;
+              // Material mipmaps preserve texture through movement; no screen-noise hash.
+              float grain=cityMicro.r-.5;
+              citySlope=(cityMicro.ba-.5)*(.65-.42*mortar);
+              cityRough=cityMicro.g-.67;
               float relief=(cityHash(floor(grid))-.5)*.18;
               float ao=smoothstep(0.,.84,min(y,1.-y)*citySpan.y);
               float sky=clamp(.46+.46*cityFace.z-.22*cityFace.x,0.,1.);
-              diffuseColor.rgb*= (.71+.29*ao)*(1.+relief-.34*mortar+
-                .11*grain*(1.-smoothstep(6.,16.,distance(cameraPosition,cityWorld))));
+              float damp=(1.-smoothstep(.16,1.05,y*citySpan.y))*(.7+.3*cityHash(floor(st*vec2(1.5,.6))));
+              diffuseColor.rgb*= (.71+.29*ao)*(1.+relief-.34*mortar+.26*grain-.10*damp);
               diffuseColor.rgb+=vec3(.061,.091,.151)*(.21+sky*.48+.23*grazing)*(.45+.55*ao);
             }
           }
+        `).replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor=clamp(roughnessFactor+cityRough*.45,.045,1.);
+        `).replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          // Height gradient in façade coordinates, corrected for view-space derivatives.
+          vec3 cityDx=dFdx(-vViewPosition),cityDy=dFdy(-vViewPosition);
+          vec3 cityU=cross(cityDy,normal),cityV=cross(normal,cityDx);
+          float cityDet=dot(cityDx,cityU);
+          vec3 cityBump=(cityU*dot(citySlope,dFdx(cityST))+cityV*dot(citySlope,dFdy(cityST)))
+            *sign(cityDet)/max(abs(cityDet),1.e-8);
+          normal=normalize(normal-cityBump*(.18/max(1.,length(cityBump))));
         `);
         if(m.transparent)shader.fragmentShader='#define NIGHT_CLEAR_GLASS\n'+shader.fragmentShader;
       };
     });
+    if(!treated.size)micro.dispose();
   }
   function create(THREE,group,quality) {
     const materials=new Map(),branches=[],leaves=[],treeSolids=[];
@@ -555,7 +626,7 @@
       for(const {light,strength,store:isStore} of lights)light.intensity=strength*(isStore?store:district);
     }
     function finish(){
-      finishArchitecture(group);
+      finishArchitecture(THREE,group,detail);
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
       const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
       const wood=new THREE.InstancedMesh(barkGeo,mat('#514e43'),branches.length);
@@ -598,5 +669,5 @@
     }
     return {avenue,scope,facade,tree,street,expand,finish,updateLight,follow,bounds,get solids(){return [...obstacles,...treeSolids]},blocked,height};
   }
-  window.atlasNightCity=Object.freeze({create,treePlan,eveningLight,homeLight,bounds,obstacles,blocked,height});
+  window.atlasNightCity=Object.freeze({create,treePlan,facadeField,eveningLight,homeLight,bounds,obstacles,blocked,height});
 })();
