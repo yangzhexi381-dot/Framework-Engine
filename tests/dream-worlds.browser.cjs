@@ -228,9 +228,13 @@ async function run() {
             await page.keyboard.up('KeyW');
           }
         }
-        await page.locator('#board-train').click();
-        await page.waitForURL('**/index.html?world=train&from=' + id);
-        await page.locator('#start:enabled').click();
+        // Mirror the outbound route check: commit can precede complete
+        // scene loading on software GPUs. Still require actual train startup,
+        // the world HUD and station state before accepting the round trip.
+        await page.locator('#board-train').click({ noWaitAfter: true });
+        await page.waitForURL('**/index.html?world=train&from=' + id,
+          { waitUntil: 'commit', timeout: 90000 });
+        await page.locator('#start:enabled').click({ timeout: 60000 });
         await world(page, '永光列车');
         await page.locator('#station-toggle').click();
         assert.match(await page.locator('#station-list [data-current=true]').textContent(),

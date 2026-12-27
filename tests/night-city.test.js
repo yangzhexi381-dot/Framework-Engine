@@ -18,7 +18,7 @@ test('night street trees are stable and detail is bounded',()=>{
 });
 test('hosted night art hooks preserve original dream runtime and spawn',()=>{
   const html=hostedAtlas(source);
-  assert.ok(html.includes('src="./night-city.js?v=quays9"'));
+  assert.ok(html.includes('src="./night-city.js?v=quays10"'));
   assert.ok(html.includes('nightCity?.facade(i,'));
   assert.ok(html.includes('nightCity?.street(i);nightCity?.expand(i,G,J);c();nightCity?.finish()'));
   assert.ok(html.includes('for(let Oe=0;Oe<49;Oe++)l()'));
@@ -328,4 +328,17 @@ test('one coplanar river mesh spans the channel and basin with a welded seam',as
   assert.equal(shared,2);
   assert.equal(pos.count,8);
   mesh.dispose();
+});
+
+test('night façades have stable independent linear mineral channels with bounded texture tiers',()=>{
+  const {facadeField}=window.atlasNightCity;
+  const a=facadeField(512),b=facadeField(512);
+  assert.equal(a.length,512*512*4);
+  assert.deepEqual(a,b);
+  const ranges=[new Set(),new Set(),new Set(),new Set()];
+  for(let i=0;i<a.length;i+=4)for(let j=0;j<4;j++)ranges[j].add(a[i+j]);
+  assert.ok(ranges.every(s=>s.size>12));
+  assert.ok(!a.every((value,i)=>i%4!==1||value===a[i-1]));
+  assert.equal(facadeField(1024).length,1024*1024*4);
+  assert.throws(()=>facadeField(123),/texture size/);
 });
