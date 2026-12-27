@@ -370,8 +370,8 @@ test('night canopy has continuous tapered growth and curved near leaf geometry',
    const trunk=plan.branches[1],t=(main.a[1]-trunk.a[1])/(trunk.b[1]-trunk.a[1]);
    assert.ok(dist(main.a,trunk.a.map((v,k)=>v+(trunk.b[k]-v)*t))<1e-10);
  }
- const near=leafGeometry(T,true),far=leafGeometry(T,false);
- assert.equal(far.index.count,12);assert.equal(near.index.count,30);
- assert.ok(near.attributes.position.getZ(8)>0&&near.attributes.position.getZ(9)>0);
- near.dispose();far.dispose();
+ const near=leafGeometry(T,true),high=leafGeometry(T,true,true),far=leafGeometry(T,false);
+ assert.equal(far.index.count,12);assert.equal(near.index.count,12);assert.equal(high.index.count,18);
+ assert.ok(near.attributes.position.getZ(2)>0&&high.attributes.position.getZ(6)>0);
+ near.dispose();high.dispose();far.dispose();
 });

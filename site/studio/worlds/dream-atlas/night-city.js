@@ -38,14 +38,18 @@
 
   // Folded outline, gently swept tip and curved midrib. Only near leaves use
   // the extra vertices; the original four-triangle far proxy stays cheap.
-  function leafGeometry(T,near){
+  function leafGeometry(T,near,high=false){
     const geo=new T.BufferGeometry();
-    if(near){
+    if(near&&high){
+      // Six perimeter triangles share a raised vein; finer tiers retain the
+      // stronger curved outline without multiplying triangles across a town.
       geo.setAttribute('position',new T.Float32BufferAttribute([
-        0,0,0,-.22,.21,0,-.35,.49,-.025,-.22,.77,.015, .035,1,.035,
-        .22,.77,.015,.35,.49,-.025,.22,.21,0,0,.35,.08,.01,.69,.10
+        0,0,0,-.27,.27,0,-.34,.64,-.015,.035,1,.035,.34,.64,-.015,.27,.27,0,.005,.5,.09
       ],3));
-      geo.setIndex([0,1,8,0,8,7,1,2,8,2,9,8,2,3,9,3,4,9,4,5,9,5,6,9,6,8,9,6,7,8]);
+      geo.setIndex([0,1,6,1,2,6,2,3,6,3,4,6,4,5,6,5,0,6]);
+    }else if(near){
+      geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.32,.36,-.015,.006,.54,.095,.32,.45,-.015,.035,1,.035],3));
+      geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
     }else{
       geo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,-.45,.44,0,0,.53,.12,.45,.44,0,0,1,0],3));
       geo.setIndex([0,1,2,0,2,3,1,4,2,2,4,3]);
@@ -709,7 +713,8 @@
     function finish(){
       finishArchitecture(THREE,group,detail);
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
-      const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
+      // Open joints meet overlapping tapered segments; canopy covers terminal cuts.
+      const barkGeo=new THREE.CylinderGeometry(.61,1,1,7,1,true);
       const wood=new THREE.InstancedMesh(barkGeo,mat('#514e43'),branches.length);
       for(let i=0;i<branches.length;i++){
         const {a,b,radius}=branches[i],start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),dir=end.clone().sub(start);
@@ -718,7 +723,7 @@
         obj.scale.set(radius,dir.length(),radius);obj.updateMatrix();wood.setMatrixAt(i,obj.matrix);
       }
       wood.computeBoundingSphere();group.add(wood);
-      const nearGeo=leafGeometry(THREE,true),farGeo=leafGeometry(THREE,false);
+      const nearGeo=leafGeometry(THREE,true,detail>.9),farGeo=leafGeometry(THREE,false);
       // Keep full leaf geometry nearby. Group distant leaves into larger cards
       // with the same overall coverage and use hysteresis at the transition.
       const leafMaterial=new THREE.MeshStandardMaterial({color:'#ffffff',side:THREE.DoubleSide,roughness:.89});
@@ -734,7 +739,7 @@
         for(let i=0;i<items.length;i+=stride){
           const leaf=items[i],scale=leaf.scale*Math.sqrt(stride);
           obj.position.set(...leaf.p);obj.rotation.set(...leaf.rotation);
-          obj.scale.set(scale*(stride===1?1.18:1.08),scale*1.29,scale);obj.updateMatrix();
+          obj.scale.set(scale*(stride===1?1.26:1.08),scale*1.29,scale);obj.updateMatrix();
           mesh.setMatrixAt(i/stride,obj.matrix);mesh.setColorAt(i/stride,dark.clone().lerp(light,leaf.tone));
         }
         mesh.computeBoundingSphere();group.add(mesh);

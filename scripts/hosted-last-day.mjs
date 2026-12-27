@@ -33,7 +33,7 @@ export function hostedLastDay(html){
   hook('Ue(U*6.32,-111.5,.55,15)','Ue(U*6.32,day?-108.8:-111.5,.55,day?12:15)');
   city=city.replaceAll('de(-118,52,','de(day?-116:-118,52,');
   hook('function Oe(U,B){','const coast=day&&day.build(r,e,c,t,{road:Pe,sky:y,sun:h,fill:l,axis:f,blocks:o,lots:L,palms,spires});function Oe(U,B,service,player){coast?.update?.(B,player);');
-  hook('return{height:p,update:Oe','return{pixelRatio:coast?.ratio,resolutionMotion:coast?.motion,blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
+  hook('return{height:p,update:Oe','return{pixelRatio:coast?.ratio,resolutionMotion:coast?.motion,resolutionActive:coast?.resolutionActive,blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
   const ratio='Math.min(devicePixelRatio||1,Ca.ratio)';
   if(html.split(ratio).length!==2)throw Error('Atlas resolution hook changed');
   // Hysteresis keeps brief pauses from repeatedly reallocating the drawing buffer.
@@ -46,7 +46,7 @@ export function hostedLastDay(html){
       const renderer=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):"";
       for(const [id,key] of [["last-day-uhd","fe.lastDay.uhd"],["night-uhd","fe.night.uhd"]]){
         const toggle=we(id);
-        toggle.checked=!/swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer);
+        toggle.checked=window.lastDay?.defaultUhd(renderer,Sr,navigator.deviceMemory)??false;
         try{
           const saved=localStorage.getItem(key);
           if(saved!==null)toggle.checked=saved==="on";
@@ -59,8 +59,9 @@ export function hostedLastDay(html){
     })()`)
     .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.resolutionMotion,we("night-setting").hidden=xt!=="night"||!$e.resolutionMotion,we("place").textContent=Si[xt].label')
     .replace(draw,draw+'$e?.resolutionMotion?.(Ie,hn||En,Ug);')
+    .replace('draws:feFilmDraws','draws:feFilmDraws,resolutionActive:$e.resolutionActive?.()??null')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
-    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=10"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=11"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }
