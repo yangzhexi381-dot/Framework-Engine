@@ -28,15 +28,18 @@
     }
     return contexts.get(renderer);
   }
-  function ratio(renderer,w,h,base,low=false,landing){
+  function ratio(renderer,w,h,base,low=false,landing,sceneUhd=false){
     const ctx=context(renderer),peak=fit(w,h,ctx.limit);
-    const locked=enabled||base>=peak;
-    let full=locked?peak:base;
-    if(!locked&&!ctx.soft&&!low&&base>=1){
+    // A native 4K viewport can also reach the limit in Auto. Only an
+    // explicit UHD request should bypass the arrival and frame-time caps.
+    ctx.sceneUhd=sceneUhd;
+    const locked=enabled||sceneUhd;
+    let full=locked?peak:Math.min(peak,base);
+    if(!locked&&!ctx.soft&&!low&&base>=1&&base<peak){
       const budget=(navigator.deviceMemory||8)<=4?2700000:6000000;
       full=Math.min(peak,Math.max(base,Math.min(devicePixelRatio||1,Math.sqrt(budget/(w*h)))));
     }
-    if(landing&&!enabled)full=landing.cap(full,w,h);
+    if(landing&&!locked)full=landing.cap(full,w,h);
     // Attachment formats use the nominal resolution. Reducing the buffer
     // under load must never promote it to a more expensive sample count.
     ctx.nominalPixels=Math.floor(w*full)*Math.floor(h*full);
@@ -140,7 +143,7 @@
   }
   function finish(T,renderer,scene,id,resize){
     const ctx=context(renderer);
-    if(resize&&!enabled&&!ctx.soft&&adapt(ctx,performance.now()))resize();
+    if(resize&&!enabled&&!ctx.sceneUhd&&!ctx.soft&&adapt(ctx,performance.now()))resize();
     const profile=id+(enabled?"-uhd":"-auto");
     if(ctx.seen.get(scene)===profile)return;
     ctx.seen.set(scene,profile);

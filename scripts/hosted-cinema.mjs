@@ -44,7 +44,10 @@ export function cinemaPage(id,html){
   const landing=base.startsWith('feLanding.cap(');
   if(landing&&!base.endsWith(','+dims+')'))throw Error('Unexpected arrival viewport in '+id);
   const request=landing?base.slice('feLanding.cap('.length,-dims.length-2):base;
-  const size='feCinema.ratio('+renderer+','+dims+','+request+','+low+(landing?',feLanding':'')+')';
+  // Only the active film scene can request UHD. The other checkbox can
+  // remain checked while moving between the atlas and its walking routes.
+  const sceneUhd=atlas&&landing?',!!$e?.pixelRatio&&(xt==="city"?we("last-day-uhd").checked:xt==="night"&&we("night-uhd").checked)':'';
+  const size='feCinema.ratio('+renderer+','+dims+','+request+','+low+(landing?',feLanding':'')+sceneUhd+')';
   hook(start+base+end,start+size+end);
   if(atlas){
     html=html.replace(/(\b(?:floors|railcraft|night-sky|night-haven|valley|last-day)\.js\?v=[\w-]+)/g,"$1&light=2");

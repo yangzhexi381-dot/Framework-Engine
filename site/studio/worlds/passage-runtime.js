@@ -60,7 +60,9 @@
         const elapsed=ms-previous;previous=ms;
         if(elapsed<=0||elapsed>500){frames=good=slow=0;return;}
         frames++;
-        good=elapsed<=32?good+1:0;
+        // A 30 Hz WebView presents every 33.33 ms. Allow a little timer
+        // jitter, while staying below the shared scaler's 38 ms slow frame.
+        good=elapsed<=35?good+1:0;
         slow=elapsed>65?slow+1:0;
         if(good>=55&&frames>=72&&tier<2){tier++;frames=good=slow=0;resize();}
         else if(slow>=5&&tier>0){tier--;frames=good=slow=0;resize();}

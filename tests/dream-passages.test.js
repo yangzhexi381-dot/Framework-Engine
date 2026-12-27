@@ -54,6 +54,21 @@ test('arrival starts with a small buffer, sharpens only with headroom, and backs
   assert.equal(a.landing('city','?passage-arrival=river').cap(2,390,844),2);
 });
 
+test('a 30 Hz touch arrival can recover detail and still retreats under sustained load',()=>{
+  for(const [id,{pair}] of Object.entries(a.endpoints)){
+    const landing=a.landing(id,'?passage-arrival='+pair);
+    let ms=0;
+    const changes=[],cap=()=>landing.cap(2,390,760);
+    const frame=dt=>landing.frame(ms+=dt,()=>changes.push(cap()));
+    for(let i=0;i<180;i++)frame(42);
+    assert.equal(cap(),1);
+    for(let i=0;i<150;i++)frame(1000/30+(i%2?1:-1));
+    assert.deepEqual(changes,[1.3,2],id);
+    for(let i=0;i<10;i++)frame(70);
+    assert.deepEqual(changes,[1.3,2,1.3,1],id);
+  }
+});
+
 test('stick recovers after lost release, tracks only its finger and stops when hidden',()=>{
   const handlers=new Map();
   const listen=(type,fn)=>handlers.set(type,fn);

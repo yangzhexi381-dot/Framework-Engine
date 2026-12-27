@@ -40,7 +40,7 @@ test('every registered Atlas and Studio renderer has a resolution and material h
     const path='studio/worlds/'+id+'/';
     const html=cinemaPage(id,hostedWorld(id,read(path+'index.html')));
     assert.match(html,/setPixelRatio\(feCinema\.ratio/);
-    assert.match(html,/==="low",feLanding\)\)/);
+    assert.match(html,/==="low",feLanding[,)]/);
     assert.match(html,/feCinema\.finish\(/);
     if(id==='dream-atlas')assert.match(html,/feCinema\.target\(Cu,Ft\)/);
     else{
@@ -192,4 +192,42 @@ test('city and night UHD defaults respect touch, memory and saved preferences',(
   assert.deepEqual(initial(true,4,'on'),[true,true]);
   assert.deepEqual(initial(false,8,'off'),[false,false]);
   assert.deepEqual(initial(true,4,'off',true),[true,true]);
+});
+
+test('the active city or night UHD setting survives arrival while Auto retains its thermal limit',()=>{
+  const html=cinemaPage('dream-atlas',hostedWorld('dream-atlas',read('studio/worlds/dream-atlas/index.html')));
+  const size=new Script(html.match(/Ft\.setPixelRatio\((feCinema\.ratio\(.+?\))\),Ft\.setSize/)[1]);
+  const window={};window.parent=window;
+  let now=0;
+  const env={window,location:new URL('https://example.test'),URL,URLSearchParams,
+    document:{currentScript:{src:'https://example.test/passage-runtime.js'}},
+    navigator:{maxTouchPoints:1,deviceMemory:4},devicePixelRatio:2,performance:{now:()=>now}};
+  runInNewContext(read('studio/worlds/passage-runtime.js'),env);
+  runInNewContext(read('cinema.js'),env);
+  const {feCinema,fePassage}=window;
+  const Ft={capabilities:{maxTextureSize:8192},getContext:()=>({
+    MAX_VIEWPORT_DIMS:1,getParameter:k=>k===1?[8192,8192]:8192,getExtension:()=>null
+  })};
+  const scene={traverse(){}},T={Color:class {}};
+  for(const [id,setting] of [['city','last-day-uhd'],['night','night-uhd']]){
+    const feLanding=fePassage.landing(id,'?passage-arrival='+fePassage.endpoints[id].pair);
+    const sample=(checked,xt=id)=>size.runInNewContext({...env,Ft,feLanding,feCinema,
+      ds:'low',xt,r:390,e:760,Ca:{ratio:1},$e:{pixelRatio:()=>2},we:key=>({checked:key===checked})});
+    assert.equal(sample(),1);
+    assert.equal(sample(setting,'fields'),1);
+    assert.equal(sample(setting,id==='city'?'night':'city'),1);
+    assert.equal(sample(setting),feCinema.fit(390,760));
+    for(let i=0;i<90;i++){
+      now+=42;
+      feCinema.finish(T,Ft,scene,id,()=>assert.fail('scene UHD must not trigger thermal resizes'));
+    }
+    assert.equal(sample(),1);
+  }
+  const native=()=>feCinema.ratio(Ft,3840,2160,1);
+  assert.equal(native(),1);
+  for(let i=0;i<=36;i++){
+    now+=42;
+    feCinema.finish(T,Ft,scene,'city',native);
+  }
+  assert.equal(native(),.85,'reaching the hardware limit in Auto does not lock UHD');
 });
