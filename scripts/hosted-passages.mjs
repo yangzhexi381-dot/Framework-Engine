@@ -10,7 +10,7 @@ export function hostedPassages(id,html){
     // Honor the offline world's inline-only CSP in the hosted build as well.
     const runtime=readFileSync(new URL('../site/studio/worlds/passage-runtime.js',import.meta.url),'utf8');
     patch('</head>','<script>'+runtime+'</script></head>');
-  }else patch('</head>','<script src="../passage-runtime.js?v=4"></script></head>');
+  }else patch('</head>','<script src="../passage-runtime.js?v=5"></script></head>');
   if(id==='dream-atlas'){
     patch('$e=Si[xt].build(Cu,cs,Ca),$e.solids', '$e=Si[xt].build(Cu,cs,Ca),$e.passage=window.fePassage.crossing(xt,()=>{ci();window.fePassage.leave(xt)}),$e.passage&&window.fePassage.build(Cu,cs,xt,$e.height),$e.solids');
     patch('function Ug(){', 'let feLanding;function Ug(){');
@@ -33,13 +33,13 @@ export function hostedPassages(id,html){
     patch('places:()=>({portals:$e.portals',
       'walkPassageSteps:()=>{for(let i=0;i<80;i++)if(feWalkFrame({forward:1,side:0},.05))return true;return false},places:()=>({portals:$e.portals');
   }else if(id==='last-summer'){
-    patch('function kM(){','function kM(){const feMotion=window.fePassage.motion(),feCross=window.fePassage.crossing("last-summer"),feLanding=window.fePassage.landing("last-summer", window.parent!==window?parent.location.search:location.search);');
-    patch('s.setPixelRatio(j),s.setSize(M,B,!1)', 's.setPixelRatio(feLanding.cap(window.fePassage.density(M,B,window.devicePixelRatio||1,_.quality,j,feMotion.active),M,B)),s.setSize(M,B,!1)');
+    patch('function kM(){','function kM(){const feCross=window.fePassage.crossing("last-summer"),feLanding=window.fePassage.landing("last-summer", window.parent!==window?parent.location.search:location.search);');
+    patch('s.setPixelRatio(j),s.setSize(M,B,!1)', 's.setPixelRatio(feLanding.cap(window.fePassage.density(M,B,window.devicePixelRatio||1,_.quality,j),M,B)),s.setSize(M,B,!1)');
     patch('st(0,!0),mp||ie("explore").focus', `st(0,!0),(()=>{
       const spot=window.fePassage.arrival("last-summer",wbsEmbedded?parent.location.search:location.search);
       if(spot){const yy=Nt(spot.x,spot.z)+1.65;mt(spot.x,yy,spot.z,[spot.x-6,yy,spot.z],e.aspect<1?64:53);ae("潮汐栈道");}
     })(),mp||ie("explore").focus`);
-    patch('a.reflectEnvironment(e),s.render(t,e)', 'a.reflectEnvironment(e),feLanding.frame(performance.now(),Lt),feMotion.update(e,Lt),feCross(e.position.x,e.position.z,_.entered&&_.mode==="explore"&&Math.abs(e.position.y-Nt(e.position.x,e.position.z)-1.65)<.42),s.render(t,e)');
+    patch('a.reflectEnvironment(e),s.render(t,e)', 'a.reflectEnvironment(e),feLanding.frame(performance.now(),Lt),feCross(e.position.x,e.position.z,_.entered&&_.mode==="explore"&&Math.abs(e.position.y-Nt(e.position.x,e.position.z)-1.65)<.42),s.render(t,e)');
     patch('Q.addEventListener("pointerdown",M=>{d.id===null&&(d.id=M.pointerId,Q.setPointerCapture(M.pointerId),ct(M),M.preventDefault())}),Q.addEventListener("pointermove",M=>{M.pointerId===d.id&&ct(M)});for(let M of["pointerup","pointercancel","lostpointercapture"])Q.addEventListener(M,B=>{B.pointerId===d.id&&Pt()});',
       'window.fePassage.bindStick(Q,d,ct,Pt);');
     patch('Ot(0);\nwbsStart();', 'Ot(0);\nwindow.fePassage.build(Zu,t,"last-summer",Nt);\nwbsStart();\nif(!wbsEmbedded&&window.fePassage.arrival("last-summer"))D();');
@@ -47,8 +47,8 @@ export function hostedPassages(id,html){
     patch('function wbsDispose() {','function wbsDispose() {feRemoveControls?.();');
     patch("window.addEventListener('pagehide', () => { wbsDispose(); }, { once: true });",
       "window.addEventListener('pagehide', event => { if(!event.persisted)wbsDispose(); });");
-    patch('function L1(){','function L1(){let feRemoveControls;const feMotion=window.fePassage.motion(),feCross=window.fePassage.crossing("two-seventeen"),feLanding=window.fePassage.landing("two-seventeen", window.parent!==window?parent.location.search:location.search);');
-    patch('t.setPixelRatio(Math.min(K,Math.sqrt(He/(innerWidth*innerHeight))))', 't.setPixelRatio(feLanding.cap(window.fePassage.density(innerWidth,innerHeight,window.devicePixelRatio||1,X.quality,Math.min(K,Math.sqrt(He/(innerWidth*innerHeight))),feMotion.active),innerWidth,innerHeight))');
+    patch('function L1(){','function L1(){let feRemoveControls;const feCross=window.fePassage.crossing("two-seventeen"),feLanding=window.fePassage.landing("two-seventeen", window.parent!==window?parent.location.search:location.search);');
+    patch('t.setPixelRatio(Math.min(K,Math.sqrt(He/(innerWidth*innerHeight))))', 't.setPixelRatio(feLanding.cap(window.fePassage.density(innerWidth,innerHeight,window.devicePixelRatio||1,X.quality,Math.min(K,Math.sqrt(He/(innerWidth*innerHeight)))),innerWidth,innerHeight))');
     patch('v.clear();let J=Qm', 'v.clear();window.fePassage.build(zl,n,"two-seventeen",()=>.1);let J=Qm');
     patch('@media (pointer:coarse){body.playing', '@media (pointer:coarse),(any-pointer:coarse){body.playing');
     patch('  $e(false);\n  window.addEventListener(\'message\', wbsOnParentMessage);', `  const feArrived=window.fePassage.arrival("two-seventeen",parent.location.search);
@@ -69,7 +69,7 @@ export function hostedPassages(id,html){
 function ds(K){`);
     patch('On.onpointerdown=K=>{ee.id===null&&(ee.id=K.pointerId,On.setPointerCapture(K.pointerId),us(K))},On.onpointermove=us,On.onpointerup=On.onpointercancel=On.onlostpointercapture=K=>{K.pointerId===ee.id&&(ee.id=null,H.x=H.y=0,Ke("thumb").style.transform="")},',
       'window.fePassage.bindStick(On,ee,us,()=>{H.x=H.y=0;Ke("thumb").style.transform=""}),');
-    patch('t.info.reset(),t.render(n,i)', 'feLanding.frame(performance.now(),F),feMotion.update(i,F),feCross(i.position.x,i.position.z,Fe==="explore"&&!Qe&&i.position.y<2.25),t.info.reset(),t.render(n,i)');
+    patch('t.info.reset(),t.render(n,i)', 'feLanding.frame(performance.now(),F),feCross(i.position.x,i.position.z,Fe==="explore"&&!Qe&&i.position.y<2.25),t.info.reset(),t.render(n,i)');
   }
   return html;
 }

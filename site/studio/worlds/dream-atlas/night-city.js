@@ -83,7 +83,10 @@
   }
   // World-scale stone, joinery and glass. The box batches span several city
   // blocks, so compute dimensions per instance, never from the batch bounds.
-  function finishArchitecture(group){
+  function finishArchitecture(THREE,group,detail){
+    const facade=window.atlasFacades;
+    if(!facade)return;
+    const mineral=facade.mineral(THREE,detail);
     const treated=new Set();
     group.traverse(mesh=>{
       const m=mesh.material;
@@ -91,10 +94,13 @@
         !(m.isMeshBasicMaterial||m.isMeshStandardMaterial||m.isMeshLambertMaterial))return;
       treated.add(m);
       const before=m.onBeforeCompile,key=m.customProgramCacheKey();
-      m.customProgramCacheKey=()=>key+'-night-stone-1';
+      // Keep an enumerable reference for Atlas' per-scene texture disposal.
+      m.facadeMineral=mineral;
+      m.customProgramCacheKey=()=>key+'-night-stone-2-'+Number(m.transparent);
       m.onBeforeCompile=function(shader,renderer){
         before.call(this,shader,renderer);
-        const vary='varying vec3 cityWorld,cityFace,citySpan; varying vec2 cityPanel;\n';
+        shader.uniforms.cityMineral={value:mineral};
+        const vary='varying vec3 cityWorld,cityFace,citySpan; varying vec2 cityPanel,cityLot;\n';
         shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
           mat4 cityBasis=modelMatrix;
@@ -106,34 +112,28 @@
           vec3 sizes=vec3(length(cityBasis[0].xyz),length(cityBasis[1].xyz),length(cityBasis[2].xyz));
           citySpan=abs(normal.x)>.5?sizes.zyx:sizes;
           cityPanel=vec2(abs(normal.x)>.5?position.z:position.x,position.y)+.5;
+          // Anchor the curtain phase and masonry district to the instance
+          // centre. A rotated window must not change pattern across its face.
+          cityLot=vec2(fract(dot(cityBasis[3].xyz,vec3(.75488,.313,.56984))),cityBasis[3].z);
         `);
-        shader.fragmentShader=vary+`
-          float cityHash(vec2 v){
-            vec3 p=fract(vec3(v.xyx)*vec3(.1031,.103,.0973));
-            p+=dot(p,p.yzx+33.33);
-            return fract((p.x+p.y)*p.z);
-          }
-          float jointLine(vec2 uv,vec2 width){
-            vec2 pixel=max(fwidth(uv),vec2(.001));
-            vec2 edge=abs(fract(uv+.5)-.5);
-            vec2 seam=(1.-smoothstep(width-pixel*.65,width+pixel*.65,edge))*
-                      min(vec2(1.),width*2./pixel);
-            return max(seam.x,seam.y);
-          }
+        shader.fragmentShader=vary+facade.masonry+`
+          uniform sampler2D cityMineral;
         `+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
+          vec3 cityRelief=vec3(0.);
           if(abs(cityFace.y)<.1 && citySpan.x>.28 && citySpan.y>.28){
             vec3 eye=normalize(cameraPosition-cityWorld);
             vec2 st=vec2(dot(cityWorld.xz,vec2(cityFace.z,-cityFace.x)),cityWorld.y);
             float grazing=pow(clamp(1.-abs(dot(eye,cityFace)),0.,1.),3.);
-            float seed=cityHash(floor(vec2(st.x-sign(cityFace.z-cityFace.x)*cityPanel.x*citySpan.x,st.y-cityPanel.y*citySpan.y)*2.+.1));
             float y=cityPanel.y;
             if(citySpan.z<.075 && citySpan.y>.47 && citySpan.x>.4){
               // View-dependent sky rim, recessed edges, curtains and interior light falloff.
               vec2 frame=min(cityPanel,1.-cityPanel)*citySpan.xy;
               float inset=smoothstep(0.,.08,min(frame.x,frame.y));
-              float curtain=sin(47.*cityPanel.x+seed*4.);
-              float valance=smoothstep(.19,.25,abs(cityPanel.x-.5));
+              float parallax=dot(eye.xz,vec2(cityFace.z,-cityFace.x))/max(.24,abs(dot(eye,cityFace)));
+              float fabric=cityPanel.x+parallax*.036/max(.5,citySpan.x);
+              float curtain=sin(47.*fabric+cityLot.x*4.)*(1.-smoothstep(.032,.074,fwidth(fabric)));
+              float valance=smoothstep(.19,.25,abs(fabric-.5));
               diffuseColor.rgb*=mix(.56,1.,inset)*(.82+.24*y-valance*(.15+.095*curtain));
               vec3 ray=reflect(-eye,cityFace);
               float strip=pow(max(0.,1.-abs(ray.y+.065)*4.),4.);
@@ -141,26 +141,32 @@
               #ifdef NIGHT_CLEAR_GLASS
                 diffuseColor.a=min(.57,diffuseColor.a+.3*grazing+.08*strip);
               #endif
-            }else if(citySpan.x>1.35 && citySpan.y>1.2){
-              bool brick=cityWorld.z> -88.||cityWorld.z< -157.;
+            }else if(citySpan.x>1.35 && citySpan.y>1.2 && citySpan.z>.1){
+              bool brick=cityLot.y> -88.||cityLot.y< -157.;
               vec2 cell=st/(brick?vec2(.46,.194):vec2(1.25,.61));
-              vec2 grid=cell;
-              if(brick)grid.x+=.5*mod(floor(grid.y),2.);
-              float mortar=jointLine(grid,brick?vec2(.013,.029):vec2(.006,.012));
+              vec4 course=atlasCourse(cell,fwidth(cell),brick?vec2(.013,.029):vec2(.006,.012),brick?.5:0.);
+              vec4 stone=texture2D(cityMineral,st*.46);
+              float wet=1.-smoothstep(.03,1.08,cityWorld.y+.45*(stone.a-.5));
+              cityRelief.xy=course.xy+.49*(stone.rg-.5);
+              cityRelief.z=.21*(stone.a-.5)+.1*course.w-.23*wet;
               if(cityWorld.z> -88. && abs(cityFace.x)>.9 && abs(cityWorld.x)<13.){
                 float lateral=citySpan.x*(1.-cityPanel.x)-.62;
                 vec2 toLamp=vec2(lateral,cityWorld.y-2.03);
                 diffuseColor.rgb+=vec3(.71,.32,.089)*exp(-1.54*length(toLamp*vec2(1.51,1.)));
               }
-              float grain=cityHash(floor(st*96.))-.5;
-              float relief=(cityHash(floor(grid))-.5)*.18;
               float ao=smoothstep(0.,.84,min(y,1.-y)*citySpan.y);
               float sky=clamp(.46+.46*cityFace.z-.22*cityFace.x,0.,1.);
-              diffuseColor.rgb*= (.71+.29*ao)*(1.+relief-.34*mortar+
-                .11*grain*(1.-smoothstep(6.,16.,distance(cameraPosition,cityWorld))));
               diffuseColor.rgb+=vec3(.061,.091,.151)*(.21+sky*.48+.23*grazing)*(.45+.55*ao);
+              diffuseColor.rgb*=(.73+.27*ao)*course.z*(1.+.51*(stone.b-.5)-.23*wet);
             }
           }
+        `).replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          roughnessFactor=clamp(roughnessFactor+cityRelief.z,.04,1.);
+        `).replace('#include <normal_fragment_maps>',`
+          #include <normal_fragment_maps>
+          vec3 citySlope=vec3(cityFace.z*cityRelief.x,cityRelief.y,-cityFace.x*cityRelief.x);
+          normal=normalize(normal+mat3(viewMatrix)*citySlope);
         `);
         if(m.transparent)shader.fragmentShader='#define NIGHT_CLEAR_GLASS\n'+shader.fragmentShader;
       };
@@ -555,7 +561,7 @@
       for(const {light,strength,store:isStore} of lights)light.intensity=strength*(isStore?store:district);
     }
     function finish(){
-      finishArchitecture(group);
+      finishArchitecture(THREE,group,detail);
       const up=new THREE.Vector3(0,1,0),obj=new THREE.Object3D();
       const barkGeo=new THREE.CylinderGeometry(.61,1,1,8);
       const wood=new THREE.InstancedMesh(barkGeo,mat('#514e43'),branches.length);

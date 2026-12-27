@@ -47,3 +47,33 @@ test('Atlas respects colour and depth sample counts and the automatic memory bud
   assert.deepEqual(setup({ floating: false }).resize(1280, 720), [T.UnsignedByteType, 4]);
   assert.deepEqual(setup({ floating: false, unsupported: 2 }).resize(1280, 720), [T.UnsignedByteType, 0]);
 });
+
+test('downscaling a slow frame cannot promote it to 4x MSAA or HDR',()=>{
+  let now=0;
+  const window={};window.parent=window;
+  const env={window,navigator:{deviceMemory:8},location:{search:''},URLSearchParams,
+    performance:{now:()=>now},devicePixelRatio:1};
+  runInNewContext(readFileSync(new URL('../site/cinema.js',import.meta.url),'utf8'),env);
+  runInNewContext(script,env);
+  for(const [w,h,type] of [[2160,1200,T.HalfFloatType],[3360,1920,T.UnsignedByteType]]){
+    const renderer={capabilities:{maxTextureSize:8192},getContext:()=>({
+      MAX_VIEWPORT_DIMS:1,getParameter:k=>k===1?[8192,8192]:8192,
+      getExtension:key=>key==='EXT_color_buffer_float',getInternalformatParameter:()=>[4]
+    })};
+    const target=new T.WebGLRenderTarget(1,1),scene=new T.Scene();
+    const resize=()=>{
+      const ratio=window.feCinema.ratio(renderer,w,h,1);
+      const size={x:Math.floor(w*ratio),y:Math.floor(h*ratio)};
+      window.feAtlasOptics.resize(T,renderer,target,size,'high',false);
+      assert.equal(target.samples,0);
+      assert.equal(target.texture.type,type);
+    };
+    resize();
+    for(let i=0;i<=36;i++){
+      now+=42;
+      window.feCinema.finish(T,renderer,scene,'fields',resize);
+    }
+    assert.equal(target.width,Math.floor(w*.85));
+    target.dispose();
+  }
+});

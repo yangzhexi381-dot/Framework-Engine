@@ -123,13 +123,25 @@ function filmRuntime() {
   }
   function feFilmWindow(r){
     // Translucent shade / interrupted reflections, with no photo or text asset.
-    return kn(r,80,112,(c,w,h)=>{
+    return kn(r,320,448,(c)=>{
+      const w=80,h=112;c.scale(4,4);
       const g=c.createLinearGradient(0,0,w,h);
       g.addColorStop(0,'#faf6e8');g.addColorStop(.49,'#d5cabe');g.addColorStop(1,'#8c8177');
       c.fillStyle=g;c.fillRect(0,0,w,h);
       c.fillStyle='rgba(54,47,53,.30)';c.fillRect(w*.47,0,w*.061,h);c.fillRect(0,h*.57,w,h*.035);
       c.fillStyle='rgba(87,76,66,.26)';c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(w*.12,h*.57,w*.21,h);c.lineTo(0,h);c.fill();
-      c.fillStyle='rgba(255,243,218,.22)';c.fillRect(w*.52,0,2,h);
+      // Fold shadows and reflected frame light are baked into the mip chain.
+      for(let x=0;x<w;x+=.5){
+        const pleat=Math.cos(.83*x+.47*Math.sin(x*.32));
+        c.fillStyle=pleat>0?'#fff4d7':'#45332d';
+        c.globalAlpha=Math.abs(pleat)*.12*(x<w*.45?1:.54);
+        c.fillRect(x,0,.5,h);
+      }
+      c.globalAlpha=1;
+      c.fillStyle='rgba(255,243,218,.32)';c.fillRect(w*.531,0,.68,h);
+      c.fillRect(0,h*.607,w,.75);
+      c.fillStyle='rgba(59,39,45,.24)';c.fillRect(w*.45,0,1.5,h);
+      c.fillRect(0,h*.56,w,1.4);
     });
   }
   function feFilmMask(r){

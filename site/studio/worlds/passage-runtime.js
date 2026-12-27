@@ -39,27 +39,10 @@
     if(parent!==window)parent.postMessage({channel:'fe-dream-passage',id},location.origin);
     else location.assign(url.href);
   }
-  const tiers={
-    low:[[2,1400000],[1.25,760000]],
-    balanced:[[2.25,2400000],[1.65,1500000]],
-    high:[[2.5,4000000],[1.95,2300000]],
-  };
-  function density(w,h,dpr,quality,old,moving){
-    const [max,pixels]=(tiers[quality]??tiers.balanced)[moving?1:0];
+  const tiers={low:[2,1400000],balanced:[2.25,2400000],high:[2.5,4000000]};
+  function density(w,h,dpr,quality,old){
+    const [max,pixels]=tiers[quality]??tiers.balanced;
     return Math.max(old,Math.min(dpr,max,Math.sqrt(pixels/(w*h))));
-  }
-  function motion(){
-    let previous=null,until=0,active=false;
-    return {get active(){return active;}, update(camera,resize,now=performance.now()){
-      const state=[camera.position.x,camera.position.y,camera.position.z,camera.quaternion.x,camera.quaternion.y,camera.quaternion.z,camera.quaternion.w];
-      if(previous){
-        const shift=Math.hypot(state[0]-previous[0],state[1]-previous[1],state[2]-previous[2]);
-        const alignment=state.slice(3).reduce((s,v,i)=>s+v*previous[i+3],0);
-        if(shift>.012||1-Math.abs(alignment)>0.000006)until=now+420;
-      }
-      previous=state;
-      const next=now<until;if(next!==active){active=next;resize();}
-    }};
   }
   // On arrival a WebView may still be reclaiming the previous scene's GPU
   // allocations. Start lean, then raise the cap only after sustained headroom.
@@ -246,5 +229,5 @@
       batch.computeBoundingSphere();group.add(batch);
     }
   }
-  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,motion,landing,capture,bindStick,riverControls,crossing,build});
+  window.fePassage=Object.freeze({endpoints,pairs,size,arrival,corridor,world,leave,density,landing,capture,bindStick,riverControls,crossing,build});
 })();

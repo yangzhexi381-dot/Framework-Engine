@@ -1,4 +1,4 @@
-import '../../../cinema.js?v=3';
+import '../../../cinema.js?v=4';
 import { plantGrove } from './grove.js?v=grove1';
 import { buildPlatform } from './platform-art.js?v=cinema-art-2';
 import * as T from '../../../between/vendor/three.module.min.js';
@@ -210,16 +210,9 @@ export function mountGateway(canvas, worlds) {
   const controls=new Map([['KeyW','forward'],['ArrowUp','forward'],['KeyA','left'],['ArrowLeft','left'],['KeyS','back'],['ArrowDown','back'],['KeyD','right'],['ArrowRight','right']]);
   function reset(){ x=0;z=14;yaw=0;pitch=-.035;pressed.clear();dirty=true; }
   function closest(){let best=3.65, result=null;for(const g of gates){const d=Math.hypot(g.x-x,g.z-z);if(d<best){best=d;result=g.w;}}return result;}
-  let fullRatio=1,moving=false;
   function tick(ms){
     const dt=Math.min(.20,(ms-(last||ms))/1000);last=ms;
     if(canvas.hidden)return;
-    const motion=active && (pressed.size>0 || !!drag);
-    if(moving!==motion){
-      moving=motion;
-      renderer.setPixelRatio(moving&&!feCinema.enabled?Math.min(fullRatio,1,Math.sqrt(480000/(view.clientWidth*view.clientHeight))):fullRatio);
-      dirty=true;
-    }
     if(active && !dirty && !pressed.size){requestAnimationFrame(tick);return;}
     if(active){
       const f=Number(pressed.has('forward'))-Number(pressed.has('back'));
@@ -235,14 +228,14 @@ export function mountGateway(canvas, worlds) {
       camera.lookAt(portrait?-2.7:-3.8,portrait?4.4:2.85,-17);
     }
     backdrop.position.copy(camera.position);
-    feCinema.finish(T,renderer,scene,'valley');
+    feCinema.finish(T,renderer,scene,'valley',resize);
     renderer.render(scene,camera);dirty=false;
     if(active)requestAnimationFrame(tick);
   }
   function resize(){
     const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;
-    fullRatio=feCinema.ratio(renderer,w,h,Math.min(devicePixelRatio,2.5,Math.sqrt(2600000/(w*h)),2560/Math.max(w,h)));
-    moving=false;renderer.setPixelRatio(fullRatio);
+    const fullRatio=feCinema.ratio(renderer,w,h,Math.min(devicePixelRatio,2.5,Math.sqrt(2600000/(w*h)),2560/Math.max(w,h)));
+    renderer.setPixelRatio(fullRatio);
     renderer.setSize(w,h,false);dirty=true;camera.aspect=w/h;camera.fov=camera.aspect<.75?70:59;camera.updateProjectionMatrix();
     invalidate();
   }

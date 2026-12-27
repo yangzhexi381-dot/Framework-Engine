@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {runInNewContext} from 'node:vm';
+import {runInNewContext, Script} from 'node:vm';
 import {cinemaPage} from '../scripts/hosted-cinema.mjs';
 import {hostedWorld, hostedWorlds} from '../scripts/hosted-atlas.mjs';
 import {worlds,studioStops} from '../site/studio/worlds/dream-atlas/catalog.js';
@@ -40,9 +40,24 @@ test('every registered Atlas and Studio renderer has a resolution and material h
     const path='studio/worlds/'+id+'/';
     const html=cinemaPage(id,hostedWorld(id,read(path+'index.html')));
     assert.match(html,/setPixelRatio\(feCinema\.ratio/);
+    assert.match(html,/==="low",feLanding\)\)/);
     assert.match(html,/feCinema\.finish\(/);
     if(id==='dream-atlas')assert.match(html,/feCinema\.target\(Cu,Ft\)/);
-    else assert.match(cinemaPage(id,read(path+'legacy.html')), /feCinema\.finish\(/);
+    else{
+      const legacy=cinemaPage(id,read(path+'legacy.html'));
+      assert.doesNotMatch(legacy,/feLanding/);
+      assert.match(legacy,/feCinema\.finish\(/);
+      for(const page of [html,legacy]){
+        const script=[...page.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)]
+          .find(([,body])=>body.includes('feCinema.finish('));
+        new Script(script[1]);
+      }
+      if(id==='last-summer'){
+        assert.doesNotMatch(html,/y=Math\.max\(\.7,y-\.09\)/);
+        assert.match(legacy,/y=Math\.max\(\.7,y-\.09\)/);
+        assert.match(legacy,/feCinema\.finish\(Zu,s,t,"summer"\)/);
+      }
+    }
   }
   for(const file of ['between/scene.js','between/endless/engine.js','studio/worlds/dream-atlas/gateway.js','studio/worlds/passage-scene.js']){
     assert.match(read(file),/feCinema\.ratio\(/,file);
@@ -114,4 +129,67 @@ test('moving finishes use local axes, protect normal detail and leave glass clea
   assert.notEqual(glass.customProgramCacheKey(),metal.customProgramCacheKey());
   assert.doesNotMatch(compile(probe).fragmentShader,/feBounce/);
   target.dispose();
+});
+
+test('every walking route uses sustained frame pressure, never a key or pointer downscale',()=>{
+  for(const id of hostedWorlds){
+    const hosted=cinemaPage(id,hostedWorld(id,read('studio/worlds/'+id+'/index.html')));
+    assert.doesNotMatch(hosted,/feMotion\.|resolutionMotion/);
+    assert.match(hosted,/feCinema\.finish\([^)]*,(Ug|Lt|F)\)/);
+  }
+  for(const file of ['dream-atlas/gateway.js','passage-scene.js']){
+    const src=read('studio/worlds/'+file);
+    assert.doesNotMatch(src,/setPixelRatio\(moving|size\(walking|moving===true/);
+    assert.match(src,/feCinema\.finish\([^)]*,(resize|size)\)/);
+  }
+  const api=boot(), renderer={
+    capabilities:{maxTextureSize:8192},
+    getContext:()=>({MAX_VIEWPORT_DIMS:1,MAX_RENDERBUFFER_SIZE:2,
+      getParameter:k=>k===1?[8192,8192]:8192,getExtension:()=>null})
+  };
+  const start=api.ratio(renderer,390,844,2,true);
+  assert.equal(start,2);
+  assert.equal(api.ratio(renderer,1280,720,3),3);
+});
+
+test('touch arrivals cap the final high-DPR buffer and explicit UHD keeps the user choice',()=>{
+  const window={};window.parent=window;
+  const env={window,location:new URL('https://example.test'),URL,URLSearchParams,
+    document:{currentScript:{src:'https://example.test/passage-runtime.js'}},
+    navigator:{maxTouchPoints:1,deviceMemory:4},devicePixelRatio:3};
+  runInNewContext(read('studio/worlds/passage-runtime.js'),env);
+  runInNewContext(read('cinema.js'),env);
+  const api=window.feCinema;
+  const renderer={capabilities:{maxTextureSize:8192},getContext:()=>({
+    MAX_VIEWPORT_DIMS:1,getParameter:k=>k===1?[8192,8192]:8192,getExtension:()=>null
+  })};
+  const ratio=landing=>api.ratio(renderer,390,844,2.25,false,landing);
+  assert.ok(ratio()>2.25);
+  for(const [id,{pair}] of Object.entries(window.fePassage.endpoints)){
+    const landing=window.fePassage.landing(id,'?passage-arrival='+pair);
+    assert.equal(ratio(landing),1,id);
+    for(let i=1;i<=150;i++)landing.frame(i*16,()=>{});
+    assert.equal(ratio(landing),2,id);
+    api.set(true);
+    assert.equal(ratio(landing),api.fit(390,844));
+    api.set(false);
+  }
+});
+
+test('city and night UHD defaults respect touch, memory and saved preferences',()=>{
+  const html=cinemaPage('dream-atlas',hostedWorld('dream-atlas',read('studio/worlds/dream-atlas/index.html')));
+  const setup=html.match(/we\("view"\)\.append\(Ft\.domElement\),([\s\S]*?\}\)\(\))/)[1];
+  function initial(touch,memory,saved=null,enabled=false){
+    const controls={};
+    runInNewContext(setup,{Sr:touch,navigator:{deviceMemory:memory},
+      Ft:{getContext:()=>({getExtension:()=>null})},we:id=>controls[id]={},
+      localStorage:{getItem:()=>saved},feCinema:{enabled}});
+    return [controls['last-day-uhd'].checked,controls['night-uhd'].checked];
+  }
+  assert.deepEqual(initial(false,8),[true,true]);
+  assert.deepEqual(initial(false,4),[false,false]);
+  assert.deepEqual(initial(true,8),[false,false]);
+  assert.deepEqual(initial(true,4,'on'),[true,true]);
+  assert.deepEqual(initial(false,8,'off'),[false,false]);
+  assert.deepEqual(initial(true,4,'off',true),[true,true]);
 });

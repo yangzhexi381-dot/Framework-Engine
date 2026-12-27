@@ -33,9 +33,9 @@ test('a route requires walking through the marked approach, does not fire on a s
   assert.deepEqual(go,['city']);
 });
 
-test('high-DPR phones sharpen at rest, with a movement budget and prior desktop quality retained',()=>{
+test('high-DPR phones retain still-frame detail through movement within each tier',()=>{
   assert.equal(a.density(390,844,3,'low',.8,false),2);
-  assert.equal(a.density(844,390,3,'low',.8,true),1.25);
+  assert.equal(a.density(844,390,3,'low',.8,true),2);
   assert.ok(a.density(1200,900,3,'balanced',1.05,false)**2*1200*900<=2400001);
   assert.equal(a.density(3840,2160,1,'high',1,false),1);
 });

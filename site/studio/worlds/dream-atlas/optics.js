@@ -5,7 +5,7 @@
 
   function resize(T, renderer, target, size, quality, uhd) {
     const gl = renderer.getContext();
-    const pixels = size.x * size.y;
+    const pixels = Math.max(size.x * size.y, window.feCinema?.nominalPixels?.(renderer) || 0);
     const desktop = quality !== 'low' && (navigator.deviceMemory || 8) > 4;
     const hdr = (uhd || (desktop && pixels <= 6000000)) &&
       gl.getExtension('EXT_color_buffer_float');

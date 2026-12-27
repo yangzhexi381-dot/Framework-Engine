@@ -25,10 +25,10 @@
     }};
   }
   // Cap the added pixel load on tablets without reducing the original quality.
-  function pixelRatio(width,height,dpr,quality,original,moving=false){
-    const [limit,budget]=!moving
-      ? (quality==='low'?[2,1400000]:quality==='high'?[2.5,4200000]:[2.25,2400000])
-      : quality==='low'?[1.25,820000]:quality==='high'?[2.25,4200000]:[1.75,2200000];
+  // Keep spatial detail independent of player input. The shared frame-time
+  // controller reduces these limits only under sustained rendering pressure.
+  function pixelRatio(width,height,dpr,quality,original){
+    const [limit,budget]=quality==='low'?[2,1400000]:quality==='high'?[2.5,4200000]:[2.25,2400000];
     return Math.max(original,Math.min(Math.max(1,dpr),limit,Math.sqrt(budget/(width*height))));
   }
   // Fit the viewport inside a landscape or portrait UHD frame, even at DPR 1.
@@ -54,7 +54,8 @@
     b.progress=Math.min(1,Math.max(0,old+dt*(b.away?1:-.76)/b.duration));
     return old===0&&b.progress>0;
   }
-  function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots,palms=[],spires=[]}){
+  function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots,surfaces,palms=[],spires=[]}){
+    window.atlasFacades?.day(T,root,surfaces,quality.vegetation);
     blocks.push(...fixtures);
     const pi=Math.PI,tau=2*pi,low=(quality.vegetation??1)<.65;
     const still=!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -628,12 +629,15 @@
         float back=1.-smoothstep(.41,.52,max(abs(uvRoom.x-.5),abs(uvRoom.y-.5)));
         vec3 room=mix(vec3(.024,.038,.045),vec3(.83,.42,.135),warmth);
         room*=.16+back*(.6+.36*smoothstep(.05,.8,uvRoom.y));
-        float shelf=1.-smoothstep(.0,.023,abs(uvRoom.y-.38));
+        vec2 foot=fwidth(uvRoom);
+        float shelf=(1.-smoothstep(.0,.023+foot.y*.5,abs(uvRoom.y-.38)))*min(1.,.036/max(.001,foot.y));
         float books=step(.38,uvRoom.y)*step(uvRoom.y,.46+.09*fract(sin(floor(uvRoom.x*16.))*733.));
-        room*=1.-back*(.67*shelf+.55*books*(.6+.35*sin(floor(uvRoom.x*16.))));
+        float pages=1.-smoothstep(.018,.07,foot.x);
+        room*=1.-back*(.67*shelf+.55*books*(.6+.35*sin(floor(uvRoom.x*16.)))*pages);
         float fold=pane.x+.037*slope.x;
         float drape=smoothstep(.27,.32,abs(fold-.5)+.04*sin(pane.y*6.+warmth));
-        room=mix(room,vec3(.74,.54,.32)*(.13+.21*warmth)*(.72+.28*cos(fold*81.)),drape);
+        float pleats=cos(fold*81.)*(1.-smoothstep(.015,.045,fwidth(fold)));
+        room=mix(room,vec3(.74,.54,.32)*(.13+.21*warmth)*(.72+.28*pleats),drape);
         vec2 sky=vec2(eye.z,-eye.y)+vec2(world.z*.023,world.y*.033);
         float canopy=texture2D(skyNoise,sky*.061).r+.33*texture2D(skyNoise,sky*.25).r;
         float gap=smoothstep(.54,.79,canopy-eye.y*.72);
@@ -840,66 +844,30 @@
       box('#dac9ab',X,pier+.23,-115.82,1.98,.55,.42);
       box(cream,X,pier+.56,-115.82,2,.11,.49);
     }
-    const water=new T.Mesh(new T.PlaneGeometry(312,112),new T.ShaderMaterial({
-      uniforms:{time:t},vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-      fragmentShader:`varying vec3 p;uniform float time;
-        void main(){
-          vec3 v=normalize(p-cameraPosition);
-          // Attenuate ripples smaller than a screen pixel at grazing angles.
-          float footprint=fwidth(p.z);
-          float a=sin(p.z*3.+sin(p.x*1.3+time)*1.4+time)*(1.-smoothstep(.25,1.,footprint));
-          a+=sin(p.z*13.+p.x*2.+sin(p.x*6.)-time)*(1.-smoothstep(.07,.23,footprint));
-          float b=sin(p.z*33.+sin(p.x*11.+time)+a)*(1.-smoothstep(.03,.1,footprint));
-          float shine=pow(max(0.,dot(normalize(vec3(v.x+.058*a,.02,v.z)),normalize(vec3(-.28,.02,-1.)))),48.);
-          vec3 c=mix(vec3(.012,.28,.43),vec3(.035,.436,.65),smoothstep(.01,.62,1.-abs(v.y)));
-          c+=.018*a+.03*b+shine*vec3(.83,.73,.56)*(.09+smoothstep(.49,1.23,b+.47*a));
-          // Mirror the viaduct and both towers in world space. A reflected
-          // ray crosses the bridge before the town, so its arches mask the towers.
-          vec3 ray=vec3(v.x+.017*a,abs(v.y)+.012*b,-min(-.001,v.z+.006*a));
-          if(v.z<-.03 && p.z>-149.){
-            vec2 bridge=p.xy+ray.xy*((-149.-p.z)/ray.z);
-            float y=bridge.y+8.12;
-            float u=abs(mod(bridge.x+3.6,7.2)-3.6);
-            float rim=2.13*sqrt(max(0.,1.-u*u/12.6))-.31;
-            vec3 reflected=vec3(.40,.68,.83);
-            for(int i=0;i<2;i++){
-              float farZ=i==0?-155.:-172.;
-              vec2 town=p.xy+ray.xy*((farZ-p.z)/ray.z);
-              float dx=abs(town.x-(i==0?-6.:12.));
-              float top=i==0?8.58:15.28;
-              if(dx<(i==0?3.75:2.65)&&town.y<top)
-                reflected=mix(vec3(.74,.62,.46),vec3(.076,.21,.26),smoothstep(.2,.7,cos(5.*dx)));
-            }
-            if(abs(bridge.x)<46.8&&y<2.3&&(u>3.04||y>rim-.21))
-              reflected=vec3(.83,.71,.52)*(.54+.46*smoothstep(1.7,2.3,y));
-            c=mix(c,reflected,.37*exp(-.07*abs(p.z+149.))*(.85+.12*a));
-          }
-          float span=abs(p.z+149.);
-          float arch=abs(mod(p.x+.18*a+3.6,7.2)-3.6);
-          c*=1.-.36*smoothstep(2.65,3.45,arch)*exp(-.16*span);
-          c=mix(c,vec3(.11,.38,.48),.56*exp(-.37*abs(p.x+3.))*(1.-smoothstep(0.,5.,-132.-p.z)));
-          gl_FragColor=vec4(c,1.);
-        }`
-    }));
-    water.rotation.x=-pi/2;water.position.set(0,pier-.61,-171.76);root.add(water);
-    // Tapered hulls, wheelhouses, a foremast and mooring lines.
+    // A submerged course closes the gap under the quay. Wet oak piles
+    // continue all the way down through the crests and troughs at the landing.
+    box('#5e635f',0,pier-.65,-115.74,130,1.24,.62);
+    box('#414d48',0,pier-.55,-116.04,130,.23,.076);
+    for(const x of [-7.48,1.47])for(let i=0;i<=6;i++){
+      const z=-116-i*2.64;
+      add(rod,'#593d31',x,pier-.73,z,.164,1.25,.164);
+      add(rod,'#39423b',x,pier-.62,z,.172,.24,.172);
+    }
+    // The three hulls share one mesh at the same datum as the water.
+    const boats=[[4.21,-123.64,'#bd5440'],[-11.1,-129,copper],[19,-142,'#d78b50']];
+    const level=pier-.61,hulls=window.atlasHarbour.hulls(T,boats,level,low);
+    root.add(hulls);
     function boat(x,z,c){
-      const y=pier-.54;
-      for(let i=0;i<22;i++){
-        const a=i/21,w=1.41*(1-.94*Math.pow(Math.abs(2*a-1),2.3));
-        box(c,x,y+.21,z+i*.42-4.41,2*w,.84,.423);
-        box(cream,x,y+.59,z+i*.42-4.41,2*w+.07,.11,.43);
-        box(wood,x,y+.65,z+i*.42-4.41,1.87*w,.04,.43);
-      }
+      const y=level+.07;
       box(cream,x,y+1.45,z-.68,1.88,1.7,2.67);
       box('#2d6571',x,y+1.75,z-.68,1.92,.69,2.69);
       box(c,x,y+2.38,z-.68,2.28,.16,2.98);
       for(const s of [-1,1])for(let j=-1;j<2;j++)box(cream,x+s*.966,y+1.75,z-.68+j*1.21,.08,.87,.084);
       line([x,y,z-2.3],[x,y+6.42,z-2.3],.049,wood);
-      for(const s of [-1,1])line([x,y+6.22,z-2.3],[x,y+.83,z+s*4],.016,ink);
+      for(const s of [-1,1])line([x,y+6.22,z-2.3],[x,level+.73,z+s*4],.016,ink);
       box(c,x+.59,y+5.87,z-2.3,1.2,.62,.03);
     }
-    boat(4.21,-123.64,'#bd5440');boat(-11.1,-129,copper);boat(19,-142,'#d78b50');
+    for(const mooring of boats)boat(...mooring);
     // Displaced foothills taper into the haze behind the old town.
     const ridges=canvas(1024,512,(g,w,h)=>{
       g.fillStyle='#d6ded7';g.fillRect(0,0,w,h);
@@ -1168,6 +1136,8 @@
       line([center+.91,3.16,0],[center,3.59,0],.039,ink);
     }
     flush(tram);
+    root.add(window.atlasHarbour.create(T,{root,tram,sky,sun,fill,mountains,fog:scene.fog,
+      boats,hulls,time:t,level,low}));
     const wings=new T.InstancedMesh(plane,new T.MeshBasicMaterial({side:T.DoubleSide,color:'#425e76'}),28);
     wings.frustumCulled=false;root.add(wings);
     const petalMap=canvas(64,64,g=>{
@@ -1295,15 +1265,8 @@
     }
     update(0);
     const uhd=document.getElementById('last-day-uhd');
-    let moving=false,restAt=0;
-    function motion(player,paused,resize){
-      const now=performance.now();
-      if(Math.hypot(player.vx,player.vz)>.12)restAt=now+380;
-      const active=!paused&&now<restAt;
-      if(active!==moving){moving=active;if(!uhd.checked)resize();}
-    }
-    const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,moving);
-    return {update,interaction,blocked,ratio,motion};
+    const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base);
+    return {update,interaction,blocked,ratio};
   }
   window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,build});
 })();

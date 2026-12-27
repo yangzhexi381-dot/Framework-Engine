@@ -25,7 +25,7 @@ export function cinemaPage(id,html){
     omit('Ke("audio").onclick=', 'Ke("hideUI").onclick=');
   }
   const script=summer?'<script>'+readFileSync(new URL('../site/cinema.js',import.meta.url),'utf8')+'</script>':
-    '<script src="../../../cinema.js?v=3"></script>';
+    '<script src="../../../cinema.js?v=4"></script>';
   const dictionary=atlas?'atlas-language':'studio-language';
   const language=['language','studio/'+dictionary].map(name=>summer?
     '<script>'+readFileSync(new URL('../site/'+name+'.js',import.meta.url),'utf8')+'</script>':
@@ -39,7 +39,12 @@ export function cinemaPage(id,html){
   if(a<0||b<a||b-a>300)throw Error('Unexpected viewport in '+id);
   const base=html.slice(a+start.length,b);
   const low=atlas?'ds==="low"':summer?'_.quality==="low"':'X.quality==="low"';
-  const size='feCinema.ratio('+renderer+','+dims+','+base+','+low+')';
+  // Let the shared scaler apply the passage limit after its DPR boost.
+  // Legacy bundles have neither a passage cap nor a feLanding binding.
+  const landing=base.startsWith('feLanding.cap(');
+  if(landing&&!base.endsWith(','+dims+')'))throw Error('Unexpected arrival viewport in '+id);
+  const request=landing?base.slice('feLanding.cap('.length,-dims.length-2):base;
+  const size='feCinema.ratio('+renderer+','+dims+','+request+','+low+(landing?',feLanding':'')+')';
   hook(start+base+end,start+size+end);
   if(atlas){
     html=html.replace(/(\b(?:floors|railcraft|night-sky|night-haven|valley|last-day)\.js\?v=[\w-]+)/g,"$1&light=2");
@@ -49,7 +54,13 @@ export function cinemaPage(id,html){
     hook('toggle.onchange=()=>{','toggle.onchange=()=>{if(!toggle.checked)feCinema.set(false);');
   }else{
     const draw=summer?'s.render(t,e)':'t.render(n,i)';
-    const prep=summer?'feCinema.finish(Zu,s,t,"summer")':'feCinema.finish(zl,t,n,"rain")';
+    // Summer already has a second adaptive scale in the offline export.
+    // Replace that loop only in the hosted scene. Legacy keeps its own.
+    if(summer&&landing){
+      hook('if(j!==rt&&(S=!0,rt=j),','j!==rt&&(S=!0,rt=j),');
+      hook('s.render(t,e),B<.7&&M>O&&(v++,R+=B,v>=90||R>7)){let T=v/R;T<28&&y>.7&&(y=Math.max(.7,y-.09),Lt()),T>50&&y<.98&&(y=Math.min(1,y+.045),Lt()),v=0,R=0}', 's.render(t,e);');
+    }
+    const prep=summer?'feCinema.finish(Zu,s,t,"summer"'+(landing?',Lt':'')+')':'feCinema.finish(zl,t,n,"rain",F)';
     const i=html.lastIndexOf(draw);
     if(i<0)throw Error('Missing draw in '+id);
     html=html.slice(0,i)+'('+prep+','+draw+')'+html.slice(i+draw.length);

@@ -1,5 +1,5 @@
 // Shared by module scenes and by the hosted, self-contained Three builds.
-// The global switch is explicit. Auto keeps each world's motion/low-power budget.
+// Auto follows measured frame time, independent of keyboard, pointer or touch input.
 (()=>{
   'use strict';
   const key='fe.cinema.uhd';
@@ -28,12 +28,20 @@
     }
     return contexts.get(renderer);
   }
-  function ratio(renderer,w,h,base,low=false){
-    const {limit,soft,scale}=context(renderer),peak=fit(w,h,limit);
-    if(enabled)return peak;
-    if(low||soft||base<1||base>=peak)return Math.min(base,peak);
-    const budget=(navigator.deviceMemory||8)<=4?2700000:6000000;
-    return Math.min(peak,Math.max(base,Math.min(devicePixelRatio||1,Math.sqrt(budget/(w*h))))*scale);
+  function ratio(renderer,w,h,base,low=false,landing){
+    const ctx=context(renderer),peak=fit(w,h,ctx.limit);
+    const locked=enabled||base>=peak;
+    let full=locked?peak:base;
+    if(!locked&&!ctx.soft&&!low&&base>=1){
+      const budget=(navigator.deviceMemory||8)<=4?2700000:6000000;
+      full=Math.min(peak,Math.max(base,Math.min(devicePixelRatio||1,Math.sqrt(budget/(w*h)))));
+    }
+    if(landing&&!enabled)full=landing.cap(full,w,h);
+    // Attachment formats use the nominal resolution. Reducing the buffer
+    // under load must never promote it to a more expensive sample count.
+    ctx.nominalPixels=Math.floor(w*full)*Math.floor(h*full);
+    if(locked||ctx.soft)return full;
+    return full*(low||base<1?Math.max(.8,ctx.scale):ctx.scale);
   }
   // Periodic mineral grain. RG encodes signed height gradients, B roughness,
   // A cavity visibility. Mips remove high frequencies as footprints grow.
@@ -249,7 +257,9 @@
     // Keep HDR through grading where floating point attachments are renderable.
     return {depthBuffer:true,type:enabled&&gl.getExtension('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType};
   }
-  window.feCinema=Object.freeze({fit,ratio,finish,target,adapt,get enabled(){return enabled},set(value){
+  window.feCinema=Object.freeze({fit,ratio,finish,target,adapt,
+    nominalPixels:renderer=>contexts.get(renderer)?.nominalPixels,
+    get enabled(){return enabled},set(value){
     enabled=!!value;
     try{sessionStorage.removeItem(key);localStorage.setItem(key,enabled?'on':'off')}catch{}
   }});
