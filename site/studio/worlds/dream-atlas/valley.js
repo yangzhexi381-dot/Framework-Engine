@@ -916,8 +916,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           vec3 n=normalize(cross(dFdx(world),dFdy(world)));
           float viewDot=abs(dot(n,normalize(cameraPosition-world)));
           float rim=.021+.53*pow(1.-clamp(viewDot,0.,1.),5.);
-          vec3 coherent=vec3(.09,.29,.34),aerated=vec3(.79,.91,.93);
-          vec3 c=mix(coherent,aerated,.12+.69*air);
+          vec3 clearFlow=vec3(.09,.29,.34),aerated=vec3(.79,.91,.93);
+          vec3 c=mix(clearFlow,aerated,.12+.69*air);
           c*=.78+.16*threads+.075*broadswell+.055*fine+.09*n.x;
           gl_FragColor=vec4(c+rim*vec3(.23,.29,.33),1.);
           #include <tonemapping_fragment>
