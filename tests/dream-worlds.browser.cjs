@@ -17,7 +17,13 @@ async function launch(page, id, local = false) {
 }
 
 async function world(page, label) {
-  await page.waitForFunction(label => document.querySelector('#place').textContent === label, label);
+  // The station updates the DOM on a timer. Waiting for a WebGL animation
+  // frame can stall this check during shader compilation on software GPUs.
+  await page.waitForFunction(label =>
+    document.querySelector('#place').textContent === label &&
+    !document.querySelector('#veil').classList.contains('on'),
+    label, { polling: 100, timeout: 60000 });
+  assert.equal(await page.locator('#fault').isVisible(), false, label);
 }
 
 function snapshot(page) {
