@@ -42,7 +42,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       return vec2(flow,.39*flow+.14*sin(phase*1.18+root.x*.37));
     }
   `;
-  function valleyPlants(r,clock,density=1){
+  function valleyPlants(r,clock,density=1,nearGrass){
     const rand=sg(41363),tau=Math.PI*2;
     const card=new r.PlaneGeometry(1,1).translate(0,.5,0);
     const wood=new r.CylinderGeometry(.22,1,1,clock?8:5,1,!!clock).translate(0,.5,0);
@@ -370,6 +370,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           for(let j=0;j<2;j++)put(wildflowers,x,y,z,h*(.84+random()*.5),h*(1.03+random()*.69),j*1.57+random()*.52,color);
         }
         const a=random()*tau,w=h*(1.45+random())*(clock?1.18:1);
+        // Share the foreground batch. Keep distant cards and the rail unchanged.
+        if(nearGrass&&z> -32&&z<40&&x> -24&&x<46){
+          const scale=h*(.95+.26*random()),yaw=a+.21*random();
+          nearGrass.poses.push([x,_n(x,z)-.027,z,scale,yaw,new r.Color(tint)]);
+          random();random();
+          return;
+        }
         for(let j=0;j<2;j++)put(grass,x,y-.081,z,w,h*(.83+.3*random()),a+j*1.57,tint,random()*.33-.165);
       }
       function finish(){
@@ -436,11 +443,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.88,.94,1.),frost);
         diffuseColor.rgb*=.24+.38*rough+.64*shade;
         diffuseColor.rgb*=mix(vec3(.54,.66,.8),vec3(1.38,1.15,.89),smoothstep(.26,.72,bank));
-        vec2 basin=(u-vec2(23.,-17.))/vec2(25.,34.);
-        float theta=atan(basin.y,basin.x);
-        float radius=length(basin)/(1.+.1*cos(3.*theta+.5)+.055*sin(5.*theta+1.2));
-        float wet=(1.-smoothstep(.956,1.06,radius+.022*(rough-.8)))*(1.-frost);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.132,.096,.058)*(.64+rough*.54),wet*.84);
+        float elevation=fieldPos.y+.44+.075*(rough-.8)+.09*(shade-.5);
+        float wet=(1.-smoothstep(.01,.39,elevation))*(1.-frost);
+        vec3 gravel=mix(vec3(.075,.059,.039),vec3(.32,.25,.15),smoothstep(-.09,.35,elevation));
+        diffuseColor.rgb=mix(diffuseColor.rgb,gravel*(.57+rough*.55),wet*.94);
         diffuseColor.rgb+=iceField*vec3(.15,.19,.25)*smoothstep(.81,1.31,strata);
       `);
     };
@@ -451,11 +457,11 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   function foreground(r,parent,density,clock,clear){
     const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?{value:0}:clock;
     const random=sg(6281),points=[],indices=[],colors=[],poses=[],heads=[];
-    for(let j=0;j<4;j++){
+    for(let j=0;j<(density<.65?4:6);j++){
       const yaw=j*2.4,side=Math.cos(yaw),depth=Math.sin(yaw);
-      const h=.46+.69*random(),base=points.length/3,arch=.29+.11*j;
-      for(const [t,w] of [[0,.023],[.35,.037],[.71,.021],[1,0]]){
-        const bend=.06+arch*t*t;
+      const h=.46+.69*random(),base=points.length/3,arch=.29+.094*j;
+      for(const [t,w] of [[0,.032],[.35,.049],[.71,.028],[1,0]]){
+        const bend=.19+arch*t*t;
         for(const sign of [-1,1]){
           points.push(side*bend-depth*w*sign,h*t,depth*bend+side*w*sign);
           const c=(.33+.67*t)*(sign===1?.82:1);colors.push(c,c*.99,c*.89);
@@ -471,9 +477,15 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     g.setAttribute('position',new r.Float32BufferAttribute(points,3));
     g.setAttribute('color',new r.Float32BufferAttribute(colors,3));
     g.setIndex(indices);g.computeVertexNormals();
-    const m=new r.MeshBasicMaterial({side:r.DoubleSide,vertexColors:true});
+    const m=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
     m.onBeforeCompile=s=>{
       s.uniforms.fieldTime=motion;
+      s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
+        #include <defaultnormal_vertex>
+        transformedNormal=normalMatrix*normalize(vec3(0.,1.,0.)+.42*normalize(mat3(instanceMatrix)*normal));`);
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight+=diffuseColor.rgb*.24;
+        #include <opaque_fragment>`);
       s.vertexShader='uniform float fieldTime;\n'+breeze+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vec2 root=instanceMatrix[3].xz;
         vec2 gust=fieldBreeze(root,fieldTime);
@@ -511,7 +523,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       poses.push([x,y,z,h,meadow()*6.28,tint]);
       if(j%7===0&&patch>.44)heads.push([x,y,z,h,meadow()*6.28,tint]);
     }
-    plant(g,poses);
+
     if(heads.length){
       const stems=[],tones=[];
       const triangle=(a,b,c,tone)=>{stems.push(...a,...b,...c);tones.push(...tone,...tone,...tone);};
@@ -528,8 +540,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const seedStems=new r.BufferGeometry();
       seedStems.setAttribute('position',new r.Float32BufferAttribute(stems,3));
       seedStems.setAttribute('color',new r.Float32BufferAttribute(tones,3));
+      seedStems.computeVertexNormals();
       plant(seedStems,heads);
     }
+    return {poses,finish:()=>plant(g,poses)};
   }
   // One continuous shoreline. The viaduct spans the unwalkable part of the lake.
   function panorama(r,parent,grove,trees,clock,blocks,density){
@@ -749,22 +763,99 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           X>32?'#ecf6ff':X>24?'#e97626':'#426b50');
       }
     }
-    const fall=new r.Mesh(new r.PlaneGeometry(4,15),new r.ShaderMaterial({
-      uniforms:{time:clock},transparent:true,depthWrite:false,side:r.DoubleSide,
-      vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec2 p;uniform float time;
+    // Each ring samples flight time, so equal travel times span longer
+    // distances lower down. Shrink cross-section as the jet accelerates.
+    const still=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const flowTime=still?{value:0}:clock;
+    const jets=low?7:11,sides=low?7:10,steps=low?22:36;
+    const verts=[],coords=[],faces=[],spray=sg(7391);
+    for(let j=0;j<jets;j++){
+      const lane=(j+.5)/jets-.5,first=verts.length/3;
+      const speed=3.85+.22*Math.cos(j*4.1),height=14.45+.12*Math.sin(j*2);
+      const width=(4.45+1.1*Math.cos(j*3.7))/jets;
+      for(let k=0;k<=steps;k++){
+        const t=k/steps*Math.sqrt(2*(height+.8)/9.81);
+        const radius=width*Math.sqrt(speed/Math.hypot(speed,9.81*t));
+        for(let i=0;i<=sides;i++){
+          const a=tau*i/sides;
+          verts.push(19+lane*(4.1+.12*t)+.044*t*Math.sin(j*3)+radius*Math.cos(a),
+            height-4.905*t*t+radius*Math.sin(a)*speed/Math.hypot(speed,9.81*t),
+            -52.85+speed*t+radius*Math.sin(a)*9.81*t/Math.hypot(speed,9.81*t));
+          coords.push(a,t,j);
+          if(k&&i){
+            const b=first+k*(sides+1)+i;
+            faces.push(b-sides-2,b-sides-1,b,b-sides-2,b,b-1);
+          }
+        }
+      }
+    }
+    const jetsGeo=new r.BufferGeometry();
+    jetsGeo.setAttribute('position',new r.Float32BufferAttribute(verts,3));
+    jetsGeo.setAttribute('flight',new r.Float32BufferAttribute(coords,3));
+    jetsGeo.setIndex(faces);
+    const fall=new r.Mesh(jetsGeo,new r.ShaderMaterial({
+      uniforms:{time:flowTime},side:r.DoubleSide,
+      vertexShader:`attribute vec3 flight; varying vec3 flow; varying vec3 world;
+        uniform float time;
         void main(){
-          float drop=sqrt(max(0.,1.015-p.y));
-          float stream=p.x+.014*sin(p.y*8.+time*.8);
-          float v=.65*sin(126.*stream+sin(p.y*8.))+.45*sin(81.*drop-time*10.+37.*stream)
-             +.46*sin(216.*stream+19.*drop)+.46*sin(139.*drop-time*16.+31.*stream);
-          float edge=1.-smoothstep(.24,.5,abs(p.x-.5)+.04*v);
-          gl_FragColor=vec4(mix(vec3(.51,.81,.92),vec3(1.),.53+.22*v),edge*.88);
+          flow=flight;
+          float t=flow.y;
+          float phase=flow.z*7.+(t-time)*14.;
+          world=position;
+          world.xz+=vec2(cos(flow.x),sin(flow.x))*(.012+.061*t)*sin(phase+flow.x*3.);
+          world.x+=.038*t*sin(phase*.5);
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(world,1.);
+        }`,
+      fragmentShader:`varying vec3 flow; varying vec3 world; uniform float time;
+        void main(){
+          float t=flow.y, age=t-time;
+          float streak=flow.x*7.+flow.z*31.+.75*sin(age*13.+flow.z);
+          float threads=sin(streak)*.5+.5;
+          float air=smoothstep(.1,1.78,t+.19*sin(age*22.+streak)+.26*threads);
+          vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+          float rim=pow(1.-clamp(dot(n,normalize(cameraPosition-world)),0.,1.),2.);
+          vec3 c=mix(vec3(.105,.34,.37),vec3(.82,.95,1.),.04+.68*air);
+          c*=.56+.35*threads+.18*n.x+.17*sin(age*38.+streak);
+          gl_FragColor=vec4(c+rim*.16,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`
     }));
-    fall.position.set(19,6.92,-49);fall.rotation.x=-.42;parent.add(fall);
-    piece(rock,'#697d68',19,0,-57,7,15.4,6);
-    for(let j=0;j<32;j++)piece(rock,'#d1f5ff',17+random()*4,-.35,-46+random()*1.6,.74,.48+random()*.5,.74);
+    fall.name='Cove jets';parent.add(fall);
+    piece(rock,'#697d68',19,0,-57,7,16.35,6);
+    piece(rock,'#52625a',19,12.9,-54.2,3.75,1.84,2.25);
+    for(const side of [-1,1]){
+      piece(rock,'#485650',19+side*4.3,5.7,-53,2.7,9.7,2.9);
+      piece(rock,'#56645a',19+side*3.25,2.1,-50.2,1.8,4.7,2.3);
+    }
+    // Ballistic spray at the plunge pool, in a single batch.
+    const drops=new r.BufferGeometry(),seeds=[];
+    for(let j=0;j<(low?180:460);j++)seeds.push(spray(),spray(),spray());
+    drops.setAttribute('position',new r.Float32BufferAttribute(seeds,3));
+    const mist=new r.Points(drops,new r.ShaderMaterial({
+      uniforms:{time:flowTime},transparent:true,depthWrite:false,
+      vertexShader:`uniform float time; varying float alpha;
+        void main(){
+          float life=.32+.63*position.z;
+          float u=fract(time/life+position.x),a=position.y*6.283185;
+          float reach=u*(.56+1.55*position.x);
+          vec3 p=vec3(16.8+4.4*position.x,-.425+4.905*life*life*u*(1.-u),-46.1);
+          p.xz+=vec2(cos(a),sin(a))*reach;
+          vec4 eye=modelViewMatrix*vec4(p,1.);
+          gl_Position=projectionMatrix*eye;
+          gl_PointSize=clamp((205.-144.*u)/max(1.,-eye.z),1.,42.);
+          alpha=.59*(1.-u*u);
+        }`,
+      fragmentShader:`varying float alpha;
+        void main(){
+          gl_FragColor=vec4(.87,.97,1.,alpha*(1.-smoothstep(.05,.5,length(gl_PointCoord-.5))));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    }));
+    mist.frustumCulled=false;parent.add(mist);
+    // Preserve the random sequence used by later scenery.
+    for(let j=0;j<96;j++)random();
     // Shoals follow the same irregular ellipse as the terrain. No new colliders.
     const shoal=sg(21706),pebble=new r.IcosahedronGeometry(1,0);
     for(let j=0;j<(low?52:90);j++){
@@ -779,6 +870,21 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         const snow=X>39&&Y>-.16;
         const color=snow?'#c8d4d8':Y<-.3?'#443e35':['#9e907b','#817b69','#796856'][i%3];
         piece(pebble,color,X,Y-.016,Z,size,size*.57,size*(.53+shoal()),shoal()*.58-.29);
+      }
+    }
+    // Sample the true waterline rather than the nominal basin perimeter.
+    for(let j=0;j<(low?65:125);j++){
+      const a=shoal()*tau,dx=25*Math.cos(a),dz=34*Math.sin(a);
+      let inner=.62,outer=1.32;
+      for(let k=0;k<9;k++){
+        const t=(inner+outer)*.5;
+        if(_n(23+t*dx,-17+t*dz)<-.44)inner=t;
+        else outer=t;
+      }
+      for(let k=0;k<8;k++){
+        const x=23+dx*inner+1.8*shoal()-.9,z=-17+dz*inner+1.6*shoal()-.8;
+        const y=_n(x,z),size=.025+.142*shoal()**2;
+        piece(pebble,y<-.35?'#55493c':'#918574',x,y,z,size,size*.62,size*.81,shoal()-.5);
       }
     }
     // Shore grasses root in shallow water. Use the existing grass batch and an
@@ -801,6 +907,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const palettes=[['#ff91b1','#ffcfde','#ffedf2'],['#85be45','#418555','#b8d758'],
       ['#ff9c28','#d63e16','#ffcd49'],['#e1f1ff','#f8fcff','#c8e3f8']];
     function plant(x,z,h,zone){
+      if(z< -49&&Math.abs(x-19)<9)h=Math.min(h,Math.max(3,1.15*Math.abs(x-19)));
       const kind=zone===3?'fir':'green',c=palettes[zone][Math.floor(random()*3)];
       grove.tree(x,_n(x,z),z,h,kind,c);
       trees.push([x,z,h,kind]);
@@ -852,14 +959,14 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     // Supply the train transform to the lake without invalidating the static bank cache.
     const centre=parent.parent.userData.valleyTrain;
     if(centre)centre.value=train.position;
-    const still=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
     return time=>train.position.set(23+(still?0:15.8*Math.sin(time*.218)),5.5,-20);
   }
 
   function valleyField(r,parent,density,trees,clear,clock,blocks){
-    const rand=sg(371),makeGrove=valleyPlants(r,clock,density),grove=makeGrove(parent,732);
+    const nearGrass=foreground(r,parent,density,clock,clear);
+    const rand=sg(371),makeGrove=valleyPlants(r,clock,density,nearGrass),grove=makeGrove(parent,732);
     valleyRidges(r,parent,false);
-    foreground(r,parent,density,clock,clear);
     trees.push([-4.6,27.9,7.6,'green'],[-5.9,23.1,6.5,'green'],
       [-3.95,6.2,6.75,'green'],[-5.8,4.4,5.4,'green']);
     for(const [x,z,h,kind] of trees){
@@ -908,7 +1015,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     fringe.finish();
     const animate=panorama(r,parent,grove,trees,clock,blocks,density);
-    grove.finish();
+    grove.finish();nearGrass.finish();
     // Soft ground contact stays visible when shadow maps are disabled.
     const shadow=kn(r,128,128,ctx=>{
       const g=ctx.createRadialGradient(64,64,0,64,64,64);
@@ -1142,6 +1249,10 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
   const width=economy?256:window.feCinema?.enabled?1536:density>.9?768:448;
   const target=new Target(width,width);
   const inverseSize={x:1,y:1};
+  // Draw submerged terrain and gravel through the last few centimetres.
+  material.transparent=true;
+  material.forceSinglePass=true;
+  water.renderOrder=-1;
   uniforms.railCentre=scene.userData.valleyTrain={value:{x:0,y:0,z:0}};
   uniforms.bankImage={value:target.texture};
   uniforms.inverseSize={value:inverseSize};
@@ -1189,6 +1300,28 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       sky=mix(sky,coach,mask*.85);
       vec3 color = mix(tint`)
     .replace('0.23 + fresnel * 0.71','0.205 + fresnel * 0.76')
+    .replace('vec4(mix(color, fogColor, fog), 1.0)', 'vec4(mix(color, fogColor, fog), waterAlpha)')
+    .replace(/float beach = smoothstep[^]*?(?=float fog = 1.0 - exp\(-dist)/,`
+      // Match _n in the lake basin, including the rise below the overlook.
+      vec2 slope=(p-vec2(23.,33.))/vec2(20.,16.);
+      float rise=max(0.,1.-dot(slope,slope));
+      float bed=.18+.13*sin(p.x*.15+p.y*.035)+.15*sin(p.y*.13)+.1*sin(p.x*.33+p.y*.17)
+        -1.68*(1.-smoothstep(.8,1.07,shore))+4.2*rise*rise;
+      float depthHere=max(0.,vWorld.y-bed);
+      float swash=depthHere+.024*a+.014*b;
+      float waterAlpha=mix(.22+.35*fresnel,1.,smoothstep(-.015,.34,swash));
+      float shallows=(1.-smoothstep(.0,.68,swash))*(1.-.78*fresnel);
+      vec3 stones=mix(vec3(.14,.109,.076),vec3(.082,.23,.18),smoothstep(.0,.37,swash));
+      color=mix(color,stones*(.94+.075*b+.055*a),shallows*.93);
+      float lace=1.-smoothstep(.0,.066+fwidth(swash),abs(swash-.057));
+      color+=vec3(.082,.094,.082)*lace*(.56+.29*a+.15*b);
+      vec2 pool=p-vec2(19.,-46.1);
+      float radial=length(pool*vec2(.57,1.))+.12*b+.095*a;
+      float foam=1.-smoothstep(.65,1.75,radial);
+      float rings=sin(radial*10.-time*5.)*(1.-smoothstep(1.,4.,radial));
+      color=mix(color,vec3(.74,.91,.89),foam*(.79+.12*b+.08*a));
+      color+=vec3(.063,.096,.09)*rings;
+    `)
     .replace('float fog = 1.0 - exp(-dist',`
       // Sun ray through the near face and crown of each railway arch.
       float travel=(p.y+18.64)/63.;
