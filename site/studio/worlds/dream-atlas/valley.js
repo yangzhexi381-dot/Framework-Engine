@@ -457,20 +457,23 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   function foreground(r,parent,density,clock,clear){
     const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?{value:0}:clock;
     const random=sg(6281),points=[],indices=[],colors=[],poses=[],heads=[];
-    for(let j=0;j<(density<.65?4:6);j++){
+    // Two triangles per curved leaf, sharing a wide middle and a tapered
+    // tip. The fourth, shorter blade needs only one triangle.
+    for(let j=0;j<4;j++){
       const yaw=j*2.4,side=Math.cos(yaw),depth=Math.sin(yaw);
-      const h=.46+.69*random(),base=points.length/3,arch=.29+.094*j;
-      for(const [t,w] of [[0,.032],[.35,.049],[.71,.028],[1,0]]){
-        const bend=.19+arch*t*t;
-        for(const sign of [-1,1]){
-          points.push(side*bend-depth*w*sign,h*t,depth*bend+side*w*sign);
-          const c=(.33+.67*t)*(sign===1?.82:1);colors.push(c,c*.99,c*.89);
-        }
-      }
-      for(let k=0;k<3;k++){
-        const a=base+k*2;
-        indices.push(a,a+1,a+2);
-        if(k!==2)indices.push(a+1,a+3,a+2);
+      const h=.55+.58*random(),base=points.length/3,arch=.26+.12*j;
+      const vertex=(t,w,shade)=>{
+        const bend=.13+arch*t*t;
+        points.push(side*bend-depth*w,h*t,depth*bend+side*w);
+        colors.push(shade,shade*.99,shade*.89);
+      };
+      if(j===3){
+        vertex(0,-.072,.24);vertex(0,.072,.31);vertex(.73,0,.94);
+        indices.push(base,base+1,base+2);
+      }else{
+        vertex(-.08,0,.21);
+        vertex(.37,-.057,.68);vertex(.37,.057,.51);vertex(1,0,1.08);
+        indices.push(base,base+2,base+1,base+1,base+2,base+3);
       }
     }
     const g=new r.BufferGeometry();
@@ -873,7 +876,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
     }
     // Sample the true waterline rather than the nominal basin perimeter.
-    for(let j=0;j<(low?65:125);j++){
+    for(let j=0;j<(low?45:85);j++){
       const a=shoal()*tau,dx=25*Math.cos(a),dz=34*Math.sin(a);
       let inner=.62,outer=1.32;
       for(let k=0;k<9;k++){
