@@ -196,6 +196,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             #include <opaque_fragment>`);
       };
     }
+    const twigRise=128,twigScale=clock ? .84 : .78;
     function spray(type){
       const grass=type==='grass', needles=type==='fir';
       const size=clock?(type==='leaf'?1024:512):grass?256:512;
@@ -270,8 +271,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             }
           }
         }else {
-          ctx.translate(256,512);ctx.scale(clock ? .703 : .63,clock ? .84 : .78);ctx.translate(-256,-512);
-          twig(256,512,0,128,5);
+          ctx.translate(256,512);ctx.scale(clock ? .703 : .63, twigScale);ctx.translate(-256,-512);
+          twig(256,512,0,twigRise,5);
         }
       });
       if(clock&&!grass)map.anisotropy=2;
@@ -386,7 +387,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         }
         const pine=kind==='fir',angle=random()*tau;
         const near=!!clock&&z> -36&&Math.abs(x-20)<40;
-        put(bark,x,y-.09,z,h*.024,h*.88,angle,0xffffff);
+        const crossed=!!clock&&(z< -49||Math.abs(x)>61);
+        // The distant broadleaf and bare sprays already draw the upper trunk.
+        // End the solid core just below their first fork on the 512-unit map.
+        const sprayBase=pine?.04:.19,sprayHeight=.87;
+        const fork=sprayBase+sprayHeight*twigScale*(twigRise/512);
+        const stemHeight=crossed&&!pine ? .09+h*(fork-.024) : h*.88;
+        put(bark,x,y-.09,z,h*.024,stemHeight,angle,0xffffff);
         if(clock&&Math.abs(x-16)<39&&z> -36){
           for(let j=0;j<7;j++){
             const a=angle+j*2.4;
@@ -394,10 +401,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           }
         }
         // Distant forests share crossed sprays instead of dozens of limbs per tree.
-        if(clock&&(z< -49||Math.abs(x)>61)){
+        if(crossed){
           for(let k=0;k<4;k++){
-            put(pine?fir:kind==='bare'?bare:leaf,x,y+h*(pine?.04:.19),z,
-              h*(pine?.67:.97),h*.87,angle+k*1.48,tint,(k-1.5)*.16);
+            put(pine?fir:kind==='bare'?bare:leaf,x,y+h*sprayBase,z,
+              h*(pine?.67:.97),h*sprayHeight,angle+k*1.48,tint,(k-1.5)*.16);
           }
           return;
         }
