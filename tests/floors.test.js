@@ -121,3 +121,11 @@ test('reflection target is bounded for portrait, landscape and 4K',()=>{
     }
   }
 });
+test('polished slab separates colour lighting from microheight and roughness',()=>{
+  const src=read('floors.js');
+  assert.ok(src.includes('stoneData.colorSpace=T.NoColorSpace'));
+  assert.ok(src.includes('roughnessMap:stoneData,bumpMap:stoneData'));
+  assert.ok(!src.includes('bumpMap:tile'));
+  assert.ok(src.includes("stoneData.dispose()"));
+  assert.ok(src.includes('2.25*roughnessFactor'));
+});
