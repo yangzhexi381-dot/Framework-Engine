@@ -755,9 +755,9 @@
         float tip=flow.w>.5?0.:smoothstep(.62,.94+.06*foam,u);
         float opticalDepth=(.7+1.5*aeration)*chord;
         float opacity=1.-exp(-opticalDepth);
-        vec3 volume=mix(hue*.59,vec3(.52,.68,.79),aeration)*(.72+.28*foam);
+        vec3 volume=mix(hue*.69,vec3(.59,.74,.83),aeration)*(.76+.24*foam);
         // A restrained specular edge leaves the body of the jet visible.
-        vec3 lit=volume+fresnel*(.11+.11*foam)*mix(hue,vec3(.8,.87,.96),.56);
+        vec3 lit=volume+fresnel*(.13+.12*foam)*mix(hue,vec3(.8,.87,.96),.56);
         gl_FragColor=vec4(lit,density*clamp(opacity+.12*fresnel,0.,.86)*(1.-tip));
         #include <colorspace_fragment>
       }`
@@ -810,8 +810,8 @@
           float diameter=(fog?1.42:.14+.12*seed)*radius*(.74+t);
           gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,112.);
           vec3 tint=plumeColor(id,time-age);
-          color=mix(tint*.62,vec3(.66,.76,.85),fog?.24:.38);
-          opacity=clamp(on*(fog?.019:.30)*(1.-.48*t)*${(370/count).toFixed(3)},0.,.74);
+          color=mix(tint*.70,vec3(.70,.80,.89),fog?.26:.39);
+          opacity=clamp(on*(fog?.022:.34)*(1.-.48*t)*${(370/count).toFixed(3)},0.,.74);
           return;
         }
         float bank=floor(i/7.+.5),offset=i-bank*7.;
@@ -847,8 +847,8 @@
         float diameter=arch?.108:(mist?.57+.83*t:.094+.133*t);
         gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,112.);
         vec3 tint=mix(lightAt(bank),vec3(.82,.92,1.),.19+.34*y);
-        color=mix(tint*.64,vec3(.62,.75,.83),mist?.28:.23);
-        opacity=clamp((arch?.24:(mist?.028:.32))*(1.-.49*t+.34*smoothstep(.91,1.,t))*${(370/count).toFixed(3)},0.,.74);
+        color=mix(tint*.70,vec3(.68,.80,.88),mist?.28:.27);
+        opacity=clamp((arch?.27:(mist?.030:.35))*(1.-.49*t+.34*smoothstep(.91,1.,t))*${(370/count).toFixed(3)},0.,.74);
       }`,fragmentShader:waterPoint
     }));
     spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);

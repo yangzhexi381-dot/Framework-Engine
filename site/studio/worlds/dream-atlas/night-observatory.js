@@ -289,13 +289,18 @@
       geo.setAttribute(name,new T.Float32BufferAttribute(data,n));
     const field=new T.Points(geo,new T.ShaderMaterial({
       uniforms,vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
-      vertexShader:`uniform mat3 spin;uniform float density,epoch;attribute float size;varying vec3 tint;varying float shine;
+      vertexShader:`uniform mat3 spin;uniform float density,epoch,focus;attribute float size;varying vec3 tint;varying float shine;
         void main(){
           vec3 d=position*spin;vec4 q=projectionMatrix*viewMatrix*vec4(d,0.);
           gl_Position=vec4(q.xy,q.w*.99999,q.w);
           float diameter=density*size*clamp(sqrt(projectionMatrix[1][1])*.88,1.,3.4);
-          gl_PointSize=max(1.,diameter);
-          tint=color*(.96+.05*sin(epoch*(1.2+position.x)+position.y*320.))*smoothstep(0.,.18,d.y)*min(1.,diameter*diameter);shine=size;
+          // Looking through the telescope is a distinct exposure, not a
+          // magnified roof render. Keep tiny stellar cores visible on
+          // a low-resolution eyepiece without restoring broad halos.
+          gl_PointSize=max(mix(1.,1.28,focus),diameter);
+          float collected=mix(1.,1.63,focus);
+          float covered=min(1.,diameter*diameter);
+          tint=color*(.96+.05*sin(epoch*(1.2+position.x)+position.y*320.))*smoothstep(0.,.18,d.y)*collected*mix(covered,max(.72,covered),focus);shine=size;
         }`,
       fragmentShader:`uniform float fade;varying vec3 tint;varying float shine;
         void main(){vec2 p=abs(gl_PointCoord*2.-1.);float a=exp(-dot(p,p)*5.8);
