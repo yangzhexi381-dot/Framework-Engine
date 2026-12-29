@@ -831,8 +831,29 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         vec2 strata=vec2(cliff.x+cliff.z*.65,cliff.y*2.7+cliff.x*.32);
         float seam=valleyNoise(strata*.51+.38*valleyNoise(strata));
         float fleck=valleyNoise(strata*2.);
+        // Project the spray onto the cove walls, in the same coordinates as the jets.
+        vec2 wall=cliff.xz-vec2(19.,-50.);
+        float cove=1.-smoothstep(5.,10.,length(wall));
+        float dampHeight=cliff.y+.92*(fleck-.5)+1.45*(seam-.5);
+        float wetRock=cove*(1.-smoothstep(.06,2.85,dampHeight));
+        float ledge=seam+.16*(fleck-.5);
+        float resolved=1.-smoothstep(.22,.94,length(fwidth(strata)));
+        float fissure=(1.-smoothstep(.008,.077,abs(ledge-.43)))*resolved*cove;
         diffuseColor.rgb*=.65+.43*seam+.26*fleck;
         diffuseColor.rgb*=.74+.26*smoothstep(-.5,5.,cliff.y);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.59,.63),wetRock)*(1.-.38*fissure);
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.28+.19*fleck,wetRock);
+      `).replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        // Surface gradient in view space, independent of stretched instance UVs.
+        float relief=cove*resolved*(.065*seam+.021*fleck)-.022*fissure;
+        vec3 dxRock=-dFdx(vViewPosition),dyRock=-dFdy(vViewPosition);
+        vec3 axisS=cross(dyRock,normal),axisT=cross(normal,dxRock);
+        float detRock=dot(dxRock,axisS);
+        vec3 slopeRock=dFdx(relief)*axisS+dFdy(relief)*axisT;
+        normal=normalize(normal-slopeRock*sign(detRock)/max(abs(detRock),1.e-7));
       `);
     };
     // Keep shared vertices coincident while cutting ledges and gullies into the slopes.
