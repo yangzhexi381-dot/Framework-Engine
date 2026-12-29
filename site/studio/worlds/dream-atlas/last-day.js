@@ -162,7 +162,7 @@
             .addScaledVector(sideways,sign*.91).normalize();
           const across=direction.clone().cross(leafAxis).normalize();
           const ridge=leafAxis.clone().cross(across).normalize();
-          const length=(.127+.044*Math.sin(j*4.13+phase+sign))*(1.12-.22*u)*(needle?.70:1);
+          const length=(.127+.044*Math.sin(j*4.13+phase+sign))*(1.12-.22*u)*(needle?.70:.73);
           const width=length*(needle?.086:.255+.048*Math.cos(angle));
           const middle=base.clone().addScaledVector(leafAxis,length*.44);
           const tip=base.clone().addScaledVector(leafAxis,length).addScaledVector(ridge,-length*.045);
@@ -183,6 +183,32 @@
     geometry.setIndex(indices);geometry.computeVertexNormals();
     geometry.userData.stems=stems;
     return geometry;
+  }
+  // Three small, folded branch-spray lobes sharing a rooted upright axis.
+  // A lobe is a four-triangle curved rhombus, not a billboard or a
+  // crown-sized rectangle. The surfaces face different spatial directions.
+  function crownCluster(T,lobes=3){
+    const points=[],uvs=[],indices=[];
+    for(let j=0;j<lobes;j++){
+      const angle=j*2.094+.47*j*j,radial=[Math.cos(angle),0,Math.sin(angle)];
+      const sideways=[-radial[2],0,radial[0]],base=.08*j;
+      const point=(r,w,y,u,v)=>{
+        points.push(radial[0]*r+sideways[0]*w,y,radial[2]*r+sideways[2]*w);
+        uvs.push(u,v);
+      };
+      const i=points.length/3,tip=.78+.08*j;
+      point(0,0,base,.5,0);
+      point(.23,-.46,base+tip*.49,0,.5);
+      point(.39,0,base+tip*.53,.5,.5);
+      point(.20,.46,base+tip*.49,1,.5);
+      point(.50,0,base+tip,.5,1);
+      indices.push(i,i+1,i+2,i,i+2,i+3,i+1,i+4,i+2,i+2,i+4,i+3);
+    }
+    const shape=new T.BufferGeometry();
+    shape.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    shape.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+    shape.setIndex(indices);shape.computeVertexNormals();
+    return shape;
   }
   function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots,palms=[],spires=[]}){
     blocks.push(...fixtures);
@@ -360,13 +386,44 @@
         vColor.rgb+=heightWeight*scatter*vec3(.25,.17,.052)*(.3+tip);
       `);
     };
-    // The walkable trees share opaque rooted branchlet geometries. Far
-    // headland scenery and low shrubs remain inexpensive background assets.
-    const branchlets=branchlet(T,quality.vegetation??1);
-    const needleBranchlets=branchlet(T,quality.vegetation??1,true);
+    // Volumetric hierarchy: real folded leaves describe the visible tips;
+    // fine botanical clusters fill the intervening crown and cast its
+    // dappled shade. All clusters grow out of the actual terminal limbs.
+    const richCrown=(quality.vegetation??1)>=.9;
+    const branchlets=branchlet(T,richCrown?1:.48);
+    const needleBranchlets=branchlet(T,richCrown?1:.48,true);
+    const crownLobes=crownCluster(T,richCrown?3:2);
+    let clusterSeed=3935846;
+    const clusterRand=()=>((clusterSeed=Math.imul(clusterSeed,1664525)+1013904223>>>0)/4294967296);
+    const clusterMap=canvas(low?512:1024,low?512:1024,(g,w)=>{
+      g.scale(w/512,w/512);g.lineCap='round';
+      g.strokeStyle='#857b68';g.lineWidth=3.3;
+      g.beginPath();g.moveTo(256,507);g.bezierCurveTo(246,330,270,166,256,11);g.stroke();
+      for(let j=0;j<19;j++){
+        const y=489-j*24.8,cx=256+7*Math.sin(j*.43),radius=201*Math.pow(Math.sin(Math.PI*(j+1)/20),.85);
+        for(const sign of [-1,1]){
+          const x=cx+sign*(radius*(.83+.17*clusterRand())),endY=y-34-14*clusterRand();
+          g.strokeStyle='#9b927b';g.lineWidth=1.5;
+          g.beginPath();g.moveTo(cx,y);g.quadraticCurveTo((cx+x)*.5,y-21,x,endY);g.stroke();
+          for(let k=0;k<18;k++){
+            const u=.13+.83*(k+.3*clusterRand())/18;
+            const X=cx+(x-cx)*u,Y=y+(endY-y)*u+(clusterRand()-.5)*(16+20*Math.sin(Math.PI*u));
+            const r=11+7*clusterRand(),half=5+4*clusterRand(),a=sign*-.35+(clusterRand()-.5)*2.3;
+            const light=Math.round(177+77*clusterRand());
+            g.save();g.translate(X,Y);g.rotate(a);
+            g.fillStyle='rgb('+light+','+light+','+Math.floor(light*.94)+')';
+            g.beginPath();g.moveTo(-r,0);g.bezierCurveTo(-r*.40,-half,r*.42,-half,r,0);
+            g.bezierCurveTo(r*.46,half,-r*.45,half,-r,0);g.fill();
+            g.strokeStyle='rgba(90,87,66,.33)';g.lineWidth=.8;
+            g.beginPath();g.moveTo(-r,0);g.lineTo(r*.74,0);g.stroke();g.restore();
+          }
+        }
+      }
+    });
+    clusterMap.anisotropy=4;
     const leafMaterial=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
-    leafMaterial.customProgramCacheKey=()=>'last-day-rooted-branchlet-v1';
-    leafMaterial.onBeforeCompile=shader=>{
+    const clusterMaterial=new T.MeshLambertMaterial({map:clusterMap,side:T.DoubleSide,alphaTest:.27});
+    function crownWind(shader){
       shader.uniforms.dayTime=t;
       shader.vertexShader=windGLSL+'varying float leafTransmission;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
@@ -382,11 +439,22 @@
         leafTransmission=pow(max(0.,dot(normalize(toLeaf),normalize(vec3(-34.,68.,-106.)))),4.);
       `);
       shader.fragmentShader='varying float leafTransmission;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-        // Warm transmitted light fills the side facing away from the sun.
-        outgoingLight+=diffuseColor.rgb*(.15+vec3(1.,.89,.58)*.28*leafTransmission);
+        outgoingLight+=diffuseColor.rgb*(.23+vec3(1.,.9,.63)*.32*leafTransmission);
         #include <opaque_fragment>
       `);
-    };
+    }
+    leafMaterial.customProgramCacheKey=()=>'last-day-rooted-branchlet-v2';
+    clusterMaterial.customProgramCacheKey=()=>'last-day-rooted-crown-cluster-v2';
+    leafMaterial.onBeforeCompile=clusterMaterial.onBeforeCompile=crownWind;
+    function canopyCluster(anchor,destination,tone,size,slender=false){
+      const direction=new T.Vector3(...destination).sub(new T.Vector3(...anchor));
+      const len=direction.length();
+      if(len<.035)direction.set(.18,1.,.02);
+      direction.normalize();
+      const stretch=slender?Math.min(1.55,Math.max(.72,len+size*.36)):Math.min(2.60,Math.max(1.45,len*1.60+size*.44));
+      const spread=slender?.46+size*.22:(1.15+size*.35)*(richCrown?1:1.04);
+      add(crownLobes,tone,...anchor,spread,stretch,spread,clusterMaterial,direction);
+    }
     function sprout(anchor,destination,tone,size,geometry=branchlets){
       const direction=new T.Vector3(...destination).sub(new T.Vector3(...anchor));
       const length=direction.length();
@@ -520,19 +588,20 @@
             const tone=Math.max(0,Math.min(3,Math.floor(1.3+dy*.94-dx*.5+next())));
             const size=1.72+next()*1.49;
             const dz=next()*2.5-1.25,roll=next()*2.9;
-            // Keep all original random draws: branch positions, palettes and
-            // the rest of the street must remain identical. Fewer solid
-            // branchlets carry leaves individually along their connected stems.
-            if(b%(low?2:(quality.vegetation??1)<.9?4:3)!==0)continue;
+            // Preserve each original crown seed, but distribute small
+            // curved sprays from actual branch roots, rather than placing
+            // disconnected broad cards around a branch tip.
             const u=.22+.69*b/Math.max(1,(low?4:7)-1);
             const anchor=terminalCurve.getPoint(.5+.45*u).toArray();
-            sprout(anchor,[tip[0]+dx,tip[1]+dy+.32+.16*Math.sin(roll),tip[2]+dz],hues[tone],size);
+            const target=[tip[0]+dx,tip[1]+dy+.32+.16*Math.sin(roll),tip[2]+dz];
+            canopyCluster(anchor,target,hues[tone],size);
+            if(richCrown?b%3===0:b===0&&k===0)sprout(anchor,target,hues[tone],size);
           }
           // Short drooping lateral shoots break up the underside of the crown.
           for(let b=0;b<(low?1:2);b++){
             const p=b===1?end:twig;
-            if(b!==0)continue;
-            sprout(p,[end[0],end[1]-.30,end[2]],hues[0],1.65);
+            canopyCluster(p,[end[0]+.15*Math.sin(angle+b),end[1]-.30,end[2]+.34*Math.cos(angle+b)],hues[b],1.65);
+            if(richCrown&&b===0)sprout(p,[end[0],end[1]-.30,end[2]],hues[0],1.65);
           }
         }
       }
@@ -615,8 +684,10 @@
       for(let j=0;j<(low?14:24);j++){
         const u=j/(low?14:24),a=j*2.4+z,r=h*(.105-.088*u);
         const Y=y+h*(.42+.49*u);
-        sprout([x+.13,Y,z+.07],[x+.13+r*Math.sin(a),Y+.34,z+r*Math.cos(a)],
-          ['#377352','#618c41','#85a957'][j%3],.42+r,needleBranchlets);
+        const anchor=[x+.13,Y,z+.07],target=[x+.13+r*Math.sin(a),Y+.34,z+r*Math.cos(a)];
+        const tone=['#377352','#618c41','#85a957'][j%3];
+        if(richCrown||j%4===0)sprout(anchor,target,tone,.42+r,needleBranchlets);
+        else canopyCluster(anchor,target,tone,.42+r,true);
       }
     }
     finishWood();
@@ -1441,5 +1512,5 @@
     const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,controller.moving);
     return {update,interaction,blocked,ratio,motion,resolutionActive:()=>!uhd.checked&&controller.moving};
   }
-  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,defaultUhd,motionController,coastReflection,branchlet,build});
+  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,defaultUhd,motionController,coastReflection,branchlet,crownCluster,build});
 })();

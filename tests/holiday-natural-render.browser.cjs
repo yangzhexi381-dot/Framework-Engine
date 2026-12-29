@@ -10,11 +10,11 @@ const {chromium}=require('playwright');
  const profile=process.env.FE_NATURAL_PROFILE||'desktop';
  const portrait=profile!=='desktop',quality=portrait?'medium':'high';
  const shots=profile==='portrait'?[
-   {name:'meadow-inner',pose:[-20,-28,0,-.27]},
-   {name:'meadow-outer',pose:[-27,-39,0,-.24]}
+   {name:'meadow-inner',pose:[-20,-28,1.57,-.27]},
+   {name:'meadow-outer',pose:[-27,-39,1.57,-.24]}
  ]:profile==='relief'?[
-   {name:'near-crag',pose:[-10,-6,0,.22]},
-   {name:'far-range',pose:[-27,-39,0,.02]}
+   {name:'near-crag',pose:[-19,-9,-.10,.18]},
+   {name:'far-range',pose:[-28,0,1.57,.02]}
  ]:profile==='crown'?[
    {name:'tree-from-below',pose:[-4.6,32,0,.37]},
    {name:'midrange-forest',pose:[-17,-26,0,.08]}
@@ -62,8 +62,8 @@ const {chromium}=require('playwright');
   for(const before of records.filter(m=>m.label==='before')){
     const after=records.find(m=>m.label==='after'&&m.name===before.name);
     assert.deepEqual(after.buffer,before.buffer,'same buffer '+before.name);
-    assert.ok(after.state.draws<=before.state.draws+6,'bounded draw growth '+before.name);
-    assert.ok(after.state.triangles<=before.state.triangles+(portrait?330000:550000),'bounded triangles '+before.name);
+    assert.ok(after.state.draws<=before.state.draws+12,'bounded draw growth '+before.name);
+    assert.ok(after.state.triangles<=before.state.triangles+(portrait?170000:260000),'bounded triangles '+before.name);
     console.log(before.name,JSON.stringify({before:before.state,after:after.state,beforeFrames:before.frameMs,afterFrames:after.frameMs}));
   }
  }finally{await browser.close()}

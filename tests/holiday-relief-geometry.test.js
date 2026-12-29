@@ -26,10 +26,11 @@ test('eroded rock duplicate vertices use continuous normals, with bounded triang
   assert.ok(groups.size<p.count);
  }
 });
-test('both crown profiles are rooted, three-dimensional, finite, bounded geometry',()=>{
- for(const compact of [false,true]){
+test('all crown profiles are rooted, three-dimensional, finite, bounded geometry',()=>{
+ for(const compact of [false,true,'far']){
   const g=crownClusterGeometry(T,compact),pos=g.attributes.position,ix=g.index.array;
-  assert.ok(ix.length/3<=(compact?86:150));
+  assert.ok(ix.length/3<=(compact==='far'?22:compact?37:46));
+  const uv=g.attributes.uv;assert.ok([...uv.array].some(v=>v<.04)&&[...uv.array].some(v=>v>.8));
   assert.equal(pos.count,g.attributes.normal.count);
   for(const val of pos.array)assert.ok(Number.isFinite(val));
   g.computeBoundingBox();assert.ok(g.boundingBox.min.y<=.02&&g.boundingBox.max.y>.7);
