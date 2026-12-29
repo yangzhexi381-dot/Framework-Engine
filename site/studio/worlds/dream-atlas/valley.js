@@ -1810,13 +1810,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const a=j*2.399963,dx=Math.cos(a),dz=Math.sin(a);
       const root=.08+.16*((j*3)%7)/6;
       const length=.40+.60*(.5+.5*Math.sin(j*2.77+.91));
-      const lean=.14+.37*(1-length),width=.021+.013*(.5+.5*Math.cos(j*4.2));
-      const shade=.83+.13*Math.sin(j*3.3);
+      const lean=.14+.37*(1-length),width=.031+.013*(.5+.5*Math.cos(j*4.2));
+      const shade=.97+.13*Math.sin(j*3.3);
       const base=p.length/3,tip=root+lean;
       p.push(dx*root-dz*width,-.05,dz*root+dx*width,
              dx*root+dz*width,-.045,dz*root-dx*width,
              dx*tip,length,dz*tip);
-      c.push(.36,.39,.29,.43,.46,.35,shade,shade*.98,shade*.85);
+      c.push(.58,.62,.48,.64,.68,.51,shade,shade*1.01,shade*.93);
       ix.push(base,base+1,base+2);
     }
     const g=new r.BufferGeometry();
@@ -1827,13 +1827,18 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   function railSwardMaterial(r){
     const close=railTuftGeometry(r,12),far=railTuftGeometry(r,6);
     const material=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
-    material.customProgramCacheKey=()=> 'fe-rail-rooted-sward-2';
+    material.customProgramCacheKey=()=> 'fe-rail-rooted-sward-3';
     material.onBeforeCompile=s=>{
-      s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
-        #include <defaultnormal_vertex>
-        transformedNormal=normalMatrix*normalize(vec3(0.,1.,0.)+.34*normalize(mat3(instanceMatrix)*normal));`);
+      // A thin leaf transmits sky illumination through either face. After
+      // Three's double-sided flip, orient the lighting normal toward the sky;
+      // keep blade tilt so the direct sun still separates individual laminae.
+      s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec3 railUp=normalize(mat3(viewMatrix)*vec3(0.,1.,0.));
+        if(dot(normal,railUp)<0.) normal=-normal;
+        normal=normalize(mix(normal,railUp,.57));`);
       s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*.07;
+        outgoingLight+=diffuseColor.rgb*.10;
         #include <opaque_fragment>`);
     };
     return {close,far,material};
@@ -1841,7 +1846,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   function railSward(r,group,kind,height,route,i,density,{close,far,material}){
     const nearRows=[],farRows=[];
     const snow=kind==='snow';
-    const [green,tip]=({snow:['#82958a','#b8c6bb'],maple:['#827c43','#c29b58'],
+    const [green,tip]=({snow:['#99a99b','#c4d0c1'],maple:['#827c43','#c29b58'],
       orchard:['#688444','#b4b46d'],meadow:['#718e45','#c5b86f'],
       green:['#557d42','#a5b376'],palm:['#829347','#bdad67']})[kind]??['#79934c','#bdad67'];
     const baseTint=new r.Color(green),tipTint=new r.Color(tip);
@@ -1849,7 +1854,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       // Keep the short old meadow profile instead of tall bright spears.
       const tone=snow?baseTint.clone().lerp(tipTint,.22+.25*Math.sin(x*2.31+z*1.9)**2):new r.Color(tint);
       const y=railGround(x,z,height)-.022;
-      const row=[x,y,z,h*(snow?.50:.62),a,tone,Math.max(1,Math.min(1.72,spread))];
+      const row=[x,y,z,h*(snow?.58:.69),a,tone,Math.max(1,Math.min(1.72,spread))];
       (Math.abs(x)<17&&!extra?nearRows:farRows).push(row);
     };
     function finish(){
@@ -1871,7 +1876,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         for(let j=0;j<rows.length;j++){
           const [x,y,z,h,a,tint,spread]=rows[j];
           pose.position.set(x,y,z);pose.rotation.y=a;
-          pose.scale.set(h*spread*1.65,h,h*spread*1.65);pose.updateMatrix();
+          pose.scale.set(h*spread*1.38,h,h*spread*1.38);pose.updateMatrix();
           mesh.setMatrixAt(j,pose.matrix);mesh.setColorAt(j,tint);
         }
         mesh.name='Lightbound rooted rail meadow';mesh.receiveShadow=true;

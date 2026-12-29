@@ -129,7 +129,7 @@ test('rail tussock profiles contain slender independent leaves at bounded height
   for(let i=0;i<p.count;i+=3){
    const a=new T.Vector3().fromBufferAttribute(p,i),b=new T.Vector3().fromBufferAttribute(p,i+1),c=new T.Vector3().fromBufferAttribute(p,i+2);
    assert.ok(a.y<0&&b.y<0&&c.y>.39&&c.y<=1);
-   assert.ok(a.distanceTo(b)<.075);
+   assert.ok(a.distanceTo(b)<.095);
    assert.ok(b.sub(a).cross(c.sub(a)).length()>1e-5);
   }
  }
