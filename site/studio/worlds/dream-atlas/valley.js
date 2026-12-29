@@ -188,6 +188,16 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const tip=middle.map((p,i)=>p+d1[i]*length*.38);
     return {origin,middle,tip};
   }
+  // Reserve room for the basal flare and a path between mature trunks.
+  function groveSpace(trees,x,z,h){
+    return trees.every(([a,b,height])=>Math.hypot(x-a,z-b)>=.58+.074*(h+height));
+  }
+  function orchardFork(x,y,z,h,angle,k){
+    const t=k/4,az=angle+k*2.4;
+    const start=k===4?.40:.19+.18*t+.019*Math.sin(az);
+    const shape=branchGrowth(x,y+h*start,z,az,1.04-.76*t,h*(.245-.044*t),.28*Math.sin(az));
+    return {...shape,az,radius:h*(k===4?.0044:.0175*(1-.78*start/.40))};
+  }
   // Patch-scale vegetation rather than independent random colours. Shore
   // moisture and slope influence stature; overlapping colonies have their
   // own broad, irregular boundaries independent of camera and quality.
@@ -401,7 +411,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             if(v<62)v=62-94*Math.tanh((62-v)/94);
             if(v>426)v=426+34*Math.tanh((v-426)/34);
           }
-          stroke(x,y,u,v,1.8+depth*depth*.63,'#726659');
+          // Main wood is modelled. Keep only fine twig lines in blossom sprays.
+          const width=nearGrass&&type==='leaf'?1.35+depth*.52:1.8+depth*depth*.63;
+          stroke(x,y,u,v,width,'#726659');
           if(depth){
             for(let i=-1;i<=1;i++){
               twig(u,v,angle*.8+i*(.45+rand()*.63)+rand()*.5-.25,length*(.55+rand()*.34),depth-1);
@@ -594,6 +606,18 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         // End the solid core just below their first fork on the 512-unit map.
         const sprayBase=pine?.04:.19,sprayHeight=.87;
         const fork=sprayBase+sprayHeight*twigScale*(twigRise/512);
+        if(crossed&&nearGrass&&!pine&&kind!=='bare'){
+          // The outer grove can be approached on foot. Bind the sprays to
+          // separate timber forks instead of crossing them through one pole.
+          put(bark,x,y-.09,z,h*.020,.09+h*.40,angle,0xffffff);
+          for(let k=0;k<5;k++){
+            const {origin,middle,tip,az,radius}=orchardFork(x,y,z,h,angle,k);
+            segment(origin,middle,radius);
+            segment(middle,tip,radius*.62);
+            put(broadleaf,...tip,h*(.64-.046*k),h*(.68-.042*k),az,tint,-.38+.08*k);
+          }
+          return;
+        }
         const stemHeight=crossed ? .09+h*(pine?.78:fork-.024) : h*.88;
         put(bark,x,y-.09,z,h*.024,stemHeight,angle,0xffffff);
         if(clock&&Math.abs(x-16)<39&&z> -36){
@@ -1494,6 +1518,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         if(!stable(x,z,top,.64)||top<3.5)return;
         h=Math.min(h,3.2+.26*h);
       }
+      if(!onLedge&&z< -49&&!groveSpace(trees,x,z,h))return;
       grove.tree(x,onLedge?top-.18:ground,z,h,kind,c);
       if(!onLedge)trees.push([x,z,h,kind]);
     }
