@@ -19,6 +19,13 @@ const {chromium}=require('playwright');
     const ctx=await browser.newContext({viewport:{width:shot.width,height:shot.height},deviceScaleFactor:1,reducedMotion:'reduce'});
     await ctx.addInitScript(()=>{
       window.feEvidenceSamples=[];
+      window.feEvidenceFormats=[];
+      const formats=WebGL2RenderingContext.prototype.getInternalformatParameter;
+      WebGL2RenderingContext.prototype.getInternalformatParameter=function(target,format,pname){
+        const result=formats.call(this,target,format,pname);
+        if(pname===this.SAMPLES)window.feEvidenceFormats.push({format,counts:Array.from(result||[])});
+        return result;
+      };
       const method=WebGL2RenderingContext.prototype.renderbufferStorageMultisample;
       WebGL2RenderingContext.prototype.renderbufferStorageMultisample=function(target,samples,format,width,height){
         window.feEvidenceSamples.push({samples,format,width,height});
@@ -40,7 +47,10 @@ const {chromium}=require('playwright');
     const report=await page.evaluate(async()=>{
       const c=document.querySelector('#view canvas'); const frames=[];
       let last=performance.now(); for(let i=0;i<5;i++){const now=await new Promise(r=>requestAnimationFrame(r));if(now>=last)frames.push(now-last);last=now}
-      return {buffer:[c.width,c.height],state:atlasDev.state(),samples:window.feEvidenceSamples,frameMs:frames.sort((a,b)=>a-b)};
+      const gl=c.getContext('webgl2');
+      const hdr=!!gl.getExtension('EXT_color_buffer_float');
+      const candidates=[gl.RGBA16F,gl.RGBA8,gl.DEPTH_COMPONENT24].map(format=>({format,counts:Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES)||[])}));
+      return {buffer:[c.width,c.height],state:atlasDev.state(),samples:window.feEvidenceSamples,formats:window.feEvidenceFormats,capabilities:{hdr,deviceMemory:navigator.deviceMemory||8,maxSamples:gl.getParameter(gl.MAX_SAMPLES),candidates},frameMs:frames.sort((a,b)=>a-b)};
     });
     assert.ok(report.state.draws>0&&report.state.triangles>2,'actual scene rendered');
     assert.equal(report.state.quality,'high');
