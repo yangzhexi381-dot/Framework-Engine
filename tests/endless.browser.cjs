@@ -17,8 +17,23 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     });
     await p.goto(root + '#archive');
     await p.click('[href="#archive=NA-005"]');
-    await p.click('#archive-work-launch');
-    await p.waitForSelector('#journey');
+    // Hold the entry module so a real pointer click cannot be silently lost
+    // between HTML paint and event-handler registration.
+    let releaseModule;
+    const moduleGate = new Promise(resolve => releaseModule = resolve);
+    await p.route('**/between/endless/main.js?*', async route => {
+      await moduleGate;
+      await route.continue();
+    });
+    const launch = p.click('#archive-work-launch');
+    try {
+      await p.waitForSelector('#journey[disabled]', { timeout: 60000 });
+      for (const id of ['connected', 'journey', 'book', 'resume'])
+        assert.equal(await p.locator('#' + id).isDisabled(), true);
+    } finally { releaseModule(); }
+    await launch;
+    await p.unroute('**/between/endless/main.js?*');
+    await p.waitForSelector('#journey:enabled', { timeout: 60000 });
     const click = (id) => p.click('#' + id);
     const ready = () => p.waitForSelector('#loading', { state: 'hidden', timeout: 60000 });
     // Initial loading can already be hidden before the async visit begins,
