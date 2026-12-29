@@ -1,5 +1,6 @@
 import '../../cinema.js?v=5';
 import { work } from './work.js';
+import { boundedFade } from './loading-fade.js';
 import { sections } from './world-layout.js';
 import { setupReader, chapterText } from './reader.js';
 
@@ -140,12 +141,12 @@ async function visit(n, kind, pose, i = 0, force = false) {
   const swap = force || !active || !journey || !inStory() || !connected(currentScene, key(n)) || !!pose;
   busy = true;
   game?.pause(true);
-  if (swap) {
-    $('loading').textContent = journey ? transitions[n] || info(n)?.[0] : info(n)[0];
-    $('loading').hidden = false;
-    if (!reduced) await $('loading').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 430 }).finished;
-  }
   try {
+    if (swap) {
+      $('loading').textContent = journey ? transitions[n] || info(n)?.[0] : info(n)[0];
+      $('loading').hidden = false;
+      if (!reduced) await boundedFade($('loading'), 0, 1, 430);
+    }
     if (!interlude && swap) {
       if (!canvas.getContext('webgl2', { antialias: true })) {
         preview(n, 'WebGL 2 不可用，显示运行截图');
@@ -174,7 +175,7 @@ async function visit(n, kind, pose, i = 0, force = false) {
     for (const id of ['quality', 'reset', 'photo', 'stick']) $(id).hidden = interlude;
     if (journey) present(i);
     if (swap && !reduced)
-      await $('loading').animate([{ opacity: 1 }, { opacity: 0 }], { duration: 520 }).finished;
+      await boundedFade($('loading'), 1, 0, 520);
   } catch (error) {
     console.error(error);
     if (interlude) home();
