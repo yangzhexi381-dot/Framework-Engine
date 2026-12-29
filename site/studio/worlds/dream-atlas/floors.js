@@ -135,7 +135,30 @@
         ctx.lineTo(x+size,z+.28*size);ctx.lineTo(x+.24*size,z+.84*size);ctx.fill();
       }
     });
-    const terrazzo=new T.MeshStandardMaterial({map:tile,roughness:.41,bumpMap:tile,bumpScale:.0012});
+    // The colour paint includes the inherited room palette and contact AO.
+    // Neither should deform the stone. A separate linear microstructure stores
+    // height in R and relative roughness in G (the channels Three samples).
+    // Seed independently so the layout and exhibit animation remain identical.
+    const stoneData=paint(1024,1536,(ctx,w,h)=>{
+      ctx.scale(w/15,h/24);ctx.translate(7.5,10);
+      ctx.fillStyle='rgb(128,150,0)';ctx.fillRect(-8,-10,16,24);
+      let seed=112973;
+      const sample=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      for(let i=0;i<12700;i++){
+        const x=sample()*15-7.5,z=sample()*24-10,r=.009+.035*sample()**2;
+        const height=128+Math.round((sample()-.5)*24);
+        const rough=135+Math.round(sample()*34);
+        ctx.fillStyle='rgb('+height+','+rough+',0)';
+        ctx.beginPath();ctx.moveTo(x-r,z);ctx.lineTo(x+.15*r,z-r);
+        ctx.lineTo(x+r,z+.28*r);ctx.lineTo(x+.24*r,z+.84*r);ctx.fill();
+      }
+      // Recessed matte joints: the green channel stays rougher than polished faces.
+      ctx.lineWidth=.020;ctx.strokeStyle='rgb(99,226,0)';
+      for(let i=-5;i<=5;i++)for(let j=-7;j<10;j++)ctx.strokeRect(1.5*i,1.5*j,1.5,1.5);
+    });
+    stoneData.colorSpace=T.NoColorSpace;
+    const terrazzo=new T.MeshStandardMaterial({map:tile,roughness:.68,
+      roughnessMap:stoneData,bumpMap:stoneData,bumpScale:.0022});
     // Trace back to the window plane. The same ray projects moving silhouettes.
     const slope=sun.position.y/-sun.position.x, skew=sun.position.z/sun.position.x;
     const aperture=`
@@ -167,7 +190,7 @@
     const touch=window.matchMedia?.('(pointer:coarse)');
     let lastTime=-1,lastShadow=-1,lastFloor=-1,low=false;
     mirror.matrixAutoUpdate=false;
-    terrazzo.addEventListener('dispose',()=>{frame.dispose();mask.dispose()});
+    terrazzo.addEventListener('dispose',()=>{frame.dispose();mask.dispose();stoneData.dispose()});
     // Soft occlusion mask for moving objects. Project each sample along
     // the same direction as the windows, then widen its penumbra by height.
     const mask=paint(768,640,()=>{});
@@ -271,10 +294,10 @@
         float fresnel=.045+.955*pow(angle,5.);
         float coat=shine*(1.-smoothstep(.01,.04,abs(stonePos.y-floorY)))*min(.61,fresnel+.035);
         vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-        uv+=.019*worldN.xz;
+        uv+=.008*worldN.xz;
         vec2 border=min(uv,1.-uv);
         coat*=smoothstep(0.,.026,min(border.x,border.y));
-        float blur=clamp(.92+.95*angle+1.6*(.55-stone)+2.*grout,.55,3.5);
+        float blur=clamp(.50+2.25*roughnessFactor+.58*angle+1.5*grout,.55,3.5);
         vec3 reflected=textureLod(polish,clamp(uv,.005,.995),blur).rgb;
         outgoingLight=mix(outgoingLight,reflected,coat*(1.-.91*grout));
         #include <opaque_fragment>`);
@@ -460,7 +483,14 @@
         outgoingLight=outgoingLight*shade+vec3(.41,.245,.105)*smoothstep(6.7,7.,room.x)*exp(-glow*3.1);
         float grain=fract(sin(dot(floor(room*90.),vec3(7.31,31.27,9.71)))*4125.6);
         float resolved=1.-smoothstep(.005,.019,length(fwidth(room)));
-        outgoingLight*=1.+.072*(grain-.5)*resolved;
+        outgoingLight*=1.+.026*(grain-.5)*resolved;
+        // Diffuse bounce from the existing luminous window side and floor,
+        // strongest on downward-facing soffits; no new light, geometry or hue.
+        vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+        float down=max(0.,-worldN.y);
+        float windowFalloff=exp(-max(0.,room.x+7.42)*.12);
+        float bounce=down*(.026+.13*windowFalloff);
+        outgoingLight+=diffuseColor.rgb*bounce*vec3(.95,1.,.97);
         float softSun=galleryLight(vec3(room.x,y,room.z));
         outgoingLight*=mix(vec3(.91,.94,.96),vec3(1.04,1.02,.97),softSun);
         outgoingLight+=vec3(.068,.057,.039)*softSun;
