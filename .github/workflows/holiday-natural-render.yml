@@ -1,0 +1,53 @@
+name: Holiday natural render evidence
+on:
+  pull_request:
+    paths:
+      - 'site/studio/worlds/dream-atlas/valley.js'
+      - 'scripts/hosted-atlas-valley.mjs'
+      - 'tests/holiday-natural-render.browser.cjs'
+      - '.github/workflows/holiday-natural-render.yml'
+
+permissions:
+  contents: read
+jobs:
+  render-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, portrait, relief, crown]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/art-browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/art-browser/node_modules/.bin/playwright" install --with-deps chromium
+          npm run build:static
+          (cd baseline && npm run build:static)
+          python3 -m http.server 8020 --bind 127.0.0.1 --directory baseline/dist > "$RUNNER_TEMP/before-http.log" 2>&1 &
+          before=$!
+          python3 -m http.server 8021 --bind 127.0.0.1 --directory dist > "$RUNNER_TEMP/after-http.log" 2>&1 &
+          after=$!
+          trap 'kill "$before" "$after" 2>/dev/null || true' EXIT
+          for i in $(seq 1 10); do
+            if curl -fsS -o /dev/null http://127.0.0.1:8020/ && curl -fsS -o /dev/null http://127.0.0.1:8021/; then break; fi
+            sleep 1
+          done
+          FE_NATURAL_PROFILE="${{ matrix.profile }}" FE_NATURAL_OUTPUT="$RUNNER_TEMP/holiday-natural-render" FE_NATURAL_BEFORE=http://127.0.0.1:8020/ FE_NATURAL_AFTER=http://127.0.0.1:8021/ NODE_PATH="$RUNNER_TEMP/art-browser/node_modules" node tests/holiday-natural-render.browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holiday-natural-render-before-after-${{ matrix.profile }}
+          path: ${{ runner.temp }}/holiday-natural-render/
+          if-no-files-found: warn
+          retention-days: 14

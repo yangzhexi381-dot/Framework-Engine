@@ -61,7 +61,7 @@ export function hostedLastDay(html){
     .replace(draw,draw+'$e?.resolutionMotion?.(Ie,hn||En,Ug);')
     .replace('draws:feFilmDraws','draws:feFilmDraws,resolutionActive:$e.resolutionActive?.()??null')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
-    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=11"> </script><script src="./night-haven.js')
+    .replace('<script src="./night-haven.js','<script src="./last-day.js?v=14"> </script><script src="./night-haven.js')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }

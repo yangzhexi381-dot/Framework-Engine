@@ -59,18 +59,23 @@ test('细节草丛只在固定近路、近岸和观景台带内选取，移动�
  const poses=Array.from({length:9000},(_,i)=>[2+i%200*.015,0,i/200,.24,0,null]);
  const params=[poses,1,()=>0,()=>1,()=>1.2];
  const a=grassDetailCohort(...params),b=grassDetailCohort(...params);
- assert.equal(a.size,3500);assert.deepEqual([...a],[...b]);
+ assert.equal(a.size,1400);assert.deepEqual([...a],[...b]);
  assert.equal(grassDetailCohort(poses,.5,()=>0,()=>1,()=>1.2).size,0);
  assert.equal(grassDetailCohort([[100,0,100,.3]],1,()=>0,()=>1,()=>1.2).size,0);
 });
 
-test('全域经济型草叶仍有非共面中脉，仅11个三角，适用于中远景和手机',()=>{
+test('全域经济型草丛的七片真叶跨多个方向，根部铺开而非贴图',()=>{
  const g=grassTuftGeometry(T,[.61,.78,.91,.72],'compact'),p=g.attributes.position;
- assert.equal(g.index.count/3,11);
- for(const i of [0,5]){
-  const L=new T.Vector3().fromBufferAttribute(p,i+1), M=new T.Vector3().fromBufferAttribute(p,i+2), R=new T.Vector3().fromBufferAttribute(p,i+3);
-  assert.ok(M.distanceTo(L.clone().add(R).multiplyScalar(.5))>.02);
+ assert.equal(g.index.count/3,7);assert.equal(p.count,21);
+ const directions=new Set();
+ for(let i=0;i<p.count;i+=3){
+  const a=new T.Vector3().fromBufferAttribute(p,i),b=new T.Vector3().fromBufferAttribute(p,i+1),c=new T.Vector3().fromBufferAttribute(p,i+2);
+  assert.ok(a.y<0&&b.y<0&&c.y>.3);
+  const n=b.sub(a).cross(c.sub(a));assert.ok(n.length()>.001);
+  directions.add(Math.round(Math.atan2(n.x,n.z)*10));
  }
+ assert.ok(directions.size>=5);
+ g.computeBoundingBox();assert.ok(g.boundingBox.max.x-g.boundingBox.min.x>.65);
  assert.ok([...g.attributes.normal.array].every(Number.isFinite));
 });
 test('四季原野全域草丛不再依赖固定矩形内的几何切换',()=>{
@@ -78,4 +83,15 @@ test('四季原野全域草丛不再依赖固定矩形内的几何切换',()=>{
  assert.match(source,/if\(nearGrass\)\{\s*const scale=h/);
  assert.match(source,/grass=nearGrass\?null:spray\('grass'\)/);
  assert.doesNotMatch(source,/nearGrass&&z> -32/);
+});
+
+test('外部草甸使用更小的四片立体叶片及独立根部而非矩形草地贴图',()=>{
+ const g=grassTuftGeometry(T,[.61,.78,.91,.72],'fine');
+ assert.equal(g.index.count/3,4);
+ assert.equal(g.attributes.position.count,12);
+ assert.ok([...g.attributes.normal.array].every(Number.isFinite));
+ const p=g.attributes.position;
+ for(let i=0;i<p.count;i+=3){
+  assert.ok(p.getY(i)<0&&p.getY(i+1)<0&&p.getY(i+2)>.3);
+ }
 });

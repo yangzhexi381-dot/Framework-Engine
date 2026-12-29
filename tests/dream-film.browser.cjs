@@ -193,8 +193,8 @@ async function afterFrames(page){
       await page.locator('#view canvas').screenshot({path:path.join(out,id+'-valley.png'),timeout:60000});
     }
     assert.ok(!files[0].equals(files[1]),id+' screenshot changes');
-    assert.ok(samples[1].draws<=samples[0].draws+35,id+' uses bounded added draw calls');
-    assert.ok(samples[1].triangles<=samples[0].triangles*2.9+8000,id+' uses bounded added geometry');
+    assert.ok(samples[1].draws<=samples[0].draws+35,id+' uses bounded added draw calls: '+samples[1].draws+' <= '+(samples[0].draws+35));
+    assert.ok(samples[1].triangles<=samples[0].triangles*2.9+8000,id+' uses bounded added geometry: '+samples[1].triangles+' <= '+Math.floor(samples[0].triangles*2.9+8000));
   }
   await page.close();
   const phone=await browser.newPage({viewport:{width:393,height:736},hasTouch:true,isMobile:true,deviceScaleFactor:1});

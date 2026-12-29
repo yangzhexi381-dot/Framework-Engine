@@ -419,3 +419,6 @@ setInterval(() => {
     read(mode === 'journey' ? chapter : theatre ? (z < -15 ? 4 : z < -8 ? 1 : 4) : chapter);
   };
 }, 500);
+
+// Static cover buttons must not accept clicks before their module handlers exist.
+for (const id of ['connected', 'journey', 'book', 'resume']) $(id).disabled = false;
