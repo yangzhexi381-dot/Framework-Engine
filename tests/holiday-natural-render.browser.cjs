@@ -7,10 +7,17 @@ const {chromium}=require('playwright');
  await fs.mkdir(out,{recursive:true});
  const browser=await chromium.launch({args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const records=[];
+ const portrait=process.env.FE_NATURAL_PROFILE==='portrait';
+ const quality=portrait?'medium':'high';
+ const shots=portrait?[{name:'meadow-inner',pose:[-20,-28,0,-.27]},{name:'meadow-outer',pose:[-27,-39,0,-.24]}]:[
+  {name:'overlook',pose:[23,32,0,-.48]},
+  {name:'bank',pose:[16,24,0,-.28]},
+  {name:'cascade',pose:[19,-25,0,-.03,6]}
+ ];
  try{
   for(const [label,base] of [['before',process.env.FE_NATURAL_BEFORE],['after',process.env.FE_NATURAL_AFTER]]){
    assert.ok(base,'missing '+label+' URL');
-   const ctx=await browser.newContext({viewport:{width:960,height:600},deviceScaleFactor:1,reducedMotion:'reduce'});
+   const ctx=await browser.newContext({viewport:portrait?{width:393,height:780}:{width:960,height:600},deviceScaleFactor:1,reducedMotion:'reduce',isMobile:portrait,hasTouch:portrait});
    const page=await ctx.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    page.on('console',m=>{if(m.type()==='error'&&/THREE|WebGL|shader/i.test(m.text()))errors.push(m.text())});
@@ -19,13 +26,9 @@ const {chromium}=require('playwright');
    await page.goto(url.href,{timeout:90000});
    await page.locator('#start:enabled').click({timeout:90000});
    await page.waitForFunction(()=>window.atlasDev?.ready()&&atlasDev.state().id==='fields',null,{timeout:90000});
-   await page.evaluate(()=>atlasDev.quality('high'));
+   await page.evaluate(q=>atlasDev.quality(q),quality);
    const devtools=await ctx.newCDPSession(page);
-   for(const shot of [
-     {name:'overlook',pose:[23,32,0,-.48]},
-     {name:'bank',pose:[16,24,0,-.28]},
-     {name:'cascade',pose:[19,-25,0,-.03,6]}
-   ]){
+   for(const shot of shots){
      await page.evaluate(p=>atlasDev.move(...p),shot.pose);
      await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
      const report=await page.evaluate(async()=>{
@@ -35,7 +38,7 @@ const {chromium}=require('playwright');
        return {state:atlasDev.state(),buffer:[c.width,c.height],frameMs:frames.sort((a,b)=>a-b)};
      });
      assert.ok(report.state.draws>0&&report.state.triangles>2);
-     assert.equal(report.state.quality,'high');
+     assert.equal(report.state.quality,quality);
      assert.ok(Math.abs(report.state.x-shot.pose[0])<.5&&Math.abs(report.state.z-shot.pose[1])<.5);
      assert.equal(await page.locator('#fault').isVisible(),false);
      records.push({label,name:shot.name,...report});
@@ -51,7 +54,7 @@ const {chromium}=require('playwright');
     const after=records.find(m=>m.label==='after'&&m.name===before.name);
     assert.deepEqual(after.buffer,before.buffer,'same buffer '+before.name);
     assert.ok(after.state.draws<=before.state.draws+3,'bounded draw growth '+before.name);
-    assert.ok(after.state.triangles<=before.state.triangles+140000,'bounded triangles '+before.name);
+    assert.ok(after.state.triangles<=before.state.triangles+(portrait?170000:235000),'bounded triangles '+before.name);
     console.log(before.name,JSON.stringify({before:before.state,after:after.state,beforeFrames:before.frameMs,afterFrames:after.frameMs}));
   }
  }finally{await browser.close()}

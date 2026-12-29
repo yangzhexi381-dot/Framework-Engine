@@ -132,6 +132,23 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const limbWood=clock?new r.CylinderGeometry(.62,1,1,7,1,false).translate(0,.5,0):wood;
     function shadeSpray(m,kind){
       const ground=kind==='grass'||kind==='flower';
+      // Estimate exposure at the vertices of each folded spray. Use the
+      // branch frame so the sunlit edge stays put when the camera turns.
+      const leafExposure=kind==='leaf'?`
+            float aspectSun=dot(normalize(dome),lightRay);
+            float exposed=smoothstep(-.24,.72,aspectSun+.29*(uv.y-.45));
+            canopy.z=mix(.16*canopy.z,.8+.2*canopy.z,exposed);`:'';
+      const leafLight=kind==='leaf'?`
+            // Use the existing map before seasonal tinting to distinguish
+            // pale blade surfaces from dark woody stems.
+            float bladeLight=1.;
+            #ifdef USE_MAP
+              bladeLight=smoothstep(.11,.54,sampledDiffuseColor.g);
+            #endif
+            float openLeaf=canopy.z*(.28+.72*bladeLight);
+            shade*=mix(.78,1.23,openLeaf);
+            transmission*=.26+1.92*openLeaf;
+          `:kind==='bare'?'transmission=vec3(0.);':'';
       m.customProgramCacheKey=()=>'meadow-'+kind;
       m.onBeforeCompile=s=>{
         s.uniforms.gustTime=wind;
@@ -160,6 +177,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             vec3 toLeaf=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
             float scatter=pow(max(0.,dot(normalize(toLeaf),lightRay)),4.);
             canopy=vec3(scatter,uv.y,.5+.5*sin(seed));
+            ${leafExposure}
             #include <project_vertex>`);
         s.fragmentShader='varying vec3 canopy;\n'+s.fragmentShader
           .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal *= faceDirection;')
@@ -173,10 +191,12 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             float tips=smoothstep(.01,.92,canopy.y);
             float shade=mix(${ground?'.85,1.32':'.57,1.11'},tips)*(.88+.22*canopy.z);
             vec3 transmission=vec3(1.,.81,.46)*(.09+.59*canopy.x);
+            ${leafLight}
             outgoingLight=outgoingLight*shade+diffuseColor.rgb*transmission*(.19+tips*.81);
             #include <opaque_fragment>`);
       };
     }
+    const twigRise=128,twigScale=clock ? .84 : .78;
     function spray(type){
       const grass=type==='grass', needles=type==='fir';
       const size=clock?(type==='leaf'?1024:512):grass?256:512;
@@ -251,8 +271,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             }
           }
         }else {
-          ctx.translate(256,512);ctx.scale(clock ? .703 : .63,clock ? .84 : .78);ctx.translate(-256,-512);
-          twig(256,512,0,128,5);
+          ctx.translate(256,512);ctx.scale(clock ? .703 : .63, twigScale);ctx.translate(-256,-512);
+          twig(256,512,0,twigRise,5);
         }
       });
       if(clock&&!grass)map.anisotropy=2;
@@ -267,7 +287,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal *= faceDirection;');
         };
         m.customProgramCacheKey=()=>'valleyFoliage';
-      }else shadeSpray(m,grass?'grass':needles?'fir':'leaf');
+      }else shadeSpray(m,grass?'grass':needles?'fir':type);
       return m;
     }
     const wildflowers=new r.MeshStandardMaterial({side:r.DoubleSide,alphaTest:.38,map:kn(r,256,256,ctx=>{
@@ -282,7 +302,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
     })});
     if(clock)shadeSpray(wildflowers,'flower');
-    const leaf=spray('leaf'),fir=spray('fir'),bare=spray('bare'),grass=spray('grass');
+    const leaf=spray('leaf'),fir=spray('fir'),bare=spray('bare'),grass=nearGrass?null:spray('grass');
     // Restrict each card to the actual alpha bounds, keeping world positions and UVs.
     const bounds=new Map();
     function cutout(material){
@@ -367,7 +387,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         }
         const pine=kind==='fir',angle=random()*tau;
         const near=!!clock&&z> -36&&Math.abs(x-20)<40;
-        put(bark,x,y-.09,z,h*.024,h*.88,angle,0xffffff);
+        const crossed=!!clock&&(z< -49||Math.abs(x)>61);
+        // The distant broadleaf and bare sprays already draw the upper trunk.
+        // End the solid core just below their first fork on the 512-unit map.
+        const sprayBase=pine?.04:.19,sprayHeight=.87;
+        const fork=sprayBase+sprayHeight*twigScale*(twigRise/512);
+        const stemHeight=crossed&&!pine ? .09+h*(fork-.024) : h*.88;
+        put(bark,x,y-.09,z,h*.024,stemHeight,angle,0xffffff);
         if(clock&&Math.abs(x-16)<39&&z> -36){
           for(let j=0;j<7;j++){
             const a=angle+j*2.4;
@@ -375,10 +401,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           }
         }
         // Distant forests share crossed sprays instead of dozens of limbs per tree.
-        if(clock&&(z< -49||Math.abs(x)>61)){
+        if(crossed){
           for(let k=0;k<4;k++){
-            put(pine?fir:kind==='bare'?bare:leaf,x,y+h*(pine?.04:.19),z,
-              h*(pine?.67:.97),h*.87,angle+k*1.48,tint,(k-1.5)*.16);
+            put(pine?fir:kind==='bare'?bare:leaf,x,y+h*sprayBase,z,
+              h*(pine?.67:.97),h*sprayHeight,angle+k*1.48,tint,(k-1.5)*.16);
           }
           return;
         }
@@ -463,8 +489,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           }
         }
         const a=random()*tau,w=h*(1.45+random())*(clock?1.18:1);
-        // Share the foreground batch. Keep distant cards and the rail unchanged.
-        if(nearGrass&&z> -32&&z<40&&x> -24&&x<46){
+        // The entire walkable field uses rooted geometry, never crossed grass
+        // cards. Train scenery keeps its original economy representation.
+        if(nearGrass){
           const scale=h*(.95+.26*random()),yaw=a+.21*random();
           nearGrass.poses.push([x,_n(x,z)-.027,z,scale,yaw,new r.Color(tint)]);
           random();random();
@@ -557,7 +584,17 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         points.push(side*bend-depth*w,h*t,depth*bend+side*w);
         colors.push(shade,shade*.99,shade*.89);
       };
-      if(!folded||j===3){
+      // Two modest folds are used throughout the walkable field, including
+      // the far meadow and low quality. The richer profile adds a second fold.
+      if(folded==='compact'&&j<2){
+        vertex(-.08,0,.21);
+        vertex(.37,-.057,.68,.014);vertex(.37,0,.78,-.017);vertex(.37,.057,.51,.014);
+        vertex(1,0,1.08);
+        indices.push(base,base+2,base+1,base,base+3,base+2,
+          base+1,base+2,base+4,base+2,base+3,base+4);
+        continue;
+      }
+      if(!folded||folded==='compact'||j===3){
         if(j===3){
           vertex(0,-.072,.24);vertex(0,.072,.31);vertex(.73,0,.94);
           indices.push(base,base+1,base+2);
@@ -602,22 +639,22 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     candidates.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
     return new Set(candidates.slice(0,Math.floor(3500*density)).map(x=>x[0]));
   }
-  // Separate bent leaves for the first few metres along the footpath and lake.
+  // One rooted mesh family for the entire walkable field and lake edge.
   function foreground(r,parent,density,clock,clear){
     const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?{value:0}:clock;
     const random=sg(6281),poses=[],heads=[];
     const heights=Array.from({length:4},()=>.55+.58*random());
-    const g=grassTuftGeometry(r,heights);
+    const g=grassTuftGeometry(r,heights,'compact');
     function grassMaterial(folded){
       const m=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
-      m.customProgramCacheKey=()=>folded?'fe-ground-fold-1':'fe-ground-basic-1';
+      m.customProgramCacheKey=()=>folded?'fe-ground-fold-2':'fe-ground-compact-2';
       m.onBeforeCompile=s=>{
         s.uniforms.fieldTime=motion;
         s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
           #include <defaultnormal_vertex>
-          transformedNormal=normalMatrix*normalize(vec3(0.,1.,0.)+${folded?'.86':'.42'}*normalize(mat3(instanceMatrix)*normal));`);
+          transformedNormal=normalMatrix*normalize(vec3(0.,1.,0.)+${folded?'.86':'.68'}*normalize(mat3(instanceMatrix)*normal));`);
         s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-          outgoingLight+=diffuseColor.rgb*${folded?'.19':'.24'};
+          outgoingLight+=diffuseColor.rgb*${folded?'.19':'.21'};
           #include <opaque_fragment>`);
         s.vertexShader='uniform float fieldTime;\n'+breeze+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
           vec2 root=instanceMatrix[3].xz;

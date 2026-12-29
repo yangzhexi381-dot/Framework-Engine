@@ -63,3 +63,19 @@ test('细节草丛只在固定近路、近岸和观景台带内选取，移动�
  assert.equal(grassDetailCohort(poses,.5,()=>0,()=>1,()=>1.2).size,0);
  assert.equal(grassDetailCohort([[100,0,100,.3]],1,()=>0,()=>1,()=>1.2).size,0);
 });
+
+test('全域经济型草叶仍有非共面中脉，仅11个三角，适用于中远景和手机',()=>{
+ const g=grassTuftGeometry(T,[.61,.78,.91,.72],'compact'),p=g.attributes.position;
+ assert.equal(g.index.count/3,11);
+ for(const i of [0,5]){
+  const L=new T.Vector3().fromBufferAttribute(p,i+1), M=new T.Vector3().fromBufferAttribute(p,i+2), R=new T.Vector3().fromBufferAttribute(p,i+3);
+  assert.ok(M.distanceTo(L.clone().add(R).multiplyScalar(.5))>.02);
+ }
+ assert.ok([...g.attributes.normal.array].every(Number.isFinite));
+});
+test('四季原野全域草丛不再依赖固定矩形内的几何切换',()=>{
+ const source=readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8');
+ assert.match(source,/if\(nearGrass\)\{\s*const scale=h/);
+ assert.match(source,/grass=nearGrass\?null:spray\('grass'\)/);
+ assert.doesNotMatch(source,/nearGrass&&z> -32/);
+});

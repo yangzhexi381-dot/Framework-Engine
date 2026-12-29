@@ -12,7 +12,11 @@ permissions:
 jobs:
   render-evidence:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [desktop, portrait]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,11 +43,11 @@ jobs:
             if curl -fsS -o /dev/null http://127.0.0.1:8020/ && curl -fsS -o /dev/null http://127.0.0.1:8021/; then break; fi
             sleep 1
           done
-          FE_NATURAL_OUTPUT="$RUNNER_TEMP/holiday-natural-render" FE_NATURAL_BEFORE=http://127.0.0.1:8020/ FE_NATURAL_AFTER=http://127.0.0.1:8021/ NODE_PATH="$RUNNER_TEMP/art-browser/node_modules" node tests/holiday-natural-render.browser.cjs
+          FE_NATURAL_PROFILE="${{ matrix.profile }}" FE_NATURAL_OUTPUT="$RUNNER_TEMP/holiday-natural-render" FE_NATURAL_BEFORE=http://127.0.0.1:8020/ FE_NATURAL_AFTER=http://127.0.0.1:8021/ NODE_PATH="$RUNNER_TEMP/art-browser/node_modules" node tests/holiday-natural-render.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: holiday-natural-render-before-after
+          name: holiday-natural-render-before-after-${{ matrix.profile }}
           path: ${{ runner.temp }}/holiday-natural-render/
           if-no-files-found: warn
           retention-days: 14
