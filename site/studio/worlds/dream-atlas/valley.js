@@ -44,7 +44,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           const q=i*stride+j,b=((i+1)%n)*stride+j;
           if(j)index.push(q,q-1,b,b,q-1,b-1);
           if(!layer&&j<front&&h>-.6&&k<.77&&random()<.50+.21*ribs){
-            pine(x,h-.32,z-34,1.8+random()*3.8,.68+random()*.49);
+            pine(x,h-.32,z-34,1.55+random()*2.85,.68+random()*.49);
           }
         }
       }
@@ -334,7 +334,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     const bark=new r.MeshStandardMaterial({map:barkMap,roughness:1,...(clock?{bumpMap:barkMap,bumpScale:.009}:{})});
     const limb=clock?bark.clone():bark;
-    const limbWood=clock?new r.CylinderGeometry(.62,1,1,7,1,false).translate(0,.5,0):wood;
+    const limbWood=clock?new r.CylinderGeometry(.62,1,1,density<1?5:7,1,true).translate(0,.5,0):wood;
     function shadeSpray(m,kind){
       const ground=kind==='grass'||kind==='flower';
       // Estimate exposure at the vertices of each folded spray. Use the
@@ -515,8 +515,30 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const farCrown=solidCrown?crownClusterGeometry(r,'far'):null;
     const broadleaf=solidCrown?new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true,alphaTest:.38,
       map:kn(r,1024,1024,(ctx,w,h)=>{
-        ctx.drawImage(leaf.map.image,0,0,w,h*.9);
-        ctx.fillStyle='#ffffff';ctx.fillRect(0,h*.91,w,h*.09);
+        const seed=sg(674301);ctx.save();ctx.scale(w/1024,h/1024);ctx.lineCap='round';
+        // A small irregular shoot, not a scaled full tree silhouette.
+        // Each curved leaf is laid along a fine terminal twig, while
+        // the true stem and separate folded leaves remain in the mesh.
+        const stroke=(x,y,x1,y1,thick)=>{ctx.strokeStyle='rgba(110,107,91,.88)';ctx.lineWidth=thick;
+          ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo((x+x1)*.5+12,(y+y1)*.5-11,x1,y1);ctx.stroke();};
+        stroke(512,920,505,90,4);
+        for(let j=0;j<12;j++){
+          const u=(j+.5)/12,y=865-735*u,cx=512+23*Math.sin(u*5),width=(.43+.57*Math.sin(Math.PI*u)**.73)*390;
+          for(const sign of [-1,1]){
+            const endX=cx+sign*width*(.60+.31*seed()),endY=y-50-60*seed();
+            stroke(cx,y,endX,endY,2.2);
+            const count=16+Math.floor(seed()*16);
+            for(let k=0;k<count;k++){
+              const t=Math.sqrt(seed()),x=cx+(endX-cx)*t+(seed()-.5)*87,Y=y+(endY-y)*t+(seed()-.5)*126;
+              const a=sign*.43+(seed()-.5)*2.8,len=16+seed()*24,wide=7+seed()*9;
+              const light=176+Math.floor(seed()*72);
+              ctx.save();ctx.translate(x,Y);ctx.rotate(a);ctx.fillStyle='rgb('+light+','+light+','+Math.floor(light*.95)+')';
+              ctx.beginPath();ctx.moveTo(-len,0);ctx.quadraticCurveTo(-len*.15,-wide*1.7,len,0);
+              ctx.quadraticCurveTo(len*.12,wide*1.6,-len,0);ctx.fill();ctx.restore();
+            }
+          }
+        }
+        ctx.restore();ctx.fillStyle='#ffffff';ctx.fillRect(0,h*.91,w,h*.09);
       })}):leaf;
     let broadleafFar=broadleaf;
     if(solidCrown){broadleaf.map.anisotropy=2;shadeSpray(broadleaf,'solidLeaf');
@@ -922,7 +944,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       if(compact){
         // Distributed bases, varied heights and azimuths form actual full
         // meadow clumps; each leaf is a tapered thin physical lamina.
-        const root=.055+.28*(j%3)/2,w=(fine?.041:.046)+.015*Math.sin(j*3.4)**2;
+        const root=.055+.28*(j%3)/2,w=(fine?.052:.046)+.015*Math.sin(j*3.4)**2;
         points.push(side*root-depth*w,-.045,depth*root+side*w,
                     side*root+depth*w,-.035,depth*root-side*w,
                     side*(root+arch),h,depth*(root+arch));
@@ -1047,8 +1069,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const y=_n(x,z),slope=Math.hypot(_n(x+.55,z)-y,_n(x,z+.55)-y)/.55;
       if(slope>.70)continue;
       const patch=.5+.25*Math.sin(.43*x+.31*z)+.21*Math.cos(.61*z-.25*x);
-      const h=(.09+.13*sward())*(.74+.43*patch);
-      const tint=new r.Color('#49653a').lerp(new r.Color('#9caa62'),patch*.76);
+      const h=(.15+.16*sward())*(.72+.43*patch);
+      const tint=new r.Color('#4c713b').lerp(new r.Color('#b4bd74'),patch*.77);
       turf.push([x,y-.018,z,h,sward()*6.283,tint,1.28]);
     }
     if(heads.length){

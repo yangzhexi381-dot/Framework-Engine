@@ -397,18 +397,18 @@
     const clusterRand=()=>((clusterSeed=Math.imul(clusterSeed,1664525)+1013904223>>>0)/4294967296);
     const clusterMap=canvas(low?512:1024,low?512:1024,(g,w)=>{
       g.scale(w/512,w/512);g.lineCap='round';
-      g.strokeStyle='#857b68';g.lineWidth=3.3;
+      g.strokeStyle='#a39b81';g.lineWidth=1.9;
       g.beginPath();g.moveTo(256,507);g.bezierCurveTo(246,330,270,166,256,11);g.stroke();
       for(let j=0;j<19;j++){
-        const y=489-j*24.8,cx=256+7*Math.sin(j*.43),radius=201*Math.pow(Math.sin(Math.PI*(j+1)/20),.85);
+        const y=489-j*24.8,cx=256+7*Math.sin(j*.43),radius=(170+42*Math.sin(j*2.77)**2)*Math.pow(Math.sin(Math.PI*(j+1)/20),.71);
         for(const sign of [-1,1]){
           const x=cx+sign*(radius*(.83+.17*clusterRand())),endY=y-34-14*clusterRand();
-          g.strokeStyle='#9b927b';g.lineWidth=1.5;
+          g.strokeStyle='#a8a18a';g.lineWidth=.9;
           g.beginPath();g.moveTo(cx,y);g.quadraticCurveTo((cx+x)*.5,y-21,x,endY);g.stroke();
           for(let k=0;k<18;k++){
-            const u=.13+.83*(k+.3*clusterRand())/18;
-            const X=cx+(x-cx)*u,Y=y+(endY-y)*u+(clusterRand()-.5)*(16+20*Math.sin(Math.PI*u));
-            const r=11+7*clusterRand(),half=5+4*clusterRand(),a=sign*-.35+(clusterRand()-.5)*2.3;
+            const u=.12+.84*Math.pow((k+.3*clusterRand())/18,.82);
+            const X=cx+(x-cx)*u,Y=y+(endY-y)*u+(clusterRand()-.5)*(27+30*Math.sin(Math.PI*u));
+            const r=9+8*clusterRand(),half=4+5*clusterRand(),a=sign*-.35+(clusterRand()-.5)*2.3;
             const light=Math.round(177+77*clusterRand());
             g.save();g.translate(X,Y);g.rotate(a);
             g.fillStyle='rgb('+light+','+light+','+Math.floor(light*.94)+')';
@@ -1266,7 +1266,7 @@
       {x:-2.73,z:-46.6,phase:1.91,r:.049}
     ];
     const drifting=low?32:52;
-    const bubbleMesh=new T.InstancedMesh(new T.SphereGeometry(1,low?16:28,low?12:18),film,drifting+bubbles.length);
+    const bubbleMesh=new T.InstancedMesh(new T.SphereGeometry(1,low?16:richCrown?28:22,low?12:richCrown?18:14),film,drifting+bubbles.length);
     bubbleMesh.frustumCulled=false;root.add(bubbleMesh);
     for(let i=0;i<drifting;i++){
       const z=31-157*Math.floor(i/2)/(drifting/2-1);

@@ -3,7 +3,7 @@ export function hostedValley(html){
     if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   }
-  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5&grove=8&cove=2&relief=2"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5&grove=9&cove=3&relief=3"></script><script>/* Three.js');
   patch('</head>','<script type="module" src="./emergence.js"></script></head>');
   patch('<script>/* Three.js','<script src="./emergence-shader.js"></script><script>/* Three.js');
   // One uniform and no additional draw calls, even on lower quality.
@@ -34,6 +34,11 @@ export function hostedValley(html){
     'color=mix(color,vec3(.91,.85,.75)+vec3(.20,.14,.07)*pow(glow,7.),layer*.65);\n${valleyActive()?"color=valleySky(dir,sunDirection,mix(vec3(1.08,.85,.62),vec3(.085,.25,.54),smoothstep(-.09,.5,y)),1.);":""}');
   patch('s.face.value.set(Math.cos(m)*.96,v*.72,-.25)', 's.face.value.set(Math.cos(m)*.96,v*.72+(valleyActive()?.041:0),-.25)');
   patch('c.position.set(-54,22,-35)','c.position.set(-54,22,-35),valleyActive()&&c.position.set(22,11,-63)');
+  // Hidden stalk caps and uniformly over-subdivided distant soil are
+  // expensive at handheld scale. Preserve the original legacy baseline.
+  patch('new r.CylinderGeometry(.53,.64,1,4),Ue,W','new r.CylinderGeometry(.53,.64,1,4,1,valleyActive()),Ue,W');
+  patch('Math.round(134+132*i),Math.round(112+116*i)',
+    'Math.round(valleyActive()&&i<1?120+108*i:134+132*i),Math.round(valleyActive()&&i<1?102+94*i:112+116*i)');
   patch('W.push([Q,Ne+Ce*.49','if(valleyActive()){Ce*=1.37;je*=.71}W.push([Q,Ne+Ce*.49');
   patch('h(X,l("#ffffff",{vertexColors:!0,map:ee,bumpMap:ee,bumpScale:.085}),0,0,0)', 'h(X,(valleyActive()?valley().terrain:m=>m)(l("#ffffff",{vertexColors:!0,map:ee,bumpMap:ee,bumpScale:.085})),0,0,0)');
   patch('me.name=X}let V=new r.Color;', 'if(valleyActive())valley().path(r,me);me.name=X}let V=new r.Color;');
