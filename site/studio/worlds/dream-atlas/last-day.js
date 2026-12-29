@@ -226,7 +226,8 @@
       const key=geo.id+'/'+mat.id;
       if(!batches.has(key))batches.set(key,{geo,mat,items:[]});
       obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,0,0);
-      if(rot?.isVector3)obj.quaternion.setFromUnitVectors(up,rot);
+      if(rot?.isQuaternion)obj.quaternion.copy(rot);
+      else if(rot?.isVector3)obj.quaternion.setFromUnitVectors(up,rot);
       else if(rot)obj.rotation.set(...rot);
       obj.updateMatrix();batches.get(key).items.push([obj.matrix.clone(),new T.Color(c)]);
     }
@@ -397,25 +398,30 @@
     const clusterRand=()=>((clusterSeed=Math.imul(clusterSeed,1664525)+1013904223>>>0)/4294967296);
     const clusterMap=canvas(low?512:1024,low?512:1024,(g,w)=>{
       g.scale(w/512,w/512);g.lineCap='round';
-      g.strokeStyle='#a39b81';g.lineWidth=1.9;
-      g.beginPath();g.moveTo(256,507);g.bezierCurveTo(246,330,270,166,256,11);g.stroke();
-      for(let j=0;j<19;j++){
-        const y=489-j*24.8,cx=256+7*Math.sin(j*.43),radius=(170+42*Math.sin(j*2.77)**2)*Math.pow(Math.sin(Math.PI*(j+1)/20),.71);
-        for(const sign of [-1,1]){
-          const x=cx+sign*(radius*(.83+.17*clusterRand())),endY=y-34-14*clusterRand();
-          g.strokeStyle='#a8a18a';g.lineWidth=.9;
-          g.beginPath();g.moveTo(cx,y);g.quadraticCurveTo((cx+x)*.5,y-21,x,endY);g.stroke();
-          for(let k=0;k<18;k++){
-            const u=.12+.84*Math.pow((k+.3*clusterRand())/18,.82);
-            const X=cx+(x-cx)*u,Y=y+(endY-y)*u+(clusterRand()-.5)*(27+30*Math.sin(Math.PI*u));
-            const r=9+8*clusterRand(),half=4+5*clusterRand(),a=sign*-.35+(clusterRand()-.5)*2.3;
-            const light=Math.round(177+77*clusterRand());
-            g.save();g.translate(X,Y);g.rotate(a);
-            g.fillStyle='rgb('+light+','+light+','+Math.floor(light*.94)+')';
-            g.beginPath();g.moveTo(-r,0);g.bezierCurveTo(-r*.40,-half,r*.42,-half,r,0);
-            g.bezierCurveTo(r*.46,half,-r*.45,half,-r,0);g.fill();
-            g.strokeStyle='rgba(90,87,66,.33)';g.lineWidth=.8;
-            g.beginPath();g.moveTo(-r,0);g.lineTo(r*.74,0);g.stroke();g.restore();
+      const blade=(x,y,a,r)=>{
+        const c=Math.floor(170+clusterRand()*80);
+        g.save();g.translate(x,y);g.rotate(a);g.scale(r,r);
+        g.fillStyle='rgb('+c+','+c+','+Math.floor(c*.93)+')';
+        g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.29,-.38,.64,-.27,1,-.045);
+        g.bezierCurveTo(.7,.19,.37,.38,0,0);g.fill();
+        g.fillStyle='#625c3930';g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(.46,-.12,1,-.045);
+        g.bezierCurveTo(.7,.19,.37,.38,0,0);g.fill();g.restore();
+      };
+      // Round, asymmetric clusters of small paired leaves, rather than
+      // a regular comb tracing the rhombus edge. The woody root is real.
+      for(let i=0;i<12;i++){
+        const a=i*2.39996,l=113+clusterRand()*94;
+        const stem=(u,b)=>[256+l*u*Math.cos(a)-b*Math.sin(a),270+l*u*Math.sin(a)+b*Math.cos(a)];
+        g.lineWidth=1.8;g.strokeStyle='#aa9f83';g.beginPath();g.moveTo(...stem(.12,-5));
+        g.quadraticCurveTo(...stem(.45,-19),...stem(1,0));g.stroke();
+        for(let j=0;j<7;j++){
+          const side=j%2?1:-1,u=.20+j*.108;
+          const base=stem(u,-39*u*(1-u)),b=a+side*(.52+clusterRand()*.81),d=31+clusterRand()*45;
+          const dx=d*Math.cos(b),dy=d*Math.sin(b);
+          g.lineWidth=1.;g.beginPath();g.moveTo(...base);g.lineTo(base[0]+dx,base[1]+dy);g.stroke();
+          for(let q=0;q<10;q++){
+            const m=(q+1)/10;
+            blade(base[0]+m*dx,base[1]+m*dy,b+(q%2?1:-1)*(.53+clusterRand()*.79),11+clusterRand()*13);
           }
         }
       }
@@ -453,7 +459,12 @@
       direction.normalize();
       const stretch=slender?Math.min(1.55,Math.max(.72,len+size*.36)):Math.min(2.60,Math.max(1.45,len*1.60+size*.44));
       const spread=slender?.46+size*.22:(1.15+size*.35)*(richCrown?1:1.04);
-      add(crownLobes,tone,...anchor,spread,stretch,spread,clusterMaterial,direction);
+      // Deterministic roll around the actual shoot direction breaks the
+      // repeating fan silhouette without changing any tree or branch anchor.
+      const spin=6.283*(.5+.5*Math.sin(anchor[0]*1.37+anchor[1]*2.17+anchor[2]*.91));
+      const orientation=new T.Quaternion().setFromUnitVectors(up,direction)
+        .multiply(new T.Quaternion().setFromAxisAngle(up,spin));
+      add(crownLobes,tone,...anchor,spread,stretch,spread,clusterMaterial,orientation);
     }
     function sprout(anchor,destination,tone,size,geometry=branchlets){
       const direction=new T.Vector3(...destination).sub(new T.Vector3(...anchor));

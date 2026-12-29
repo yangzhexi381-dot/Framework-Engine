@@ -272,7 +272,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const origin=stem(t),length=(.34-.12*t)*(.88+.12*Math.sin(j*9.47));
       const node=u=>[origin[0]+dx*length*u,origin[1]+(.21-.06*t)*u+.06*u*u,origin[2]+dz*length*u];
       twig(origin,node(1),.007);
-      const base=node(.22),tip=node(1),w=(.54-.15*t);
+      const base=node(.22),tip=node(1),w=(.60-.14*t);
       // One folded strip per terminal shoot, each facing a distinct azimuth
       // and pitched outward. The 3D branch extends through its lower centre.
       const i0=p.length/3;
@@ -280,7 +280,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         const width=(u-.5)*w*(v?.87:1);
         const center=base.map((x,k)=>x+(tip[k]-x)*v);
         const ridge=(u===.5?.046:0)+(v?.035:0);
-        add([center[0]-dz*width+dx*ridge,center[1]+v*.32+.026*Math.sin(j+u*6),
+        add([center[0]-dz*width+dx*ridge,center[1]+v*.24+.035*Math.sin(j+u*6),
           center[2]+dx*width+dz*ridge],.89+.14*v,.02+.96*u,.095+.89*v);
       }
       ix.push(i0,i0+1,i0+3,i0+1,i0+4,i0+3,i0+1,i0+2,i0+4,i0+2,i0+5,i0+4);
@@ -515,6 +515,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const farCrown=solidCrown?crownClusterGeometry(r,'far'):null;
     const broadleaf=solidCrown?new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true,alphaTest:.38,
       map:kn(r,1024,1024,(ctx,w,h)=>{
+        ctx.save();ctx.globalAlpha=.68;ctx.drawImage(leaf.map.image,0,0,w,h*.9);ctx.restore();
         const seed=sg(674301);ctx.save();ctx.scale(w/1024,h/1024);ctx.lineCap='round';
         // A small irregular shoot, not a scaled full tree silhouette.
         // Each curved leaf is laid along a fine terminal twig, while
@@ -527,9 +528,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           for(const sign of [-1,1]){
             const endX=cx+sign*width*(.60+.31*seed()),endY=y-50-60*seed();
             stroke(cx,y,endX,endY,2.2);
-            const count=16+Math.floor(seed()*16);
+            const count=23+Math.floor(seed()*17);
             for(let k=0;k<count;k++){
-              const t=Math.sqrt(seed()),x=cx+(endX-cx)*t+(seed()-.5)*87,Y=y+(endY-y)*t+(seed()-.5)*126;
+              const t=Math.sqrt(seed()),x=cx+(endX-cx)*t+(seed()-.5)*123,Y=y+(endY-y)*t+(seed()-.5)*150;
               const a=sign*.43+(seed()-.5)*2.8,len=16+seed()*24,wide=7+seed()*9;
               const light=176+Math.floor(seed()*72);
               ctx.save();ctx.translate(x,Y);ctx.rotate(a);ctx.fillStyle='rgb('+light+','+light+','+Math.floor(light*.95)+')';
@@ -726,13 +727,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             segment(lateral.origin,lateral.middle,radius*.42,0xe4d0b2);
             segment(lateral.middle,lateral.tip,radius*.26,0xe4d0b2);
             if(kind!=='bare'){
-              actualLeaves(lateral.tip,fork,col,Math.min(.88,h*.11),density<1?1:2);
+              actualLeaves(lateral.tip,fork,col,Math.min(.70,h*.095),density<1?1:2);
               put(broadleaf,...lateral.tip,h*(.34-.10*s),h*.24,fork,col.clone().multiplyScalar(.78),-.9);
             }
           }
           // Close leaves are small, folded blades attached to terminal shoots. Keep
           // the larger folded crown sheets behind them for distant silhouette and LOD.
-          if(shape&&kind!=='bare'&&j%2===0)actualLeaves(shape.tip,a,col,Math.min(.92,h*.125),density<1?1:2);
+          if(shape&&kind!=='bare'&&j%2===0)actualLeaves(shape.tip,a,col,Math.min(.73,h*.105),density<1?1:2);
           const sheetScale=shape&&kind!=='bare'?.89:1;
           put(kind==='bare'?bare:broadleaf,px,py,pz,
             h*spread*(.82-.37*s)*sheetScale,h*(.57-.19*s)*sheetScale,a+.25+random()*1.35,col,drift-.47+random()*.94-(clock?.39*(1-s):0));
@@ -1063,7 +1064,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     // the sparse outer orchard is no longer just painted terrain.
     const sward=sg(167049);
     for(let j=0;j<9400*density;j++){
-      const x=-55+118*sward(),z=39-101*sward();
+      // Allocate most of this existing budget to broad, sparse groves that
+      // people can actually walk through. Keep the rest across the open basin.
+      const west=j%10<7,x=west?-51+43*sward():-55+118*sward(),z=west?31-89*sward():39-101*sward();
       const trail=Math.abs(x-Ul(z))-dg(z),look=Math.abs(z-25+.08*x);
       if(trail<4.1||look<5&&x>3&&x<48||Mr(x,z).radius<1.045||!clear(x,z))continue;
       const y=_n(x,z),slope=Math.hypot(_n(x+.55,z)-y,_n(x,z+.55)-y)/.55;
