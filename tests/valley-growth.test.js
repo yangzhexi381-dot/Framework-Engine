@@ -81,7 +81,7 @@ test('全域经济型草丛的七片真叶跨多个方向，根部铺开而非�
 test('四季原野全域草丛不再依赖固定矩形内的几何切换',()=>{
  const source=readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8');
  assert.match(source,/if\(nearGrass\)\{\s*const scale=h/);
- assert.match(source,/grass=nearGrass\|\|railMode\?null:spray\('grass'\)/);
+ assert.match(source,/grass=nearGrass\?null:spray\('grass'\)/);
  assert.doesNotMatch(source,/nearGrass&&z> -32/);
 });
 
@@ -115,8 +115,10 @@ test('rail meadow roots interpolate the actual two triangles of the rendered slo
 });
 test('Lightbound uses a shared rooted blade mesh and keeps track clearance',()=>{
  const s=readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8');
- assert.match(s,/valleyPlants\(r,undefined,density,undefined,true\),swardMaterial=railSwardMaterial\(r\)/);
+ assert.match(s,/valleyPlants\(r,undefined,density\),swardMaterial=railSwardMaterial\(r\)/);
  assert.match(s,/plants\(group,i\+517,sward\.add\)/);
+ assert.match(s,/if\(railGrass&&Math\.abs\(x\)>17\.5\+3\*Math\.sin/);
+ assert.match(s,/for\(let j=0;j<2;j\+\+\)put\(grass/);
  assert.match(s,/railGround\(x,z,height\)-\.022/);
  assert.match(s,/if\(x<0&&Math\.abs\(x-route\(z,i\)\)<2\.1\)continue/);
 });
