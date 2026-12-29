@@ -46,9 +46,18 @@ const {chromium}=require('playwright');
     assert.equal(report.state.quality,'high');
     if(shot.uhd)assert.equal(Math.max(...report.buffer),3840,'UHD render target');
     assert.equal(await page.locator('#fault').isVisible(),false);
-    await page.locator('#view canvas').screenshot({path:path.join(out,label+'-'+shot.name+'.png'),timeout:90000});
-    assert.deepEqual(errors,[],label+' '+shot.name+' browser/shader errors');
+    // Preserve evidence even if software compositing is slow. Capture the
+    // viewport directly from Chromium rather than waiting for an animated
+    // canvas element to satisfy Playwright's scroll/stability heuristics.
     records.push({label,name:shot.name,...report});
+    await fs.writeFile(path.join(out,'metrics.json'),JSON.stringify(records,null,2));
+    console.log('Rendered',label,shot.name,JSON.stringify({buffer:report.buffer,draws:report.state.draws,triangles:report.state.triangles,frameMs:report.frameMs}));
+    const devtools=await ctx.newCDPSession(page);
+    const capture=await devtools.send('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false});
+    assert.ok(capture.data.length>1000,'nonempty compositor screenshot');
+    await fs.writeFile(path.join(out,label+'-'+shot.name+'.png'),Buffer.from(capture.data,'base64'));
+    await devtools.detach();
+    assert.deepEqual(errors,[],label+' '+shot.name+' browser/shader errors');
     await ctx.close();
    }
   }
