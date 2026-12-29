@@ -5,6 +5,7 @@ import { alley, bend, fork, reflector } from './rain.js?v=materials3';
 import { work } from './work.js';
 import { stickVector } from '../joystick.js';
 import { lookAngles } from '../look.js';
+import { motionBudget, motionRatio } from './motion-budget.js';
 
 export function engine(canvas, stick) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
@@ -34,13 +35,22 @@ export function engine(canvas, stick) {
     blocks = [],
     frame;
   const clamp = T.MathUtils.clamp;
+  const motion=motionBudget();
+  const poseNow=()=>[camera.position.x,camera.position.z,heading,pitch];
+  let sized;
   function reset() {
     heading = 0;
     pitch = zone === 'bar' ? 0.17 : -0.035;
   }
   function resize() {
-    renderer.setPixelRatio(feCinema.ratio(renderer,innerWidth,innerHeight,Math.min(devicePixelRatio,high?1.8:.86),!high));
+    const rest=feCinema.ratio(renderer,innerWidth,innerHeight,Math.min(devicePixelRatio,high?1.8:.86),!high);
+    const ratio=motionRatio(rest,innerWidth,innerHeight,high,feCinema.enabled,motion.moving);
+    const size=[innerWidth,innerHeight,ratio].join(',');
+    if(size===sized)return;
+    sized=size;
+    renderer.setPixelRatio(ratio);
     renderer.setSize(innerWidth, innerHeight, false);
+    previous='';
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
   }
@@ -110,7 +120,7 @@ export function engine(canvas, stick) {
       heading = pose[2];
       pitch = pose[3];
     }
-    resize();
+    motion.reset(poseNow());resize();
     draw();
   }
   async function loadConnected(quality, pose, zoneChanged, start) {
@@ -131,7 +141,7 @@ export function engine(canvas, stick) {
       connected.allowed(pose[0],pose[1]) && Math.abs(pose[3])<=1.48;
     camera.position.set(valid?pose[0]:start[0],1.57,valid?pose[1]:start[1]);
     if(valid) [heading,pitch] = pose.slice(2);
-    resize();
+    motion.reset(poseNow());resize();
     draw();
   }
   function allowed(x, z) {
@@ -196,6 +206,7 @@ export function engine(canvas, stick) {
       if (allowed(p.x,p.z+sz)) p.z+=sz;
     }
     if (!frozen) clock += dt;
+    if(motion.update(poseNow(),now))resize();
     draw(false);
   }
   function release() {
@@ -208,7 +219,8 @@ export function engine(canvas, stick) {
     paused = value;
     cancelAnimationFrame(frame);
     release();
-    if (!paused) frame = requestAnimationFrame(loop);
+    last=performance.now();
+    if (!paused&&!document.hidden) frame = requestAnimationFrame(loop);
   }
   addEventListener('resize', () => {
     if (scene && canvas.offsetWidth) {
@@ -266,7 +278,13 @@ export function engine(canvas, stick) {
     follow: (z) => {
       target = z;
     },
-    pose: () => [camera.position.x, camera.position.z, heading, pitch],
+    pose: poseNow,
+    // A non-persisted page is leaving permanently. Stop the RAF before
+    // surrendering its GPU context; BFCache pages must keep their world.
+    leave(persisted) {
+      pause(true);
+      if(!persisted){renderer.forceContextLoss();renderer.dispose();}
+    },
     freeze: (v) => {
       frozen = v;
     },
@@ -275,6 +293,7 @@ export function engine(canvas, stick) {
       camera.updateProjectionMatrix();
     },
     shot() {
+      motion.reset(poseNow());resize();
       draw();
       return canvas.toDataURL('image/jpeg', 0.94);
     },
