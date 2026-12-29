@@ -545,49 +545,89 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     };
     return material;
   }
-  // Separate bent leaves for the first few metres along the footpath and lake.
-  // Local y controls bend, wind and the dark-to-light gradient from root to tip.
-  function foreground(r,parent,density,clock,clear){
-    const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?{value:0}:clock;
-    const random=sg(6281),points=[],indices=[],colors=[],poses=[],heads=[];
-    // Two triangles per curved leaf, sharing a wide middle and a tapered
-    // tip. The fourth, shorter blade needs only one triangle.
+  // Rooted, tapered leaves share their vertices along a folded midrib.
+  // Both quality profiles have the same four heights, orientations and extent.
+  function grassTuftGeometry(r,heights,folded=false){
+    const points=[],indices=[],colors=[];
     for(let j=0;j<4;j++){
       const yaw=j*2.4,side=Math.cos(yaw),depth=Math.sin(yaw);
-      const h=.55+.58*random(),base=points.length/3,arch=.26+.12*j;
-      const vertex=(t,w,shade)=>{
-        const bend=.13+arch*t*t;
+      const h=heights[j],arch=.26+.12*j,base=points.length/3;
+      const vertex=(t,w,shade,fold=0)=>{
+        const bend=.13+arch*t*t+fold;
         points.push(side*bend-depth*w,h*t,depth*bend+side*w);
         colors.push(shade,shade*.99,shade*.89);
       };
-      if(j===3){
-        vertex(0,-.072,.24);vertex(0,.072,.31);vertex(.73,0,.94);
-        indices.push(base,base+1,base+2);
-      }else{
-        vertex(-.08,0,.21);
-        vertex(.37,-.057,.68);vertex(.37,.057,.51);vertex(1,0,1.08);
-        indices.push(base,base+2,base+1,base+1,base+2,base+3);
+      if(!folded||j===3){
+        if(j===3){
+          vertex(0,-.072,.24);vertex(0,.072,.31);vertex(.73,0,.94);
+          indices.push(base,base+1,base+2);
+        }else{
+          vertex(-.08,0,.21);
+          vertex(.37,-.057,.68);vertex(.37,.057,.51);vertex(1,0,1.08);
+          indices.push(base,base+2,base+1,base+1,base+2,base+3);
+        }
+        continue;
       }
+      // A narrow fold at two heights makes the blade catch different light
+      // on either side, while its base is buried and its tip converges.
+      vertex(-.08,0,.21);
+      vertex(.37,-.057,.68,.014);vertex(.37,0,.78,-.017);vertex(.37,.057,.51,.014);
+      vertex(.73,-.034,.91,.010);vertex(.73,0,.99,-.012);vertex(.73,.034,.77,.010);
+      vertex(1,0,1.08);
+      indices.push(base,base+2,base+1,base,base+3,base+2,
+        base+1,base+2,base+4,base+4,base+2,base+5,
+        base+2,base+3,base+5,base+5,base+3,base+6,
+        base+4,base+5,base+7,base+5,base+6,base+7);
     }
     const g=new r.BufferGeometry();
     g.setAttribute('position',new r.Float32BufferAttribute(points,3));
     g.setAttribute('color',new r.Float32BufferAttribute(colors,3));
     g.setIndex(indices);g.computeVertexNormals();
-    const m=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
-    m.onBeforeCompile=s=>{
-      s.uniforms.fieldTime=motion;
-      s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
-        #include <defaultnormal_vertex>
-        transformedNormal=normalMatrix*normalize(vec3(0.,1.,0.)+.42*normalize(mat3(instanceMatrix)*normal));`);
-      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*.24;
-        #include <opaque_fragment>`);
-      s.vertexShader='uniform float fieldTime;\n'+breeze+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-        vec2 root=instanceMatrix[3].xz;
-        vec2 gust=fieldBreeze(root,fieldTime);
-        vec2 side=normalize(instanceMatrix[0].xz);
-        transformed.xz+=position.y*position.y*.21*vec2(dot(gust,side),dot(gust,vec2(-side.y,side.x)));`);
-    };
+    return g;
+  }
+  // Select a fixed, spatially distributed near-path cohort, not camera LOD:
+  // turning, walking and resolution adaptation cannot swap these meshes.
+  function grassDetailCohort(poses,density,pathCenter,pathWidth,shoreRadius){
+    if(density<.65)return new Set();
+    const candidates=[];
+    for(let i=0;i<poses.length;i++){
+      const [x,,z,h]=poses[i];
+      const trail=Math.abs(x-pathCenter(z))-pathWidth(z);
+      const overlook=Math.abs(z-25+.08*x);
+      const shore=shoreRadius(x,z);
+      if(h<.13||!(trail<2.6&&trail>-.5||overlook<3.8&&x>5&&x<41||shore>1.012&&shore<1.075))continue;
+      const n=Math.sin(x*127.1+z*311.7)*43758.5453;
+      candidates.push([i,n-Math.floor(n)]);
+    }
+    candidates.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+    return new Set(candidates.slice(0,Math.floor(3500*density)).map(x=>x[0]));
+  }
+  // Separate bent leaves for the first few metres along the footpath and lake.
+  function foreground(r,parent,density,clock,clear){
+    const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?{value:0}:clock;
+    const random=sg(6281),poses=[],heads=[];
+    const heights=Array.from({length:4},()=>.55+.58*random());
+    const g=grassTuftGeometry(r,heights);
+    function grassMaterial(folded){
+      const m=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
+      m.customProgramCacheKey=()=>folded?'fe-ground-fold-1':'fe-ground-basic-1';
+      m.onBeforeCompile=s=>{
+        s.uniforms.fieldTime=motion;
+        s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
+          #include <defaultnormal_vertex>
+          transformedNormal=normalMatrix*normalize(vec3(0.,1.,0.)+${folded?'.86':'.42'}*normalize(mat3(instanceMatrix)*normal));`);
+        s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+          outgoingLight+=diffuseColor.rgb*${folded?'.19':'.24'};
+          #include <opaque_fragment>`);
+        s.vertexShader='uniform float fieldTime;\n'+breeze+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          vec2 root=instanceMatrix[3].xz;
+          vec2 gust=fieldBreeze(root,fieldTime);
+          vec2 side=normalize(instanceMatrix[0].xz);
+          transformed.xz+=position.y*position.y*.21*vec2(dot(gust,side),dot(gust,vec2(-side.y,side.x)));`);
+      };
+      return m;
+    }
+    const m=grassMaterial(false);
     for(let j=0;j<9400*density;j++){
       const z=34-random()*61,side=random()<.5?-1:1;
       const x=Ul(z)+side*(dg(z)*.77+random()**1.5*7);
@@ -598,8 +638,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       poses.push([x,_n(x,z)-.035,z,h,random()*6.28,c]);
       if(j%11===0&&h>.29&&edge>.55)heads.push([x,_n(x,z),z,h,j*2.399,c]);
     }
-    function plant(geometry,list){
-      const mesh=new r.InstancedMesh(geometry,m,list.length),pose=new r.Object3D();
+    function plant(geometry,list,material=m){
+      const mesh=new r.InstancedMesh(geometry,material,list.length),pose=new r.Object3D();
       list.forEach(([x,y,z,h,angle,c],i)=>{
         pose.position.set(x,y,z);pose.rotation.y=angle;pose.scale.setScalar(h);pose.updateMatrix();
         mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,c);
@@ -639,7 +679,15 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       seedStems.computeVertexNormals();
       plant(seedStems,heads);
     }
-    return {poses,finish:()=>plant(g,poses)};
+    return {poses,finish(){
+      const cohort=grassDetailCohort(poses,density,Ul,dg,(x,z)=>Mr(x,z).radius);
+      if(!cohort.size){plant(g,poses);return;}
+      const simple=[],detail=[];
+      poses.forEach((p,i)=>(cohort.has(i)?detail:simple).push(p));
+      if(simple.length)plant(g,simple);
+      const rich=grassTuftGeometry(r,heights,true);
+      plant(rich,detail,grassMaterial(true));
+    }};
   }
   // One continuous shoreline. The viaduct spans the unwalkable part of the lake.
   function panorama(r,parent,grove,trees,clock,blocks,density){
@@ -913,13 +961,24 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           float threads=sin(streak)*(.5-.5*smoothstep(.55,2.7,fwidth(streak)));
           float fine=sin(finePhase)*(1.-smoothstep(.8,3.8,fwidth(finePhase)));
           float air=smoothstep(.10,1.75,t+.18*broadswell+.12*threads);
+          vec3 viewDir=normalize(cameraPosition-world);
           vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-          float viewDot=abs(dot(n,normalize(cameraPosition-world)));
-          float rim=.021+.53*pow(1.-clamp(viewDot,0.,1.),5.);
+          n=faceforward(n,-viewDir,n);
+          float viewDot=clamp(dot(n,viewDir),0.,1.);
+          // Air-water dielectric (IOR about 1.33): clear upper jets reflect
+          // the sky at grazing incidence; entrained air broadens highlights
+          // and makes the lower fall predominantly diffuse, not polished tubes.
+          float fresnel=.0204+.9796*pow(1.-viewDot,5.);
+          vec3 sunDir=normalize(vec3(22.,11.,-63.));
+          vec3 reflected=reflect(-viewDir,n);
+          vec3 reflectedSky=mix(vec3(.21,.34,.38),vec3(.66,.80,.88),smoothstep(-.13,.58,reflected.y));
+          float glint=pow(max(0.,dot(reflected,sunDir)),mix(96.,12.,air));
           vec3 clearFlow=vec3(.09,.29,.34),aerated=vec3(.79,.91,.93);
           vec3 c=mix(clearFlow,aerated,.12+.69*air);
-          c*=.78+.16*threads+.075*broadswell+.055*fine+.09*n.x;
-          gl_FragColor=vec4(c+rim*vec3(.23,.29,.33),1.);
+          c*=.78+.16*threads+.075*broadswell+.055*fine+.09*max(0.,dot(n,sunDir));
+          c=mix(c,reflectedSky,fresnel*(1.-.65*air)*.64);
+          c+=vec3(1.,.86,.67)*glint*(.05+.08*air);
+          gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`
@@ -1319,7 +1378,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       });
     }};
   }
-  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth,meadowHabitat,flowerSpike};
+  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth,meadowHabitat,flowerSpike,grassTuftGeometry,grassDetailCohort};
 };
 // Apply exactly the same smooth rise to walkers, the terrain and path.
 window.atlasValley.rise=(x,z)=>{

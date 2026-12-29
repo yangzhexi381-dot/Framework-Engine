@@ -35,3 +35,31 @@ test('each close flower spike has actual non-coplanar folded geometry and differ
  assert.ok(c.array[1]>c.array[2]); // stem green, petals lavender
  assert.ok(c.array[c.array.length-1]>c.array[c.array.length-2]);
 });
+
+const {grassTuftGeometry,grassDetailCohort}=window.atlasValley({});
+test('近地草叶折叠中脉有真实深度，保留四叶高度、根部和三角预算',()=>{
+ const heights=[.61,.78,.91,.72];
+ const base=grassTuftGeometry(T,heights),rich=grassTuftGeometry(T,heights,true);
+ assert.equal(base.index.count/3,7);
+ assert.equal(rich.index.count/3,25);
+ assert.ok([...rich.attributes.normal.array].every(Number.isFinite));
+ for(let j=0;j<3;j++){
+  const b=j*8, p=rich.attributes.position;
+  const L=new T.Vector3().fromBufferAttribute(p,b+1), M=new T.Vector3().fromBufferAttribute(p,b+2), R=new T.Vector3().fromBufferAttribute(p,b+3);
+  assert.ok(M.distanceTo(L.clone().add(R).multiplyScalar(.5))>.02,'folded midrib is not planar');
+  assert.equal(p.getY(b+7),Math.fround(heights[j]));
+ }
+ const index=rich.index.array,p=rich.attributes.position;
+ for(let i=0;i<index.length;i+=3){
+  const [a,b,c]=[0,1,2].map(j=>new T.Vector3().fromBufferAttribute(p,index[i+j]));
+  assert.ok(b.sub(a).cross(c.sub(a)).length()>1e-5,'nondegenerate triangle');
+ }
+});
+test('细节草丛只在固定近路、近岸和观景台带内选取，移动不改变分组',()=>{
+ const poses=Array.from({length:9000},(_,i)=>[2+i%200*.015,0,i/200,.24,0,null]);
+ const params=[poses,1,()=>0,()=>1,()=>1.2];
+ const a=grassDetailCohort(...params),b=grassDetailCohort(...params);
+ assert.equal(a.size,3500);assert.deepEqual([...a],[...b]);
+ assert.equal(grassDetailCohort(poses,.5,()=>0,()=>1,()=>1.2).size,0);
+ assert.equal(grassDetailCohort([[100,0,100,.3]],1,()=>0,()=>1,()=>1.2).size,0);
+});
