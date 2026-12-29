@@ -1,4 +1,4 @@
-import '../cinema.js?v=3';
+import '../cinema.js?v=5';
 import { layers, locationFrom, outgoing, rooms, spaces, validPose } from './network.js?v=valley-route1';
 
 import { createBrowserEmergence } from '../emergence/browser.js?v=2';

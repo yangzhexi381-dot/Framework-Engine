@@ -13,10 +13,19 @@
     let samples = 0;
     // The canvas MSAA setting does not apply to offscreen attachments.
     // A 4x half-float + depth buffer costs another 48 bytes per pixel.
-    if (desktop && quality === 'high' && pixels <= 2100000) {
-      const supports = format =>
-        gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES)?.includes(4);
-      if (supports(hdr ? gl.RGBA16F : gl.RGBA8) && supports(gl.DEPTH_COMPONENT24)) samples = 4;
+    if (desktop && quality === 'high' && pixels <= 4200000) {
+      const counts = format =>
+        gl.getInternalformatParameter(gl.RENDERBUFFER, format, gl.SAMPLES) || [];
+      const color = counts(hdr ? gl.RGBA16F : gl.RGBA8);
+      const depth = counts(gl.DEPTH_COMPONENT24);
+      // Keep the same upper multisample attachment budget as 1080p x4.
+      // QHD and GPUs with only 2x resolve still get true geometric AA.
+      for (const n of [4, 2]) {
+        if (pixels*n <= 8400000 && color.includes(n) && depth.includes(n)) {
+          samples = n;
+          break;
+        }
+      }
     }
     // setSize disposes the old framebuffer only when its dimensions change.
     // Changing quality in place must also replace the GPU attachments.

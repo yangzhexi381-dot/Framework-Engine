@@ -43,7 +43,7 @@ export function hostedAtlas(source) {
     pf(!1,Bl);
   }`);
   html = hostedAtlasFilm(hostedAtlasArt(hostedAtlasMaterials(source.slice(0, intro) + html)));
-  patch('<script>/* Three.js', '<script src="./optics.js?v=1"></script><script>/* Three.js');
+  patch('<script>/* Three.js', '<script src="./optics.js?v=2"></script><script>/* Three.js');
   const size = 'us.setSize(t.x,t.y)';
   const optics = 'feFilm()&&feFilmMode!=="legacy-film"&&!Sr&&window.feAtlasOptics';
   patch(size, `${optics}?feAtlasOptics.resize(Cu,Ft,us,t,ds,window.feCinema?.enabled):${size}`);

@@ -37,13 +37,22 @@ test('Atlas reallocates a changed framebuffer once, preserving the old attachmen
 
 test('Atlas respects colour and depth sample counts and the automatic memory budget', () => {
   const { resize } = setup();
-  assert.deepEqual(resize(2560, 1440), [T.HalfFloatType, 0]);
+  assert.deepEqual(resize(2560, 1440), [T.HalfFloatType, 2]);
   assert.deepEqual(resize(3840, 2160), [T.UnsignedByteType, 0]);
   assert.deepEqual(resize(3840, 2160, 'high', true), [T.HalfFloatType, 0]);
   assert.deepEqual(setup({ memory: 4 }).resize(1280, 720), [T.UnsignedByteType, 0]);
   for (const unsupported of [1, 3]) {
-    assert.deepEqual(setup({ unsupported }).resize(1280, 720), [T.HalfFloatType, 0]);
+    assert.deepEqual(setup({ unsupported }).resize(1280, 720), [T.HalfFloatType, 2]);
   }
   assert.deepEqual(setup({ floating: false }).resize(1280, 720), [T.UnsignedByteType, 4]);
-  assert.deepEqual(setup({ floating: false, unsupported: 2 }).resize(1280, 720), [T.UnsignedByteType, 0]);
+  assert.deepEqual(setup({ floating: false, unsupported: 2 }).resize(1280, 720), [T.UnsignedByteType, 2]);
+});
+
+// Peak multisample attachment allocation is bounded, including unusual aspect ratios.
+test('2x geometric antialiasing extends to QHD within the old sample budget', () => {
+  const { resize } = setup();
+  assert.deepEqual(resize(2400, 1750), [T.HalfFloatType, 2]);
+  assert.deepEqual(resize(2401, 1750), [T.HalfFloatType, 0]);
+  assert.deepEqual(resize(2560, 1440, 'medium'), [T.HalfFloatType, 0]);
+  assert.deepEqual(resize(2560, 1440, 'high', true), [T.HalfFloatType, 2]);
 });
