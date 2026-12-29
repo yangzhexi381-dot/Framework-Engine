@@ -132,6 +132,23 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const limbWood=clock?new r.CylinderGeometry(.62,1,1,7,1,false).translate(0,.5,0):wood;
     function shadeSpray(m,kind){
       const ground=kind==='grass'||kind==='flower';
+      // Estimate exposure at the vertices of each folded spray. Use the
+      // branch frame so the sunlit edge stays put when the camera turns.
+      const leafExposure=kind==='leaf'?`
+            float aspectSun=dot(normalize(dome),lightRay);
+            float exposed=smoothstep(-.24,.72,aspectSun+.29*(uv.y-.45));
+            canopy.z=mix(.16*canopy.z,.8+.2*canopy.z,exposed);`:'';
+      const leafLight=kind==='leaf'?`
+            // Use the existing map before seasonal tinting to distinguish
+            // pale blade surfaces from dark woody stems.
+            float bladeLight=1.;
+            #ifdef USE_MAP
+              bladeLight=smoothstep(.11,.54,sampledDiffuseColor.g);
+            #endif
+            float openLeaf=canopy.z*(.28+.72*bladeLight);
+            shade*=mix(.78,1.23,openLeaf);
+            transmission*=.26+1.92*openLeaf;
+          `:kind==='bare'?'transmission=vec3(0.);':'';
       m.customProgramCacheKey=()=>'meadow-'+kind;
       m.onBeforeCompile=s=>{
         s.uniforms.gustTime=wind;
@@ -160,6 +177,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             vec3 toLeaf=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
             float scatter=pow(max(0.,dot(normalize(toLeaf),lightRay)),4.);
             canopy=vec3(scatter,uv.y,.5+.5*sin(seed));
+            ${leafExposure}
             #include <project_vertex>`);
         s.fragmentShader='varying vec3 canopy;\n'+s.fragmentShader
           .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal *= faceDirection;')
@@ -173,6 +191,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             float tips=smoothstep(.01,.92,canopy.y);
             float shade=mix(${ground?'.85,1.32':'.57,1.11'},tips)*(.88+.22*canopy.z);
             vec3 transmission=vec3(1.,.81,.46)*(.09+.59*canopy.x);
+            ${leafLight}
             outgoingLight=outgoingLight*shade+diffuseColor.rgb*transmission*(.19+tips*.81);
             #include <opaque_fragment>`);
       };
@@ -267,7 +286,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal *= faceDirection;');
         };
         m.customProgramCacheKey=()=>'valleyFoliage';
-      }else shadeSpray(m,grass?'grass':needles?'fir':'leaf');
+      }else shadeSpray(m,grass?'grass':needles?'fir':type);
       return m;
     }
     const wildflowers=new r.MeshStandardMaterial({side:r.DoubleSide,alphaTest:.38,map:kn(r,256,256,ctx=>{
