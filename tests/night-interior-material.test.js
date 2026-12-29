@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+import * as T from '../site/between/vendor/three.module.min.js';
+
+test('same architecture finish adds bounded store ceramic and package detail without new draws',()=>{
+ const window={};
+ const src=readFileSync(new URL('../site/studio/worlds/dream-atlas/night-city.js',import.meta.url),'utf8');
+ runInNewContext(src.replace('Object.freeze({create,treePlan','Object.freeze({finishArchitecture,create,treePlan'),{window});
+ const group=new T.Group(),material=new T.MeshStandardMaterial({roughness:.86});
+ const geometry=new T.BoxGeometry();
+ const inside=new T.Mesh(geometry,material),outside=new T.Mesh(geometry,material);
+ inside.position.set(19.18,.03,-112);outside.position.set(0,.03,-50);group.add(inside,outside);
+ const original=group.children.slice();
+ window.atlasNightCity.finishArchitecture(T,group,.48);
+ assert.deepEqual(group.children,original);
+ assert.equal(inside.geometry,geometry);assert.equal(outside.geometry,geometry);
+ const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>\n#include <emissivemap_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>\n#include <opaque_fragment>'};
+ material.onBeforeCompile(shader);
+ const f=shader.fragmentShader;
+ assert.ok(f.includes('cityWorld.x>14.28&&cityWorld.x<24.02'));
+ assert.ok(f.includes('cityWorld.z> -117.70&&cityWorld.z< -106.30'));
+ assert.ok(f.includes('storeRoom&&cityFace.y>.93&&cityWorld.y<.13'));
+ assert.ok(f.includes('jointLine(tile,vec2(.008,.008))'));
+ assert.ok(f.includes('if(storePackage)totalEmissiveRadiance*=.28'));
+ assert.ok(f.includes('if(storeTile)')&&f.includes('stripDistance'));
+ assert.ok(shader.uniforms.cityMineral.value.generateMipmaps);
+ material.dispose();
+});

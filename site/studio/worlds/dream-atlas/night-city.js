@@ -256,10 +256,50 @@
           }
         `+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
-          vec2 cityST=vec2(dot(cityWorld.xz,vec2(cityFace.z,-cityFace.x)),cityWorld.y);
+          // The convenience store is treated in place, not rebuilt.
+          // Bound the material finish to the actual room and the top
+          // of the existing floor slab; the outdoor street is unchanged.
+          bool storeRoom=cityWorld.x>14.28&&cityWorld.x<24.02&&cityWorld.z> -117.70&&cityWorld.z< -106.30;
+          bool storeTile=storeRoom&&cityFace.y>.93&&cityWorld.y<.13;
+          bool storePackage=storeRoom&&abs(cityFace.y)<.15&&cityWorld.y>.23&&cityWorld.y<2.28&&
+              max(max(citySpan.x,citySpan.y),citySpan.z)<.49&&min(min(citySpan.x,citySpan.y),citySpan.z)>.095;
+          vec2 cityST=storeTile?cityWorld.xz:vec2(dot(cityWorld.xz,vec2(cityFace.z,-cityFace.x)),cityWorld.y);
           vec4 cityMicro=texture2D(cityMineral,cityST*.32);
           vec2 citySlope=vec2(0.);float cityRough=0.;
-          if(abs(cityFace.y)<.1 && citySpan.x>.28 && citySpan.y>.28){
+          if(storeTile){
+            vec2 tile=(cityWorld.xz-vec2(14.28,-117.70))/.60;
+            float grout=jointLine(tile,vec2(.008,.008));
+            float tileTone=cityHash(floor(tile))-.5;
+            float grain=cityMicro.r-.5;
+            // Existing merchandise shelves and counter supply contact
+            // shadows without adding another shadow pass or new objects.
+            float contact=100.;
+            for(int rack=0;rack<3;rack++){
+              vec2 d=max(abs(cityWorld.xz-vec2(22.1,-115.2+float(rack)*3.))-vec2(1.34,.52),vec2(0.));
+              contact=min(contact,length(d));
+            }
+            vec2 counter=max(abs(cityWorld.xz-vec2(17.7,-116.6))-vec2(1.56,.56),vec2(0.));
+            contact=min(contact,length(counter));
+            float ao=mix(.76,1.,smoothstep(.02,.58,contact));
+            diffuseColor.rgb*=ao*(1.+.12*tileTone+.16*grain-.38*grout);
+            citySlope=(cityMicro.ba-.5)*(.13-.07*grout);
+            cityRough=-.80+.30*grout+(cityMicro.g-.65)*.20;
+          }else if(storePackage){
+            // Small shelf objects are printed cartons rather than
+            // uniformly luminous solid blocks. No new geometry or text.
+            vec2 uv=cityPanel;
+            float edge=min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y));
+            float label=smoothstep(.17,.19,uv.y)*(1.-smoothstep(.64,.68,uv.y))*smoothstep(.075,.11,edge);
+            float band=smoothstep(.74,.78,uv.y)*(1.-smoothstep(.88,.92,uv.y));
+            float ink=.75+.25*cityHash(floor(vec2(cityWorld.x*8.,cityWorld.z*8.)));
+            float code=1.-smoothstep(.36,.64,fract(uv.x*15.));
+            code=mix(code,.5,smoothstep(.015,.07,fwidth(uv.x)));
+            float barcode=(1.-smoothstep(.24,.28,abs(uv.x-.5)))*smoothstep(.23,.29,uv.y)*(1.-smoothstep(.35,.39,uv.y));
+            diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.15+vec3(.51,.48,.39)*ink,label*.66);
+            diffuseColor.rgb*=1.-.23*band-.37*barcode*code;
+            diffuseColor.rgb*=mix(.78,1.,smoothstep(.0,.065,edge));
+            cityRough=.08;
+          }else if(abs(cityFace.y)<.1 && citySpan.x>.28 && citySpan.y>.28){
             vec3 eye=normalize(cameraPosition-cityWorld);
             vec2 st=cityST;
             float grazing=pow(clamp(1.-abs(dot(eye,cityFace)),0.,1.),3.);
@@ -301,6 +341,23 @@
               diffuseColor.rgb+=vec3(.061,.091,.151)*(.21+sky*.48+.23*grazing)*(.45+.55*ao);
             }
           }
+        `).replace('#include <emissivemap_fragment>',`
+          #include <emissivemap_fragment>
+          if(storePackage)totalEmissiveRadiance*=.28;
+        `).replace('#include <opaque_fragment>',`
+          // Analytic reflected image of the existing fluorescent ceiling
+          // strip on satin ceramic, evaluated only on the real room floor.
+          if(storeTile){
+            vec3 v=normalize(cameraPosition-cityWorld);
+            vec3 r=reflect(-v,vec3(0.,1.,0.));
+            float t=(3.18-cityWorld.y)/max(.035,r.y);
+            vec2 hit=cityWorld.xz+t*r.xz;
+            float stripDistance=length(vec2(max(0.,abs(hit.x-19.2)-1.70),hit.y+112.));
+            float fresnel=.035+.55*pow(1.-clamp(v.y,0.,1.),5.);
+            float spec=exp(-stripDistance*stripDistance/(.20+.045*t*t));
+            outgoingLight+=vec3(.47,.40,.30)*spec*fresnel*(.82+.18*cityMicro.r)*smoothstep(.025,.095,r.y);
+          }
+          #include <opaque_fragment>
         `).replace('#include <roughnessmap_fragment>',`
           #include <roughnessmap_fragment>
           roughnessFactor=clamp(roughnessFactor+cityRough*.45,.045,1.);
