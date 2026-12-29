@@ -117,6 +117,20 @@ test('Lightbound uses a shared rooted blade mesh and keeps track clearance',()=>
  const s=readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8');
  assert.match(s,/valleyPlants\(r,undefined,density,undefined,true\),swardMaterial=railSwardMaterial\(r\)/);
  assert.match(s,/plants\(group,i\+517,sward\.add\)/);
- assert.match(s,/railGround\(x,z,height\)-\.027/);
+ assert.match(s,/railGround\(x,z,height\)-\.022/);
  assert.match(s,/if\(x<0&&Math\.abs\(x-route\(z,i\)\)<2\.1\)continue/);
+});
+
+test('rail tussock profiles contain slender independent leaves at bounded heights',()=>{
+ const {railTuftGeometry}=window.atlasValley({});
+ for(const count of [6,12]){
+  const g=railTuftGeometry(T,count),p=g.attributes.position;
+  assert.equal(g.index.count/3,count);
+  for(let i=0;i<p.count;i+=3){
+   const a=new T.Vector3().fromBufferAttribute(p,i),b=new T.Vector3().fromBufferAttribute(p,i+1),c=new T.Vector3().fromBufferAttribute(p,i+2);
+   assert.ok(a.y<0&&b.y<0&&c.y>.39&&c.y<=1);
+   assert.ok(a.distanceTo(b)<.075);
+   assert.ok(b.sub(a).cross(c.sub(a)).length()>1e-5);
+  }
+ }
 });
