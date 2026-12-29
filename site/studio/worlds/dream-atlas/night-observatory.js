@@ -241,7 +241,11 @@
         }
         float clouds(vec2 p){
           float f=0.,g=.54;
-          for(int i=0;i<6;i++){f+=noise(p)*g;p=mat2(1.62,1.28,-1.28,1.62)*p+2.7;g*=.5;}
+          for(int i=0;i<6;i++){
+            float footprint=max(length(dFdx(p)),length(dFdy(p)));
+            f+=mix(noise(p),.5,smoothstep(.5,1.5,footprint))*g;
+            p=mat2(1.62,1.28,-1.28,1.62)*p+2.7;g*=.5;
+          }
           return f;
         }
         void main(){
@@ -255,14 +259,16 @@
           float lane=g+.12*(n-.5)+.048*(w-.5);
           float band=exp(-lane*lane*62.);
           float streak=exp(-abs(lane+.031*(dust-.5))*62.);
+          float darkLane=(lane-.052+.076*(n-.5))/.042;
+          float darkCloud=exp(-darkLane*darkLane);
           vec3 nebula=mix(vec3(.075,.16,.37),vec3(.28,.15,.36),n);
-          c+=nebula*band*pow(1.7*w,2.)*(.19+dust)*(.45+.55*n)*(1.-.78*streak)*(.68+focus*.28);
+          c+=nebula*band*pow(1.7*w,2.)*(.19+dust)*(.45+.55*n)*exp(-1.20*streak-.62*darkCloud)*(.68+focus*.28);
           // Curl the outer emission fronts around the existing dark galactic lane.
           float edge=abs(g+.42*(n-.5)+.11*(w-.5))-.21;
           float veil=exp(-abs(edge)*9.)*smoothstep(.26,.79,w+.35*(dust-.5));
           float rim=exp(-abs(edge+.023*(dust-.5))*66.);
           float warm=smoothstep(.39,.73,noise(p*3.+9.)+.24*(.5-h));
-          vec3 gas=mix(vec3(.012,.32,.52),vec3(.55,.146,.19),warm);
+          vec3 gas=mix(vec3(.018,.255,.43),vec3(.39,.135,.19),warm);
           c+=gas*(veil*(.58+.58*rim)+.064*rim)*smoothstep(.08,.33,h);
           gl_FragColor=vec4(c,fade);
           #include <tonemapping_fragment>
@@ -286,12 +292,14 @@
       vertexShader:`uniform mat3 spin;uniform float density,epoch;attribute float size;varying vec3 tint;varying float shine;
         void main(){
           vec3 d=position*spin;vec4 q=projectionMatrix*viewMatrix*vec4(d,0.);
-          gl_Position=vec4(q.xy,q.w*.99999,q.w);gl_PointSize=density*size*clamp(sqrt(projectionMatrix[1][1])*.96,1.,3.8);
-          tint=color*(.94+.12*sin(epoch*(1.2+position.x)+position.y*320.))*smoothstep(0.,.18,d.y);shine=size;
+          gl_Position=vec4(q.xy,q.w*.99999,q.w);
+          float diameter=density*size*clamp(sqrt(projectionMatrix[1][1])*.88,1.,3.4);
+          gl_PointSize=max(1.,diameter);
+          tint=color*(.96+.05*sin(epoch*(1.2+position.x)+position.y*320.))*smoothstep(0.,.18,d.y)*min(1.,diameter*diameter);shine=size;
         }`,
       fragmentShader:`uniform float fade;varying vec3 tint;varying float shine;
-        void main(){vec2 p=abs(gl_PointCoord*2.-1.);float a=exp(-dot(p,p)*4.);
-          if(shine>5.)a+=.45*exp(-min(p.x,p.y)*12.)*(1.-length(p));
+        void main(){vec2 p=abs(gl_PointCoord*2.-1.);float a=exp(-dot(p,p)*5.8);
+          if(shine>5.)a+=.20*exp(-min(p.x,p.y)*16.)*max(0.,1.-length(p));
           gl_FragColor=vec4(tint,a*fade);
           #include <colorspace_fragment>
         }`
@@ -299,7 +307,7 @@
     const buffer=new T.Vector2();
     field.onBeforeRender=renderer=>{
       renderer.getDrawingBufferSize(buffer);
-      uniforms.density.value=bound(Math.min(buffer.x,buffer.y)/720,1,3);
+      uniforms.density.value=bound(Math.min(buffer.x,buffer.y)/720,.52,3);
     };
     const meteors=meteorShower(T,uniforms);
     for(const m of [dome,field,meteors]){
