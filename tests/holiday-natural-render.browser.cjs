@@ -7,12 +7,21 @@ const {chromium}=require('playwright');
  await fs.mkdir(out,{recursive:true});
  const browser=await chromium.launch({args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const records=[];
- const portrait=process.env.FE_NATURAL_PROFILE==='portrait';
- const quality=portrait?'medium':'high';
- const shots=portrait?[{name:'meadow-inner',pose:[-20,-28,0,-.27]},{name:'meadow-outer',pose:[-27,-39,0,-.24]}]:[
-  {name:'overlook',pose:[23,32,0,-.48]},
-  {name:'bank',pose:[16,24,0,-.28]},
-  {name:'cascade',pose:[19,-25,0,-.03,6]}
+ const profile=process.env.FE_NATURAL_PROFILE||'desktop';
+ const portrait=profile!=='desktop',quality=portrait?'medium':'high';
+ const shots=profile==='portrait'?[
+   {name:'meadow-inner',pose:[-20,-28,0,-.27]},
+   {name:'meadow-outer',pose:[-27,-39,0,-.24]}
+ ]:profile==='relief'?[
+   {name:'near-crag',pose:[-10,-6,0,.22]},
+   {name:'far-range',pose:[-27,-39,0,.02]}
+ ]:profile==='crown'?[
+   {name:'tree-from-below',pose:[-4.6,32,0,.37]},
+   {name:'midrange-forest',pose:[-17,-26,0,.08]}
+ ]:[
+   {name:'overlook',pose:[23,32,0,-.48]},
+   {name:'bank',pose:[16,24,0,-.28]},
+   {name:'cascade',pose:[19,-25,0,-.03,6]}
  ];
  try{
   for(const [label,base] of [['before',process.env.FE_NATURAL_BEFORE],['after',process.env.FE_NATURAL_AFTER]]){
@@ -53,8 +62,8 @@ const {chromium}=require('playwright');
   for(const before of records.filter(m=>m.label==='before')){
     const after=records.find(m=>m.label==='after'&&m.name===before.name);
     assert.deepEqual(after.buffer,before.buffer,'same buffer '+before.name);
-    assert.ok(after.state.draws<=before.state.draws+3,'bounded draw growth '+before.name);
-    assert.ok(after.state.triangles<=before.state.triangles+(portrait?170000:235000),'bounded triangles '+before.name);
+    assert.ok(after.state.draws<=before.state.draws+6,'bounded draw growth '+before.name);
+    assert.ok(after.state.triangles<=before.state.triangles+(portrait?330000:550000),'bounded triangles '+before.name);
     console.log(before.name,JSON.stringify({before:before.state,after:after.state,beforeFrames:before.frameMs,afterFrames:after.frameMs}));
   }
  }finally{await browser.close()}

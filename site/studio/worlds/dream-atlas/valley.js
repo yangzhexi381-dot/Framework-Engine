@@ -97,6 +97,53 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       geometry.setAttribute(name,new r.Float32BufferAttribute(data,n));
     geometry.computeVertexNormals();return geometry;
   }
+  // Branch-cluster mesh. Each thin lamina is rooted at a shoot node and
+  // has its own pitch, azimuth and folded surface. One shared indexed mesh
+  // replaces the broadleaf card while preserving the authored tree transforms.
+  function crownClusterGeometry(r,compact=false){
+    const p=[],c=[],uv=[],ix=[];
+    const add=(v,light,tone=[1,.99,.92])=>{
+      const i=p.length/3; p.push(...v);c.push(...tone.map(x=>x*light));
+      uv.push(.5+v[0],Math.max(0,Math.min(1,v[1])));return i;
+    };
+    const twig=(a,b,radius)=>{
+      const d=new r.Vector3(...b).sub(new r.Vector3(...a)).normalize();
+      const t=new r.Vector3(0,0,1).cross(d).normalize();
+      if(t.lengthSq()<.1)t.set(1,0,0);
+      const n=new r.Vector3().crossVectors(d,t).normalize();
+      const base=p.length/3;
+      for(const [v,scale] of [[a,1],[b,.3]]) for(let j=0;j<3;j++){
+        const phi=j*2*Math.PI/3,point=new r.Vector3(...v).addScaledVector(t,Math.cos(phi)*radius*scale).addScaledVector(n,Math.sin(phi)*radius*scale);
+        add(point.toArray(),.32,[.74,.61,.43]);
+      }
+      for(let j=0;j<3;j++){const k=(j+1)%3;ix.push(base+j,base+k,base+3+j,base+k,base+3+k,base+3+j);}
+    };
+    const stem=t=>[.04*Math.sin(t*3),t*.91,.045*t*t];
+    twig(stem(0),stem(.96),.017);
+    const branches=compact?4:6,leaves=compact?7:9;
+    for(let j=0;j<branches;j++){
+      const t=.17+.66*j/branches,a=j*2.39996,dx=Math.cos(a),dz=Math.sin(a);
+      const origin=stem(t),length=(.42-.16*t)*(.83+.17*Math.sin(j*9.47));
+      const node=u=>[origin[0]+dx*length*u,origin[1]+(.255-.09*t)*u+.05*u*u,origin[2]+dz*length*u];
+      twig(origin,node(1),.008*(1-.4*t));
+      for(let i=0;i<leaves;i++){
+        const u=.14+.84*i/leaves,r=node(u),turn=a+(i%2?1:-1)*(.82+.31*Math.sin(j*7.1+i*2.3));
+        const length=(.105-.035*u)*(.85+.23*Math.cos(j*3.7+i*1.6));
+        const spread=.037+.012*Math.sin(i*2.1+j);
+        const tilt=(i%3-1)*.38+.32*Math.sin(i*1.7+j*2.2);
+        const v=[Math.cos(turn)*length,length*(.13+tilt),Math.sin(turn)*length],w=[-Math.sin(turn)*spread,spread*(.24+.5*Math.sin(i+j)),Math.cos(turn)*spread];
+        const b=r.map((x,k)=>x+v[k]*.44+w[k]),d=r.map((x,k)=>x+v[k]*.48-w[k]);
+        const tip=r.map((x,k)=>x+v[k]);b[1]+=.017;d[1]+=.022;
+        const light=.73+.24*u+.08*Math.sin(j*4+i),base=p.length/3;
+        add(r,light*.72);add(b,light);add(d,light*.85);add(tip,light*1.07);
+        ix.push(base,base+1,base+3,base,base+3,base+2);
+      }
+    }
+    const g=new r.BufferGeometry();
+    g.setAttribute('position',new r.Float32BufferAttribute(p,3));g.setAttribute('color',new r.Float32BufferAttribute(c,3));
+    g.setAttribute('uv',new r.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;
+  }
+
   function valleyPlants(r,clock,density=1,nearGrass){
     const rand=sg(41363),tau=Math.PI*2;
     const card=new r.PlaneGeometry(1,1).translate(0,.5,0);
@@ -134,11 +181,12 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const ground=kind==='grass'||kind==='flower';
       // Estimate exposure at the vertices of each folded spray. Use the
       // branch frame so the sunlit edge stays put when the camera turns.
-      const leafExposure=kind==='leaf'?`
+      const surface=kind==='solidLeaf';
+      const leafExposure=kind==='leaf'||surface?`
             float aspectSun=dot(normalize(dome),lightRay);
             float exposed=smoothstep(-.24,.72,aspectSun+.29*(uv.y-.45));
             canopy.z=mix(.16*canopy.z,.8+.2*canopy.z,exposed);`:'';
-      const leafLight=kind==='leaf'?`
+      const leafLight=kind==='leaf'||surface?`
             // Use the existing map before seasonal tinting to distinguish
             // pale blade surfaces from dark woody stems.
             float bladeLight=1.;
@@ -159,7 +207,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             vec3 outward=normalize(instanceMatrix[2].xyz);
             vec3 dome=vec3(0.,1.,0.)+across*(uv.x-.5)*${ground?'.49':'1.68'}
               +outward*${ground?'.12':'.36'}*(1.-abs(uv.x-.5));
-            transformedNormal=normalMatrix*normalize(dome);`)
+            ${surface?'dome=normalize(mat3(instanceMatrix)*normal);':'transformedNormal=normalMatrix*normalize(dome);'}`)
           .replace('#include <project_vertex>',`
             vec2 anchor=instanceMatrix[3].xz;
             vec2 gust=fieldBreeze(anchor,gustTime);
@@ -180,7 +228,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             ${leafExposure}
             #include <project_vertex>`);
         s.fragmentShader='varying vec3 canopy;\n'+s.fragmentShader
-          .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n normal *= faceDirection;')
+          .replace('#include <normal_fragment_maps>',surface?'#include <normal_fragment_maps>':'#include <normal_fragment_maps>\n normal *= faceDirection;')
           .replace('#include <alphatest_fragment>',`
             // Grazing angles otherwise smear narrow twigs into dark stripes.
             #ifdef USE_MAP
@@ -303,6 +351,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     })});
     if(clock)shadeSpray(wildflowers,'flower');
     const leaf=spray('leaf'),fir=spray('fir'),bare=spray('bare'),grass=nearGrass?null:spray('grass');
+    const solidCrown=nearGrass?crownClusterGeometry(r,density<.65):null;
+    const broadleaf=solidCrown?new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true}):leaf;
+    if(solidCrown)shadeSpray(broadleaf,'solidLeaf');
     // Restrict each card to the actual alpha bounds, keeping world positions and UVs.
     const bounds=new Map();
     function cutout(material){
@@ -403,7 +454,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         // Distant forests share crossed sprays instead of dozens of limbs per tree.
         if(crossed){
           for(let k=0;k<4;k++){
-            put(pine?fir:kind==='bare'?bare:leaf,x,y+h*sprayBase,z,
+            put(pine?fir:kind==='bare'?bare:broadleaf,x,y+h*sprayBase,z,
               h*(pine?.67:.97),h*sprayHeight,angle+k*1.48,tint,(k-1.5)*.16);
           }
           return;
@@ -448,17 +499,17 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             segment(lateral.middle,lateral.tip,radius*.26,0xe4d0b2);
             if(kind!=='bare'){
               actualLeaves(lateral.tip,fork,col,Math.min(.88,h*.11),density<.65?1:2);
-              put(leaf,...lateral.tip,h*(.34-.10*s),h*.24,fork,col.clone().multiplyScalar(.78),-.9);
+              put(broadleaf,...lateral.tip,h*(.34-.10*s),h*.24,fork,col.clone().multiplyScalar(.78),-.9);
             }
           }
           // Close leaves are small, folded blades attached to terminal shoots. Keep
           // the larger folded crown sheets behind them for distant silhouette and LOD.
           if(shape&&kind!=='bare'&&j%2===0)actualLeaves(shape.tip,a,col,Math.min(.92,h*.125),density<.65?1:2);
           const sheetScale=shape&&kind!=='bare'?.89:1;
-          put(kind==='bare'?bare:leaf,px,py,pz,
+          put(kind==='bare'?bare:broadleaf,px,py,pz,
             h*spread*(.82-.37*s)*sheetScale,h*(.57-.19*s)*sheetScale,a+.25+random()*1.35,col,drift-.47+random()*.94-(clock?.39*(1-s):0));
           if(kind!=='bare'&&(j%2===0||clock)){
-            put(leaf,px,py,pz,h*spread*.52*sheetScale,h*(.29+random()*.34)*sheetScale,
+            put(broadleaf,px,py,pz,h*spread*.52*sheetScale,h*(.29+random()*.34)*sheetScale,
               a+2.14,col.clone().multiplyScalar(.82+random()*.28),drift-.6+random()*1.2);
           }
         }
@@ -503,7 +554,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         for(const [material,items] of rows){
           // Front-to-back order from the overlook benefits early depth rejection.
           if(clock)items.sort((a,b)=>b[0].elements[14]-a[0].elements[14]);
-          const shape=material===bark?wood:material===limb?limbWood:material===blade?shoots:flowerGeometries.get(material)??cutout(material);
+          const shape=material===bark?wood:material===limb?limbWood:material===blade?shoots:solidCrown&&material===broadleaf?solidCrown:flowerGeometries.get(material)??cutout(material);
           const mesh=new r.InstancedMesh(shape,material,items.length);
           items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
           if(clock&&(material===grass||material===wildflowers||material===blade||flowerGeometries.has(material)))mesh.layers.set(1);
@@ -515,21 +566,39 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     };
   }
 
+  // Continuous angular erosion: the mountain profiles retain their authored
+  // broad peaks but tributary gullies bend down the slope rather than forming
+  // identical vertical ribbons. Periodic angles keep the ring seam closed.
+  function ridgeProfile(layer,a,k,rail=false){
+    const t=a+layer*1.61;
+    const crest=.57+.18*Math.sin(t*5)+.12*Math.sin(t*13)+.075*Math.sin(t*31)
+      +.04*Math.sin(t*87)+.03*Math.sin(t*141);
+    if(rail){
+      const wave=Math.sin(43*t+3*k)+.51*Math.cos(117*t-5*k);
+      return {radius:75+layer*36+k*22+wave*(1-k)*5,h:-5+k*(8+crest*5*(1+layer*.92))+wave*k*(1-k)*5,crest,ribs:wave};
+    }
+    const flow=t+.064*Math.sin(6*t+2.2*k)*Math.sin(Math.PI*k);
+    const ribs=Math.sin(31*flow+4*k)+.48*Math.cos(63*flow-6*k)+.24*Math.sin(129*flow+11*k);
+    const incision=Math.pow(.5+.5*Math.sin(19*flow+2.7*k),3);
+    const interior=k*(1-k);
+    const radius=(rail?75:159)+layer*(rail?36:33)+k*22
+      +ribs*(1-k)*3.3-3.2*incision*interior;
+    const h=-5+k*(8+crest*(rail?5:19)*(1+layer*.92))+ribs*interior*6.2-incision*interior*8.4;
+    return {radius,h,crest,ribs};
+  }
   function valleyRidges(r,parent,rail){
-    // Closed mountain chains with eroded spurs and slope-dependent snow.
     for(let layer=0;layer<3;layer++){
-      const n=520,levels=12,vertices=[],colors=[],indices=[];
+      const n=rail?520:660,levels=rail?12:18,vertices=[],colors=[],indices=[];
       for(let i=0;i<=n;i++){
-        const a=i*2*Math.PI/n,t=a+layer*1.61;
-        const crest= .57+.18*Math.sin(t*5)+.12*Math.sin(t*13)+.075*Math.sin(t*31)+.04*Math.sin(t*87)+.03*Math.sin(t*141);
+        const a=(i===n?0:i*2*Math.PI/n);
         for(let j=0;j<=levels;j++){
-          const k=j/levels,wave=Math.sin(43*t+3*k)+.51*Math.cos(117*t-5*k);
-          const radius=(rail?75:159)+layer*(rail?36:33)+k*22+wave*(1-k)*5;
-          const h=-5+k*(8+crest*(rail?5:19)*(1+layer*.92))+wave*k*(1-k)*5;
+          const k=j/levels,{radius,h,crest,ribs}=ridgeProfile(layer,a,k,rail);
           vertices.push(radius*Math.cos(a),h,radius*Math.sin(a));
           const col=new r.Color(['#586e64','#647889','#8290a3'][layer]);
-          if(layer===2)col.lerp(new r.Color('#fff4eb'),xn(.66,.86,k+wave*.095+crest*.09));
-          col.multiplyScalar(.76+.34*k+.12*wave);colors.push(col.r,col.g,col.b);
+          // Bare channels break the alpine snow line. Keep the three
+          // separate atmospheric palettes rather than painting white peaks.
+          if(layer===2)col.lerp(new r.Color('#fff4eb'),rail?xn(.66,.86,k+ribs*.095+crest*.09):xn(.62,.91,k+ribs*.12+crest*.09));
+          col.multiplyScalar(rail?.76+.34*k+.12*ribs:.85+.24*k+.07*ribs);colors.push(col.r,col.g,col.b);
           const q=i*(levels+1)+j;
           if(i&&j)indices.push(q,q-1,q-levels-1,q-levels-1,q-1,q-levels-2);
         }
@@ -537,11 +606,59 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const g=new r.BufferGeometry();
       g.setAttribute('position',new r.Float32BufferAttribute(vertices,3));
       g.setAttribute('color',new r.Float32BufferAttribute(colors,3));g.setIndex(indices);g.computeVertexNormals();
+      // Make the repeated endpoint share a normal, avoiding a longitudinal seam.
+      const normal=g.attributes.normal;
+      for(let j=0;j<=levels;j++){
+        const end=n*(levels+1)+j;
+        const v=new r.Vector3().fromBufferAttribute(normal,j).add(new r.Vector3().fromBufferAttribute(normal,end)).normalize();
+        normal.setXYZ(j,v.x,v.y,v.z);normal.setXYZ(end,v.x,v.y,v.z);
+      }
       const m=new r.MeshStandardMaterial({vertexColors:true,side:r.DoubleSide,roughness:1});
-      m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.29+.155*'+layer+'.0);')};
-      m.customProgramCacheKey=()=> 'ridge'+layer;
+      m.onBeforeCompile=s=>{
+        if(rail){s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>','gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.29+.155*'+layer+'.0);');return;}
+        s.vertexShader='varying vec3 ridgePoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n ridgePoint=position;');
+        s.fragmentShader='varying vec3 ridgePoint;\n'+window.atlasValley.clouds+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 rUV=vec2(ridgePoint.x+ridgePoint.z*.61,ridgePoint.y+ridgePoint.z*.09);
+          float fp=max(length(dFdx(rUV)),length(dFdy(rUV)));
+          float broad=valleyNoise(rUV*.06);
+          float bed=valleyNoise(vec2(rUV.x*.19+broad*1.8,rUV.y*.31+broad));
+          float fleck=mix(valleyNoise(rUV*.8),.5,smoothstep(.3,1.7,fp));
+          float seam=(1.-smoothstep(.033,.18,abs(bed-.43)))*(.5+.5*broad);
+          diffuseColor.rgb*=.81+.24*broad+.20*bed+.10*fleck-.14*seam;
+        `).replace('#include <fog_fragment>',`
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.24+.13*${layer}.0);
+        `);
+      };
+      m.customProgramCacheKey=()=> 'ridge-eroded-2-'+rail+'-'+layer;
       const mesh=new r.Mesh(g,m);mesh.position.z=rail?0:-34;parent.add(mesh);
     }
+  }
+
+  // Keep all duplicate polyhedron vertices coincident and combine their
+  // geometric normals. This removes giant flat facets without a sphere-like
+  // outline; the surface is subsequently weathered by world-space strata.
+  function cragGeometry(r,detail=4){
+    const rock=new r.IcosahedronGeometry(1,detail),p=rock.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+      const ledge=.94+.12*Math.sin(7*x+3*y)*Math.cos(9*z-y)+.07*Math.sin(19*z+5*x);
+      const fissure=.034*Math.sin(32*y+9*x+3*Math.sin(7*z));
+      p.setXYZ(i,x*(ledge+fissure)+.13*y,y*(.93+.08*Math.sin(8*x-7*z))-.08*x,z*(ledge+fissure));
+    }
+    rock.computeVertexNormals();
+    const n=rock.attributes.normal,groups=new Map(),keys=[];
+    for(let i=0;i<p.count;i++){
+      const key=[p.getX(i),p.getY(i),p.getZ(i)].map(v=>Math.round(v*100000)).join('/');
+      keys.push(key);
+      if(!groups.has(key))groups.set(key,new r.Vector3());
+      groups.get(key).add(new r.Vector3().fromBufferAttribute(n,i));
+    }
+    groups.forEach(v=>v.normalize());
+    for(let i=0;i<n.count;i++){
+      const v=groups.get(keys[i]);n.setXYZ(i,v.x,v.y,v.z);
+    }
+    n.needsUpdate=true;return rock;
   }
 
   function terrain(material){
@@ -732,10 +849,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     const cream='#ffeac6',iron='#263746',timber='#643d30',brass='#e5ae54';
     const unit=new r.BoxGeometry(),metal=new r.MeshLambertMaterial();
     const rows=new Map(),pose=new r.Object3D();
-    let rock,granite;
+    let rock,granite,graniteCover;
     function piece(geo,c,x,y,z,w,h,d,rz=0,mat=metal){
       pose.position.set(x,y,z);pose.scale.set(w,h,d);pose.rotation.set(0,0,rz);pose.updateMatrix();
-      if(geo===rock)mat=granite;
+      if(geo===rock&&mat===metal)mat=granite;
       const key=geo.id+'/'+mat.id;
       if(!rows.has(key))rows.set(key,{geo,mat,list:[]});
       rows.get(key).list.push([pose.matrix.clone(),new r.Color(c)]);
@@ -905,13 +1022,18 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     lodge(-6.4,-12,8.6,3.54,false);
     lodge(52,-11,6.3,3.25,true);lodge(58,-17,5.8,4.19,true);
     // Crags flank the approaches. A summer cascade falls into the far cove.
-    rock=new r.IcosahedronGeometry(1,2);
-    granite=new r.MeshStandardMaterial({roughness:.97});
-    granite.onBeforeCompile=s=>{
-      s.vertexShader='varying vec3 cliff;\n'+s.vertexShader.replace('#include <project_vertex>',`
+    rock=cragGeometry(r,low?3:4);
+    function rockMaterial(cover){
+     const material=new r.MeshStandardMaterial({roughness:.97});
+     material.customProgramCacheKey=()=>'valley-weathered-crag-2-'+cover;
+     material.onBeforeCompile=s=>{
+      s.vertexShader='varying vec3 cliff; varying vec3 cragPoint; varying float cragSlope;\n'+s.vertexShader.replace('#include <project_vertex>',`
         cliff=(instanceMatrix*vec4(transformed,1.)).xyz;
+        cragPoint=position;
+        vec3 sc=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        cragSlope=normalize(mat3(instanceMatrix)*(normal/(sc*sc))).y;
         #include <project_vertex>`);
-      s.fragmentShader='varying vec3 cliff;\n'+window.atlasValley.clouds+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      s.fragmentShader='varying vec3 cliff; varying vec3 cragPoint; varying float cragSlope;\n'+window.atlasValley.clouds+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         vec2 strata=vec2(cliff.x+cliff.z*.65,cliff.y*2.7+cliff.x*.32);
         float seam=valleyNoise(strata*.51+.38*valleyNoise(strata));
@@ -923,41 +1045,45 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         float wetRock=cove*(1.-smoothstep(.06,2.85,dampHeight));
         float ledge=seam+.16*(fleck-.5);
         float resolved=1.-smoothstep(.22,.94,length(fwidth(strata)));
-        float fissure=(1.-smoothstep(.008,.077,abs(ledge-.43)))*resolved*cove;
+        float fissure=(1.-smoothstep(.008,.077,abs(ledge-.43)))*resolved*(.6+.4*cove);
         diffuseColor.rgb*=.65+.43*seam+.26*fleck;
         diffuseColor.rgb*=.74+.26*smoothstep(-.5,5.,cliff.y);
         diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.59,.63),wetRock)*(1.-.38*fissure);
+        ${cover?`
+          // Frost and moss actually coat the existing slope; no separate
+          // green or white ellipsoid is stacked on top of the cliff.
+          float soil=valleyNoise(cliff.xz*.7+vec2(cliff.y*.28));
+          float growth=smoothstep(.27,.72,cragPoint.y+(soil-.5)*.35)
+            *smoothstep(.02,.48,cragSlope+.09*(soil-.5));
+          float snowy=smoothstep(29.,39.,cliff.x);
+          vec3 moss=mix(vec3(.09,.18,.044),vec3(.25,.36,.09),soil);
+          vec3 snow=mix(vec3(.57,.68,.73),vec3(.89,.94,.96),soil);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(moss,snow,snowy),growth*.94);
+        `:''}
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=mix(roughnessFactor,.28+.19*fleck,wetRock);
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         // Surface gradient in view space, independent of stretched instance UVs.
-        float relief=cove*resolved*(.065*seam+.021*fleck)-.022*fissure;
+        float relief=resolved*(.052+.014*cove)*seam+.020*resolved*fleck-.022*fissure;
         vec3 dxRock=-dFdx(vViewPosition),dyRock=-dFdy(vViewPosition);
         vec3 axisS=cross(dyRock,normal),axisT=cross(normal,dxRock);
         float detRock=dot(dxRock,axisS);
         vec3 slopeRock=dFdx(relief)*axisS+dFdy(relief)*axisT;
         normal=normalize(normal-slopeRock*sign(detRock)/max(abs(detRock),1.e-7));
       `);
-    };
-    // Keep shared vertices coincident while cutting ledges and gullies into the slopes.
-    const v=rock.attributes.position;
-    for(let i=0;i<v.count;i++){
-      const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
-      const ledge=.94+.12*Math.sin(7*x+3*y)*Math.cos(9*z-y)+.07*Math.sin(19*z+5*x);
-      v.setXYZ(i,x*ledge+.13*y,y*(.93+.08*Math.sin(8*x-7*z))-.08*x,z*ledge);
+     };
+     return material;
     }
-    rock.computeVertexNormals();
+    granite=rockMaterial(false);graniteCover=rockMaterial(true);
     for(const s of [-1,1])for(let j=0;j<15;j++){
       const x=23+s*(32+random()*8),z=-24-random()*7,h=6+random()*6;
-      piece(rock,s<0?'#727866':'#707985',x,0,z,4.1,h,4.7);
-      piece(rock,s<0?'#87a642':'#eef5ff',x,h*.79,z,3.35,h*.24,3.9);
+      piece(rock,s<0?'#727866':'#707985',x,0,z,4.1,h*1.04,4.7,0,graniteCover);
     }
     for(let j=0;j<50;j++){
       const x=-10+random()*70,z=-56-random()*10,h=6+5*random()+3*Math.sin(x*.21)+(x>32?8:0);
-      piece(rock,'#58696a',x,0,z,7,h,6);
-      piece(rock,x>32?'#edf5ff':'#658349',x,h*.87,z,5.56,h*.15,4.95);
+      piece(rock,'#58696a',x,0,z,7,h*1.025,6,0,graniteCover);
       // Forest silhouettes break up the skyline above the exposed rock.
       for(let k=-2;k<=2;k++){
         const X=x+1.33*k;
@@ -1439,7 +1565,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       });
     }};
   }
-  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth,meadowHabitat,flowerSpike,grassTuftGeometry,grassDetailCohort};
+  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth,meadowHabitat,flowerSpike,grassTuftGeometry,grassDetailCohort,ridgeProfile,cragGeometry,crownClusterGeometry};
 };
 // Apply exactly the same smooth rise to walkers, the terrain and path.
 window.atlasValley.rise=(x,z)=>{

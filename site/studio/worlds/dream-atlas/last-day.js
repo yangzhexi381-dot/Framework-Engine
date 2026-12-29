@@ -122,6 +122,68 @@
     };
     water.material.addEventListener('dispose',()=>target.dispose());
   }
+  // Shared botanical branchlet. Every leaf has a petiole root, a raised
+  // midrib and two narrowing blade halves. Side shoots actually meet the
+  // central twig; no camera-facing sheet or alpha-cutout crown is needed.
+  function branchlet(T,density=1,needle=false){
+    const positions=[],colors=[],indices=[],stems=[];
+    const v=(x,y,z)=>new T.Vector3(x,y,z);
+    function vertex(p,tone){
+      positions.push(...p.toArray());colors.push(tone,tone*.99,tone*.91);
+      return positions.length/3-1;
+    }
+    function triangle(a,b,c){indices.push(a,b,c);}
+    function frame(direction){
+      const side=v(0,0,1).cross(direction).normalize();
+      return [side,direction.clone().cross(side).normalize()];
+    }
+    const tap=u=>v(.052*u,u,.046*u);
+    for(const [start,end,phase,pairs] of [
+      [tap(0),tap(1),0,density<.9?5:8],
+      [tap(.25),v(.48,.87,.19),1.37,density<.65?3:density<.9?4:5],
+      [tap(.40),v(-.30,.97,.34),2.84,density<.65?3:density<.9?4:5]
+    ]){
+      const direction=end.clone().sub(start).normalize(),[side,normal]=frame(direction);
+      stems.push([start.toArray(),end.toArray()]);
+      // Two slender crossed stem surfaces, both reaching exact endpoints.
+      for(const axis of [side,normal]){
+        const a=vertex(start.clone().addScaledVector(axis,.009),.27);
+        const b=vertex(start.clone().addScaledVector(axis,-.009),.30);
+        const c=vertex(end.clone().addScaledVector(axis,.0018),.40);
+        const d=vertex(end.clone().addScaledVector(axis,-.0018),.43);
+        triangle(a,b,c);triangle(b,d,c);
+      }
+      for(let j=0;j<pairs;j++){
+        for(const sign of [-1,1]){
+          const u=.16+.75*(j+.24*(sign>0))/pairs;
+          const base=start.clone().lerp(end,u),angle=phase+j*2.399+sign*.71;
+          const sideways=side.clone().multiplyScalar(Math.cos(angle)).addScaledVector(normal,Math.sin(angle));
+          const leafAxis=direction.clone().multiplyScalar(.46+.10*Math.sin(angle))
+            .addScaledVector(sideways,sign*.91).normalize();
+          const across=direction.clone().cross(leafAxis).normalize();
+          const ridge=leafAxis.clone().cross(across).normalize();
+          const length=(.127+.044*Math.sin(j*4.13+phase+sign))*(1.12-.22*u)*(needle?.70:1);
+          const width=length*(needle?.086:.255+.048*Math.cos(angle));
+          const middle=base.clone().addScaledVector(leafAxis,length*.44);
+          const tip=base.clone().addScaledVector(leafAxis,length).addScaledVector(ridge,-length*.045);
+          const tone=.78+.20*(.5+.5*Math.sin(angle*2.37));
+          const b=vertex(base,.67*tone);
+          const left=vertex(middle.clone().addScaledVector(across,width),.86*tone);
+          const mid=vertex(middle.clone().addScaledVector(ridge,width*.28),1.08*tone);
+          const right=vertex(middle.clone().addScaledVector(across,-width),.93*tone);
+          const tipIndex=vertex(tip,.95*tone);
+          triangle(b,left,mid);triangle(b,mid,right);
+          triangle(left,tipIndex,mid);triangle(mid,tipIndex,right);
+        }
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    geometry.setIndex(indices);geometry.computeVertexNormals();
+    geometry.userData.stems=stems;
+    return geometry;
+  }
   function build(T,scene,root,quality,{road,sky,sun,fill,axis,blocks,lots,palms=[],spires=[]}){
     blocks.push(...fixtures);
     const pi=Math.PI,tau=2*pi,low=(quality.vegetation??1)<.65;
@@ -278,11 +340,6 @@
         }
       }
     });
-    // A shallow curve keeps edge-on sprays from turning into straight spikes.
-    const spray=new T.PlaneGeometry(1,1,2,2),points=spray.attributes.position;
-    for(let i=0;i<points.count;i++){
-      points.setZ(i,.14-.51*(points.getX(i)**2+points.getY(i)**2));
-    }
     const foliage=new T.MeshBasicMaterial({map:leaves,side:T.DoubleSide,alphaTest:.28});
     foliage.onBeforeCompile=shader=>{
       shader.uniforms.dayTime=t;
@@ -292,14 +349,7 @@
         float gust=air(stem.z);
         float tip=clamp(length(position.xy)*1.55,0.,1.);
         float flutter=sin(dayTime*.74+stem.x*1.7+stem.y+stem.z);
-        #ifdef AVENUE_CROWN
-        float heightWeight=1.;
-        float high=smoothstep(3.,10.,stem.y+8.12-.059*max(0.,stem.z+99.));
-        float rim=dot(normalize(mat3(instanceMatrix)*vec3(position.xy,.18)),normalize(vec3(-34.,68.,-106.)));
-        vColor.rgb*=mix(vec3(.6,.77,.83),vec3(1.45,1.39,1.18),high)*(.96+.26*rim);
-        #else
         float heightWeight=smoothstep(.2,6.,stem.y);
-        #endif
         vec3 sway=vec3(.08*gust+.042*flutter*tip,.033*flutter*tip,.032*gust);
         // Convert the world-space breeze into the local frame of each spray.
         mat3 basis=mat3(instanceMatrix);
@@ -310,41 +360,42 @@
         vColor.rgb+=heightWeight*scatter*vec3(.25,.17,.052)*(.3+tip);
       `);
     };
-    // A forked spray with paired, folded leaves. Leave pockets of open sky
-    // between the tips so that light can pass through successive layers.
-    const crown=canvas(low?512:1024,low?512:1024,(g,w)=>{
-      g.scale(w/512,w/512);
-      function blade(x,y,a,r){
-        const c=Math.floor(178+next()*77);
-        g.save();g.translate(x,y);g.rotate(a);g.scale(r,r);
-        g.fillStyle='rgb('+c+','+c+','+(c*.93)+')';
-        g.beginPath();g.moveTo(0,0);g.bezierCurveTo(.29,-.38,.64,-.27,1,-.045);
-        g.bezierCurveTo(.7,.19,.37,.38,0,0);g.fill();
-        g.fillStyle='#46372b32';g.beginPath();g.moveTo(0,0);
-        g.quadraticCurveTo(.46,-.12,1,-.045);g.bezierCurveTo(.7,.19,.37,.38,0,0);g.fill();
-        g.restore();
-      }
-      g.lineCap='round';
-      for(let i=0;i<11;i++){
-        const a=i*2.4,l=118+next()*93;
-        const stem=(u,b)=>[256+l*u*Math.cos(a)-b*Math.sin(a),256+l*u*Math.sin(a)+b*Math.cos(a)];
-        g.lineWidth=2.4;g.strokeStyle='#ada385';g.beginPath();g.moveTo(...stem(.12,-5));
-        g.quadraticCurveTo(...stem(.45,-22),...stem(1,0));g.stroke();
-        for(let j=0;j<7;j++){
-          const s=j%2?1:-1,u=.23+j*.103;
-          const base=stem(u,-44*u*(1-u)),b=a+s*(.59+next()*.72),d=34+next()*46;
-          const dx=d*Math.cos(b),dy=d*Math.sin(b);
-          g.lineWidth=1.25;g.beginPath();g.moveTo(...base);g.lineTo(base[0]+dx,base[1]+dy);g.stroke();
-          for(let q=0;q<11;q++){
-            const m=(q+1)/11;
-            blade(base[0]+m*dx,base[1]+m*dy,b+(q%2?1:-1)*(.53+next()*.79),11+next()*14);
-          }
-        }
-      }
-    });
-    const canopy=new T.MeshBasicMaterial({map:crown,side:T.DoubleSide,alphaTest:.27});
-    canopy.defines={AVENUE_CROWN:1};
-    canopy.onBeforeCompile=foliage.onBeforeCompile;
+    // The walkable trees share opaque rooted branchlet geometries. Far
+    // headland scenery and low shrubs remain inexpensive background assets.
+    const branchlets=branchlet(T,quality.vegetation??1);
+    const needleBranchlets=branchlet(T,quality.vegetation??1,true);
+    const leafMaterial=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
+    leafMaterial.customProgramCacheKey=()=>'last-day-rooted-branchlet-v1';
+    leafMaterial.onBeforeCompile=shader=>{
+      shader.uniforms.dayTime=t;
+      shader.vertexShader=windGLSL+'varying float leafTransmission;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 stem=instanceMatrix[3].xyz;
+        float gust=air(stem.z);
+        float flex=clamp(position.y,0.,1.25);flex*=flex;
+        float flutter=sin(dayTime*.91+stem.x*1.7+stem.y+stem.z+position.y*3.);
+        vec3 sway=vec3(.07*gust+.033*flutter,.023*flutter,.031*gust)*flex;
+        mat3 basis=mat3(instanceMatrix);
+        transformed+=transpose(basis)*sway/
+          vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+        vec3 toLeaf=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
+        leafTransmission=pow(max(0.,dot(normalize(toLeaf),normalize(vec3(-34.,68.,-106.)))),4.);
+      `);
+      shader.fragmentShader='varying float leafTransmission;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        // Warm transmitted light fills the side facing away from the sun.
+        outgoingLight+=diffuseColor.rgb*(.15+vec3(1.,.89,.58)*.28*leafTransmission);
+        #include <opaque_fragment>
+      `);
+    };
+    function sprout(anchor,destination,tone,size,geometry=branchlets){
+      const direction=new T.Vector3(...destination).sub(new T.Vector3(...anchor));
+      const length=direction.length();
+      if(length<.035)direction.set(.18,1.,.02);
+      direction.normalize();
+      const stretch=Math.min(2.65,Math.max(1.05,length*1.30+size*.28));
+      const spread=.84+size*.29;
+      add(geometry,tone,...anchor,spread,stretch,spread,leafMaterial,direction);
+    }
     bud=1994758315; // Original crown seed keeps each tree in its own silhouette.
     // Seamless bark. Broad exfoliating plates, twisting grooves and fine
     // longitudinal fibres share one height/albedo field and one UV scale.
@@ -462,18 +513,26 @@
           twig[0]+=.29*Math.cos(angle);twig[2]+=.32*Math.sin(angle);
           const end=[tip[0]+.84*Math.sin(angle),tip[1]-.52,tip[2]-.86*Math.cos(angle)];
           limb([elbow,twig,tip],[.096,.071,.051,.032,.008],low?4:6,angle);
+          const terminalCurve=new T.CatmullRomCurve3([elbow,twig,tip].map(p=>new T.Vector3(...p)));
           limb([twig,end],[.045,.01],4,angle);
           for(let b=0;b<(low?4:7);b++){
             const dy=next()*2.25-1.13,dx=next()*2.5-1.25;
             const tone=Math.max(0,Math.min(3,Math.floor(1.3+dy*.94-dx*.5+next())));
             const size=1.72+next()*1.49;
-            add(spray,hues[tone],tip[0]+dx,tip[1]+dy,tip[2]+next()*2.5-1.25,size,size*.9,size,canopy,
-              [next()*2.9,angle+b,angle]);
+            const dz=next()*2.5-1.25,roll=next()*2.9;
+            // Keep all original random draws: branch positions, palettes and
+            // the rest of the street must remain identical. Fewer solid
+            // branchlets carry leaves individually along their connected stems.
+            if(b%(low?2:(quality.vegetation??1)<.9?4:3)!==0)continue;
+            const u=.22+.69*b/Math.max(1,(low?4:7)-1);
+            const anchor=terminalCurve.getPoint(.5+.45*u).toArray();
+            sprout(anchor,[tip[0]+dx,tip[1]+dy+.32+.16*Math.sin(roll),tip[2]+dz],hues[tone],size);
           }
           // Short drooping lateral shoots break up the underside of the crown.
           for(let b=0;b<(low?1:2);b++){
             const p=b===1?end:twig;
-            add(spray,hues[b===0?0:1],p[0],p[1]-.24,p[2],1.65,1.34,1,canopy,[.39+b*.57,angle+2*b,.72]);
+            if(b!==0)continue;
+            sprout(p,[end[0],end[1]-.30,end[2]],hues[0],1.65);
           }
         }
       }
@@ -555,8 +614,9 @@
       limb([[x,y,z],[x+.1,y+h*.5,z],[x+.19,y+h*.95,z+.12]],[.19,.13,.06,.005],7,z);
       for(let j=0;j<(low?14:24);j++){
         const u=j/(low?14:24),a=j*2.4+z,r=h*(.105-.088*u);
-        add(spray,['#377352','#618c41','#85a957'][j%3],x+.13+r*Math.sin(a),y+h*(.42+.49*u),
-          z+r*Math.cos(a),.72+2*r,1.5+r,1,canopy,[-.48,a,.17]);
+        const Y=y+h*(.42+.49*u);
+        sprout([x+.13,Y,z+.07],[x+.13+r*Math.sin(a),Y+.34,z+r*Math.cos(a)],
+          ['#377352','#618c41','#85a957'][j%3],.42+r,needleBranchlets);
       }
     }
     finishWood();
@@ -1381,5 +1441,5 @@
     const ratio=(w,h,dpr,mode,base)=>uhd.checked?uhdRatio(w,h):pixelRatio(w,h,dpr,mode,base,controller.moving);
     return {update,interaction,blocked,ratio,motion,resolutionActive:()=>!uhd.checked&&controller.moving};
   }
-  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,defaultUhd,motionController,coastReflection,build});
+  window.lastDay=Object.freeze({height,blocked,interaction,seats,fixtures,flight,pixelRatio,uhdRatio,defaultUhd,motionController,coastReflection,branchlet,build});
 })();
