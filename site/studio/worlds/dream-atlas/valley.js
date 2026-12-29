@@ -941,13 +941,16 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         void main(){
           float life=.32+.63*position.z;
           float u=fract(time/life+position.x),a=position.y*6.283185;
-          float reach=u*(.56+1.55*position.x);
+          float reach=u*(.56+1.55*position.z);
           vec3 p=vec3(16.8+4.4*position.x,-.425+4.905*life*life*u*(1.-u),-46.1);
           p.xz+=vec2(cos(a),sin(a))*reach;
           vec4 eye=modelViewMatrix*vec4(p,1.);
           gl_Position=projectionMatrix*eye;
-          gl_PointSize=clamp((205.-144.*u)/max(1.,-eye.z),1.,42.);
-          alpha=.59*(1.-u*u);
+          // Mix fine droplets with a soft, low veil at the impact line.
+          float veil=1.-smoothstep(.12,.48,position.z);
+          float size=mix(18.+24.*position.y,174.,veil);
+          gl_PointSize=clamp(size*(1.-.42*u)/max(1.,-eye.z),1.,32.);
+          alpha=mix(.67,.16,veil)*(1.-u*u);
         }`,
       fragmentShader:`varying float alpha;
         void main(){
@@ -1396,6 +1399,27 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       vec2 filterWave=1.-smoothstep(vec2(.46),vec2(2.8),fwidth(crest));
       vec2 rippleSlope=cos(crest-time*vec2(4.2,3.7)+vec2(b,c))*filterWave;
       normal=normalize(normal+vec3(rippleSlope.x,0.,rippleSlope.y)*.009);
+      // Short line source under the jets. Compute derivatives before the
+      // local branch so footprints stay valid at the edge of the cove.
+      vec2 pool=p-vec2(19.,-46.1);
+      vec2 offset=pool-vec2(clamp(pool.x,-1.43,1.43),0.);
+      float radiusPool=length(offset);
+      float footprintPool=fwidth(radiusPool);
+      float froth=0.;
+      if(radiusPool<5.6){
+        float eddy=.14*b+.10*c+.08*a;
+        float rPool=radiusPool+eddy;
+        vec2 phasePool=vec2(6.4,10.7)*rPool-vec2(7.92,10.24)*time;
+        vec2 band=1.-smoothstep(vec2(.65),vec2(2.9),footprintPool*vec2(6.4,10.7));
+        float swell=dot(cos(phasePool)*band,vec2(.066,.031));
+        float envelope=smoothstep(.08,.55,radiusPool)*(1.-smoothstep(.72,5.6,radiusPool));
+        normal.xz-=offset/max(radiusPool,.08)*swell*envelope;
+        normal=normalize(normal);
+        float crestPool=dot(sin(phasePool)*band,vec2(.58,.42));
+        float flecks=smoothstep(.06,.78,crestPool+.33*b+.17*c);
+        froth=(1.-smoothstep(.24,1.21,rPool))*(.68+.27*flecks)
+          +.32*flecks*(1.-smoothstep(.72,2.85,rPool));
+      }
       vec3 reflected=reflect(-eye,normal);`)
     .replace('vec3 color = mix(tint',`
       // Intersect the water reflection ray with the visible side of the five coaches.
@@ -1430,12 +1454,7 @@ window.atlasValley.lake=function(scene,water,level,Target,density){
       float lace=1.-smoothstep(.0,.066+fwidth(swash),abs(swash-.057));
       float broken=smoothstep(.23,.72,.5+.28*a+.22*b);
       color+=vec3(.077,.087,.075)*lace*broken;
-      vec2 pool=p-vec2(19.,-46.1);
-      float radial=length(pool*vec2(.57,1.))+.12*b+.095*a;
-      float foam=1.-smoothstep(.65,1.75,radial);
-      float rings=sin(radial*10.-time*5.)*(1.-smoothstep(1.,4.,radial));
-      color=mix(color,vec3(.74,.91,.89),foam*(.79+.12*b+.08*a));
-      color+=vec3(.063,.096,.09)*rings;
+      color=mix(color,vec3(.70,.9,.89),min(.96,froth));
     `)
     .replace('float fog = 1.0 - exp(-dist',`
       // Sun ray through the near face and crown of each railway arch.
