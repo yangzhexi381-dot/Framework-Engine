@@ -108,6 +108,9 @@ test('moving finishes use local axes, protect normal detail and leave glass clea
   assert.match(surface.vertexShader,/fePos=position\*feScale/);
   assert.match(surface.vertexShader,/feBasis\*mat3\(instanceMatrix\)/);
   assert.match(surface.fragmentShader,/feGrad/);
+  assert.match(surface.fragmentShader,/feVariance/);
+  assert.match(surface.fragmentShader,/normal-nonPerturbedNormal/);
+  assert.doesNotMatch(pane.fragmentShader,/feVariance/);
   assert.equal(surface.uniforms.feRelief.value,.12);
   assert.doesNotMatch(pane.fragmentShader,/feGrain/);
   assert.match(pane.fragmentShader,/feBounce/);

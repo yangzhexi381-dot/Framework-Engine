@@ -170,7 +170,7 @@
       const reflective=!m.envMap&&!scene.environment&&(glass||m.metalness>.24||m.roughness<.42);
       // Keep polished panes clean. Suppress extra relief on authored finishes.
       const relief=glass?0:(m.normalMap||m.bumpMap)?0.12:m.map?0.45:1;
-      m.customProgramCacheKey=()=> 'fe-surface-4-'+Number(reflective)+'-'+Number(glass);
+      m.customProgramCacheKey=()=> 'fe-surface-5-'+Number(reflective)+'-'+Number(glass);
       m.onBeforeCompile=shader=>{
         shader.uniforms.feStrength={value:amount};
         shader.uniforms.feSky={value:sky};
@@ -222,7 +222,16 @@
               float feDet=dot(feDx,feR);
               vec3 feGrad=(feR*dot(feG,dFdx(fePos))+feS*dot(feG,dFdy(fePos)))
                           *sign(feDet)/max(abs(feDet),1.e-10);
-              normal=normalize(normal-feGrad*(.22*feDetail/max(1.,length(feGrad))));`);
+              normal=normalize(normal-feGrad*(.22*feDetail/max(1.,length(feGrad))));
+              #ifdef STANDARD
+                // Filter unresolved *perturbed* normal variation into the
+                // microfacet lobe. Three already filters geometric normals;
+                // use their difference so edges are not double broadened.
+                vec3 feMicro=normal-nonPerturbedNormal;
+                vec3 feMicroX=dFdx(feMicro),feMicroY=dFdy(feMicro);
+                float feVariance=min(.18,.25*(dot(feMicroX,feMicroX)+dot(feMicroY,feMicroY)));
+                roughnessFactor=clamp(sqrt(roughnessFactor*roughnessFactor+feVariance),.045,1.);
+              #endif`);
         }
         if(reflective)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
           vec3 feView=normalize(vViewPosition);

@@ -1,4 +1,4 @@
-import '../../cinema.js?v=3';
+import '../../cinema.js?v=5';
 import * as T from '../vendor/three.module.min.js';
 import { studio } from './art.js?v=materials3';
 import { alley, bend, fork, reflector } from './rain.js?v=materials3';

@@ -1,4 +1,4 @@
-import '../../cinema.js?v=3';
+import '../../cinema.js?v=5';
 import { work } from './work.js';
 import { sections } from './world-layout.js';
 import { setupReader, chapterText } from './reader.js';
