@@ -25,9 +25,21 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     // and SwiftShader on a contended runner can finish after 30 seconds.
     // Wait for the actual usable scene (or fail immediately on a fallback).
     const readyScene=async()=>{
-      await p.waitForFunction(()=>document.querySelector('#preview').open||
-        (!document.querySelector('#hud').hidden&&document.querySelector('#loading').hidden&&
-         !document.querySelector('canvas').hidden),null,{timeout:90000,polling:100});
+      try {
+        await p.waitForFunction(()=>document.querySelector('#preview').open||
+          (!document.querySelector('#hud').hidden&&document.querySelector('#loading').hidden&&
+           !document.querySelector('canvas').hidden),null,{timeout:90000,polling:100});
+      } catch (error) {
+        console.error('ENDLESS readiness failed:', errors, await p.evaluate(()=>({
+          loading:document.querySelector('#loading')?.textContent,
+          loadingHidden:document.querySelector('#loading')?.hidden,
+          hudHidden:document.querySelector('#hud')?.hidden,
+          canvasHidden:document.querySelector('canvas')?.hidden,
+          visibility:document.visibilityState,
+          animations:document.querySelector('#loading')?.getAnimations().map(a=>({state:a.playState,time:a.currentTime}))
+        })).catch(e=>String(e)));
+        throw error;
+      }
       assert.equal(await p.locator('#preview[open]').count(),0,'unexpected WebGL fallback: '+errors.join('; '));
       await p.locator('#hud').waitFor({state:'visible',timeout:60000});
       await ready();
@@ -59,8 +71,15 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     await ready();
     assert.match(await p.textContent('#label'), /Ch. 2/);
     await p.reload();
+    // A decorative loading fade can be suspended by the compositor. Verify
+    // the actual world still finishes the visit and controls are unlocked.
+    await p.evaluate(()=>{
+      document.querySelector('#loading').animate=()=>({
+        finished:new Promise(()=>{}),playState:'pending',cancel(){}
+      });
+    });
     await click('resume');
-    await ready();
+    await readyScene();
     assert.match(await p.textContent('#label'), /Ch. 2/);
     assert.equal(await p.textContent('#auto'), '继续连播');
     await click('home');

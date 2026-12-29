@@ -76,13 +76,36 @@ jobs:
           done
           node tests/story-hosted.browser.cjs
           node tests/between.browser.cjs
-          node tests/endless.browser.cjs
       - name: Browser acceptance of the CF integration and existing flows
         env:
           CF_BROWSER: '1'
         run: |
           git clone --no-checkout https://github.com/yangzhexi381-dot/Chemistry-Framework.git "$RUNNER_TEMP/chemistry-framework"
           npm run test:cf -- "$RUNNER_TEMP/chemistry-framework"
+
+  endless-browser:
+    # Isolate the story's high-quality WebGL flow from the long Atlas suite.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise ENDLESS spatial seams, story flow and fallback
+        run: |
+          npm install --prefix "$RUNNER_TEMP/endless-browser" --no-save --no-package-lock playwright@1.58.2
+          "$RUNNER_TEMP/endless-browser/node_modules/.bin/playwright" install --with-deps chromium
+          npm run build:static
+          python3 -m http.server 8001 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/fe-endless-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 10); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8001/dist/; then break; fi
+            sleep 1
+          done
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:8001/dist/
+          NODE_PATH="$RUNNER_TEMP/endless-browser/node_modules" node tests/endless.browser.cjs
 
   dream-film:
     runs-on: ubuntu-24.04
@@ -145,7 +168,7 @@ jobs:
 
   static-artifact:
     if: github.event_name == 'push'
-    needs: [test, browser, dream-film, dream-passages]
+    needs: [test, browser, endless-browser, dream-film, dream-passages]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
