@@ -81,7 +81,7 @@ test('全域经济型草丛的七片真叶跨多个方向，根部铺开而非�
 test('四季原野全域草丛不再依赖固定矩形内的几何切换',()=>{
  const source=readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8');
  assert.match(source,/if\(nearGrass\)\{\s*const scale=h/);
- assert.match(source,/grass=nearGrass\?null:spray\('grass'\)/);
+ assert.match(source,/grass=nearGrass\|\|railMode\?null:spray\('grass'\)/);
  assert.doesNotMatch(source,/nearGrass&&z> -32/);
 });
 
@@ -94,4 +94,29 @@ test('外部草甸使用更小的四片立体叶片及独立根部而非矩形�
  for(let i=0;i<p.count;i+=3){
   assert.ok(p.getY(i)<0&&p.getY(i+1)<0&&p.getY(i+2)>.3);
  }
+});
+
+test('rail meadow roots interpolate the actual two triangles of the rendered slope',()=>{
+ const {railGround}=window.atlasValley({});
+ const f=(x,z)=>Math.sin(x*.37)*Math.cos(z*.29);
+ const ground=new T.PlaneGeometry(244,132,80,48).rotateX(-Math.PI/2);
+ const positions=ground.attributes.position;
+ for(let i=0;i<positions.count;i++)positions.setY(i,f(positions.getX(i),positions.getZ(i)));
+ const mesh=new T.Mesh(ground,new T.MeshBasicMaterial({side:T.DoubleSide}));
+ mesh.updateMatrixWorld();
+ const ray=new T.Raycaster();
+ for(let i=0;i<80;i++){
+  const x=-50+i*1.17,z=-60+(i*37%119);
+  ray.set(new T.Vector3(x,10,z),new T.Vector3(0,-1,0));
+  const [hit]=ray.intersectObject(mesh);
+  assert.ok(hit);
+  assert.ok(Math.abs(railGround(x,z,f)-hit.point.y)<2e-5,'root adheres to triangle');
+ }
+});
+test('Lightbound uses a shared rooted blade mesh and keeps track clearance',()=>{
+ const s=readFileSync(new URL('../site/studio/worlds/dream-atlas/valley.js',import.meta.url),'utf8');
+ assert.match(s,/valleyPlants\(r,undefined,density,undefined,true\),swardMaterial=railSwardMaterial\(r\)/);
+ assert.match(s,/plants\(group,i\+517,sward\.add\)/);
+ assert.match(s,/railGround\(x,z,height\)-\.027/);
+ assert.match(s,/if\(x<0&&Math\.abs\(x-route\(z,i\)\)<2\.1\)continue/);
 });

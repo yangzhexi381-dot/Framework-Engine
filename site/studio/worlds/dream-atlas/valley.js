@@ -302,7 +302,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     g.setAttribute('uv',new r.Float32BufferAttribute(uv,2));g.setIndex(ix);g.computeVertexNormals();return g;
   }
 
-  function valleyPlants(r,clock,density=1,nearGrass){
+  function valleyPlants(r,clock,density=1,nearGrass,railMode=false){
     const rand=sg(41363),tau=Math.PI*2;
     const card=new r.PlaneGeometry(1,1).translate(0,.5,0);
     const wood=new r.CylinderGeometry(.22,1,1,clock?8:5,1,!!clock).translate(0,.5,0);
@@ -510,7 +510,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
     })});
     if(clock)shadeSpray(wildflowers,'flower');
-    const leaf=spray('leaf'),fir=spray('fir'),bare=spray('bare'),grass=nearGrass?null:spray('grass');
+    const leaf=spray('leaf'),fir=spray('fir'),bare=spray('bare'),grass=nearGrass||railMode?null:spray('grass');
     const solidCrown=nearGrass?crownClusterGeometry(r,density<1):null;
     const farCrown=solidCrown?crownClusterGeometry(r,'far'):null;
     const broadleaf=solidCrown?new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true,alphaTest:.38,
@@ -603,7 +603,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       return geo;
     }
     let shoots,blade;const flowerGeometries=new Map(),flowerMaterials=new Map();
-    return function grove(parent,seed){
+    return function grove(parent,seed,railGrass){
       const random=sg(seed),rows=new Map(),dummy=new r.Object3D();
       function put(mat,x,y,z,w,h,angle,color,lean=0){
         dummy.position.set(x,y,z);dummy.rotation.set(0,angle,lean,'YXZ');
@@ -769,8 +769,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           }
         }
         const a=random()*tau,w=h*(1.45+random())*(clock?1.18:1);
-        // The entire walkable field uses rooted geometry, never crossed grass
-        // cards. Train scenery keeps its original economy representation.
+        // Walkable fields and carriage scenery both use rooted geometry.
+        // Preserve the rail grove's RNG stream and flower placements.
         if(nearGrass){
           const scale=h*(.95+.26*random()),yaw=a+.21*random();
           const away=xn(2.8,11.5,Math.abs(x-Ul(z))-dg(z));
@@ -778,6 +778,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           const spread=1+away*overlook*(.24+.21*Math.sin(x*.44+z*.61)**2);
           nearGrass.poses.push([x,_n(x,z)-.027,z,scale,yaw,new r.Color(tint),spread]);
           random();random();
+          return;
+        }
+        if(railGrass){
+          const scale=h*(.83+.3*random());
+          const yaw=a+random()*.33-.165;
+          random();random();
+          railGrass(x,z,scale,yaw,tint,w/Math.max(.001,h));
           return;
         }
         for(let j=0;j<2;j++)put(grass,x,y-.081,z,w,h*(.83+.3*random()),a+j*1.57,tint,random()*.33-.165);
@@ -1782,8 +1789,71 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     };
   }
 
+  // Match PlaneGeometry's two triangles in every cell; stems stay buried
+  // on the rendered slope rather than hovering over the analytic height.
+  function railGround(x,z,height){
+    const dx=244/80,dz=132/48;
+    const u=Math.max(0,Math.min(80-1e-9,(x+122)/dx));
+    const v=Math.max(0,Math.min(48-1e-9,(z+66)/dz));
+    const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j;
+    const xx=-122+i*dx,zz=-66+j*dz;
+    const left=height(xx,zz),right=height(xx+dx,zz),down=height(xx,zz+dz);
+    if(a+b<=1)return left*(1-a-b)+right*a+down*b;
+    return right*(1-b)+down*(1-a)+height(xx+dx,zz+dz)*(a+b-1);
+  }
+  function railSwardMaterial(r){
+    // Four actual blades cost exactly four triangles, the same as the
+    // previous pair of crossed quads, without alpha-card overdraw.
+    const g=grassTuftGeometry(r,[.84,.63,1,.72],'fine');
+    const material=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
+    material.customProgramCacheKey=()=> 'fe-rail-rooted-sward';
+    material.onBeforeCompile=s=>{
+      s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
+        #include <defaultnormal_vertex>
+        transformedNormal=normalMatrix*normalize(vec3(0.,1.,0.)+.64*normalize(mat3(instanceMatrix)*normal));`);
+      s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+        outgoingLight+=diffuseColor.rgb*.16;
+        #include <opaque_fragment>`);
+    };
+    return {g,material};
+  }
+  function railSward(r,group,kind,height,route,i,density,{g,material}){
+    const rows=[];
+    const snow=kind==='snow';
+    const [green,tip]=({snow:['#d3dee0','#b0b7ad'],maple:['#827c43','#c29b58'],
+      orchard:['#688444','#b4b46d'],meadow:['#718e45','#c5b86f'],
+      green:['#557d42','#a5b376'],palm:['#829347','#bdad67']})[kind]??['#79934c','#bdad67'];
+    const baseTint=new r.Color(green),tipTint=new r.Color(tip);
+    const add=(x,z,h,a,tint,spread=1)=>{
+      rows.push([x,railGround(x,z,height)-.027,z,h,a,new r.Color(tint),Math.max(1,Math.min(2.1,spread))]);
+    };
+    function finish(){
+      // Smaller, independent rooted blades stitch middle-distance bare patches
+      // into the meadow. Seasonal snow keeps a sparser, frost-tipped profile.
+      const rand=sg(90317+i*2357),count=Math.round((snow?1400:3600)*density);
+      for(let j=0;j<count;j++){
+        const x=(j%2?1:-1)*(12+rand()*36),z=rand()*132-66;
+        if(x<0&&Math.abs(x-route(z,i))<2.1)continue;
+        const patch=.5+.5*Math.sin(x*.37+z*.23+i)*Math.cos(z*.29-x*.12);
+        const scale=(.17+.17*rand())*(.74+.30*patch);
+        const tint=baseTint.clone().lerp(tipTint,patch*.55);
+        add(x,z,scale,rand()*6.283,tint,1.48);
+      }
+      // One batch per route tile, stable across camera turns and motion.
+      const mesh=new r.InstancedMesh(g,material,rows.length),pose=new r.Object3D();
+      for(let j=0;j<rows.length;j++){
+        const [x,y,z,h,a,tint,spread]=rows[j];
+        pose.position.set(x,y,z);pose.rotation.y=a;
+        pose.scale.set(h*spread,h,h*spread);pose.updateMatrix();
+        mesh.setMatrixAt(j,pose.matrix);mesh.setColorAt(j,tint);
+      }
+      mesh.name='Lightbound rooted rail meadow';mesh.receiveShadow=true;
+      mesh.computeBoundingSphere();group.add(mesh);
+    }
+    return {add,finish};
+  }
   function valleyRail(r,scene,density){
-    const plants=valleyPlants(r);
+    const plants=valleyPlants(r,undefined,density,undefined,true),swardMaterial=railSwardMaterial(r);
     valleyRidges(r,scene,true);
     const ballast=new r.BoxGeometry(1,1,1),metal=new r.MeshStandardMaterial({color:'#9b8b75',metalness:.24,roughness:.45});
     const timber=new r.MeshStandardMaterial({color:'#5f4c3b'});
@@ -1825,7 +1895,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     };
     const segments=Iu.map((season,i)=>{
       const {kind}=season;
-      const group=new r.Group(),rand=sg(121+i*763),grove=plants(group,i+517);
+      const group=new r.Group(),rand=sg(121+i*763);
+      const sward=railSward(r,group,kind,height,route,i,density,swardMaterial);
+      const grove=plants(group,i+517,sward.add);
       scene.add(group);branch(group,i);
       // Periodic height and shared endpoint colors keep adjacent car-lengths welded.
       function height(x,z){
@@ -1892,7 +1964,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         if(x<0&&Math.abs(x-route(z,i))<1.8)continue;
         grove.tuft(x,height(x,z),z,.18+.63*rand(),kind==='snow'?'#c3d5e5':j%3?'#94a54e':'#caba67',(kind==='meadow'&&j%3===0)||(['cherry','peach'].includes(kind)&&j%11===0));
       }
-      grove.finish();
+      grove.finish();sward.finish();
       return group;
     });
     return {update(distance){
@@ -1904,7 +1976,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       });
     }};
   }
-  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth,meadowHabitat,flowerSpike,grassTuftGeometry,grassDetailCohort,ridgeProfile,cragGeometry,crownClusterGeometry};
+  return {rail:valleyRail,field:valleyField,soil,terrain,path,branchGrowth,meadowHabitat,flowerSpike,grassTuftGeometry,grassDetailCohort,ridgeProfile,cragGeometry,crownClusterGeometry,railGround};
 };
 // Apply exactly the same smooth rise to walkers, the terrain and path.
 window.atlasValley.rise=(x,z)=>{
