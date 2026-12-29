@@ -190,7 +190,7 @@
   function crownCluster(T,lobes=3){
     const points=[],uvs=[],indices=[];
     for(let j=0;j<lobes;j++){
-      const angle=j*2.094+.47*j*j,radial=[Math.cos(angle),0,Math.sin(angle)];
+      const angle=j*2.28+.34*j*j,radial=[Math.cos(angle),0,Math.sin(angle)];
       const sideways=[-radial[2],0,radial[0]],base=.08*j;
       const point=(r,w,y,u,v)=>{
         points.push(radial[0]*r+sideways[0]*w,y,radial[2]*r+sideways[2]*w);
@@ -198,9 +198,9 @@
       };
       const i=points.length/3,tip=.78+.08*j;
       point(0,0,base,.5,0);
-      point(.23,-.46,base+tip*.49,0,.5);
+      point(.23,-.39-.05*Math.sin(j*3),base+tip*(.45+.09*Math.sin(j*4)),0,.5);
       point(.39,0,base+tip*.53,.5,.5);
-      point(.20,.46,base+tip*.49,1,.5);
+      point(.20,.43+.03*Math.cos(j*3),base+tip*(.54+.06*Math.cos(j*4)),1,.5);
       point(.50,0,base+tip,.5,1);
       indices.push(i,i+1,i+2,i,i+2,i+3,i+1,i+4,i+2,i+2,i+4,i+3);
     }
@@ -390,8 +390,8 @@
     // fine botanical clusters fill the intervening crown and cast its
     // dappled shade. All clusters grow out of the actual terminal limbs.
     const richCrown=(quality.vegetation??1)>=.9;
-    const branchlets=branchlet(T,richCrown?1:.48);
-    const needleBranchlets=branchlet(T,richCrown?1:.48,true);
+    const branchlets=branchlet(T,richCrown?.72:.48);
+    const needleBranchlets=branchlet(T,richCrown?.72:.48,true);
     const crownLobes=crownCluster(T,richCrown?3:2);
     let clusterSeed=3935846;
     const clusterRand=()=>((clusterSeed=Math.imul(clusterSeed,1664525)+1013904223>>>0)/4294967296);
@@ -439,7 +439,7 @@
         leafTransmission=pow(max(0.,dot(normalize(toLeaf),normalize(vec3(-34.,68.,-106.)))),4.);
       `);
       shader.fragmentShader='varying float leafTransmission;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*(.23+vec3(1.,.9,.63)*.32*leafTransmission);
+        outgoingLight+=diffuseColor.rgb*(.39+vec3(1.,.91,.70)*.39*leafTransmission);
         #include <opaque_fragment>
       `);
     }

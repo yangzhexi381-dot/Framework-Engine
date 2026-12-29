@@ -84,3 +84,14 @@ test('四季原野全域草丛不再依赖固定矩形内的几何切换',()=>{
  assert.match(source,/grass=nearGrass\?null:spray\('grass'\)/);
  assert.doesNotMatch(source,/nearGrass&&z> -32/);
 });
+
+test('外部草甸使用更小的四片立体叶片及独立根部而非矩形草地贴图',()=>{
+ const g=grassTuftGeometry(T,[.61,.78,.91,.72],'fine');
+ assert.equal(g.index.count/3,4);
+ assert.equal(g.attributes.position.count,12);
+ assert.ok([...g.attributes.normal.array].every(Number.isFinite));
+ const p=g.attributes.position;
+ for(let i=0;i<p.count;i+=3){
+  assert.ok(p.getY(i)<0&&p.getY(i+1)<0&&p.getY(i+2)>.3);
+ }
+});

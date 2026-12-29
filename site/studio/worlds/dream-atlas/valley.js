@@ -3,7 +3,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   // Three concentric ranges. Sample both flanks and place the treeline on
   // actual vertices of the inner range, including the valleys between spurs.
   function fieldRanges(r,parent,density){
-    const low=density<1,n=low?404:552,front=low?9:12,back=4,stride=front+back+1;
+    const low=density<1,n=low?320:552,front=low?9:12,back=4,stride=front+back+1;
     const random=sg(819439),forest=[],tones=[],faces=[];
     const tau=2*Math.PI;
     function pine(x,y,z,height,lum){
@@ -286,7 +286,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       ix.push(i0,i0+1,i0+3,i0+1,i0+4,i0+3,i0+1,i0+2,i0+4,i0+2,i0+5,i0+4);
       // Small independent real leaves sit on the visible outer shoot, not
       // opaque oversized diamonds floating across a tree-sized card.
-      for(let k=0;k<(compact==='far'?1:2);k++){
+      for(let k=0;k<(compact?1:2);k++){
         const r=node(.44+k*.47),turn=a+(k?1:-1)*1.02;
         const len=.047+.011*Math.sin(j*4+k),span=.024;
         const v=[Math.cos(turn)*len,.021,Math.sin(turn)*len],q=[-Math.sin(turn)*span,.009,Math.cos(turn)*span];
@@ -365,7 +365,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             vec3 outward=normalize(instanceMatrix[2].xyz);
             vec3 dome=vec3(0.,1.,0.)+across*(uv.x-.5)*${ground?'.49':'1.68'}
               +outward*${ground?'.12':'.36'}*(1.-abs(uv.x-.5));
-            ${surface?'dome=normalize(mat3(instanceMatrix)*normal);':'transformedNormal=normalMatrix*normalize(dome);'}`)
+            ${surface?'dome=normalize(mat3(instanceMatrix)*normal+vec3(0.,.58,0.));':'transformedNormal=normalMatrix*normalize(dome);'}`)
           .replace('#include <project_vertex>',`
             vec2 anchor=instanceMatrix[3].xz;
             vec2 gust=fieldBreeze(anchor,gustTime);
@@ -398,7 +398,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             float shade=mix(${ground?'.85,1.32':'.57,1.11'},tips)*(.88+.22*canopy.z);
             vec3 transmission=vec3(1.,.81,.46)*(.09+.59*canopy.x);
             ${leafLight}
-            outgoingLight=outgoingLight*shade+diffuseColor.rgb*transmission*(.19+tips*.81);
+            outgoingLight=outgoingLight*shade+diffuseColor.rgb*(transmission*(.19+tips*.81)${surface?'+vec3(.12,.115,.075)':''});
             #include <opaque_fragment>`);
       };
     }
@@ -704,13 +704,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
             segment(lateral.origin,lateral.middle,radius*.42,0xe4d0b2);
             segment(lateral.middle,lateral.tip,radius*.26,0xe4d0b2);
             if(kind!=='bare'){
-              actualLeaves(lateral.tip,fork,col,Math.min(.88,h*.11),density<.65?1:2);
+              actualLeaves(lateral.tip,fork,col,Math.min(.88,h*.11),density<1?1:2);
               put(broadleaf,...lateral.tip,h*(.34-.10*s),h*.24,fork,col.clone().multiplyScalar(.78),-.9);
             }
           }
           // Close leaves are small, folded blades attached to terminal shoots. Keep
           // the larger folded crown sheets behind them for distant silhouette and LOD.
-          if(shape&&kind!=='bare'&&j%2===0)actualLeaves(shape.tip,a,col,Math.min(.92,h*.125),density<.65?1:2);
+          if(shape&&kind!=='bare'&&j%2===0)actualLeaves(shape.tip,a,col,Math.min(.92,h*.125),density<1?1:2);
           const sheetScale=shape&&kind!=='bare'?.89:1;
           put(kind==='bare'?bare:broadleaf,px,py,pz,
             h*spread*(.82-.37*s)*sheetScale,h*(.57-.19*s)*sheetScale,a+.25+random()*1.35,col,drift-.47+random()*.94-(clock?.39*(1-s):0));
@@ -752,7 +752,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           const scale=h*(.95+.26*random()),yaw=a+.21*random();
           const away=xn(2.8,11.5,Math.abs(x-Ul(z))-dg(z));
           const overlook=xn(1.7,6.8,Math.abs(z-25+.08*x));
-          const spread=1+away*overlook*(.68+.35*Math.sin(x*.44+z*.61)**2);
+          const spread=1+away*overlook*(.24+.21*Math.sin(x*.44+z*.61)**2);
           nearGrass.poses.push([x,_n(x,z)-.027,z,scale,yaw,new r.Color(tint),spread]);
           random();random();
           return;
@@ -766,14 +766,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           // Front-to-back order from the overlook benefits early depth rejection.
           if(clock)items.sort((a,b)=>b[0].elements[14]-a[0].elements[14]);
           const shape=material===bark?wood:material===limb?limbWood:material===blade?shoots:solidCrown&&material===broadleaf?solidCrown:farCrown&&material===broadleafFar?farCrown:flowerGeometries.get(material)??cutout(material);
-          const tiles=new Map();
-          for(const item of items){
-            const m=item[0].elements;
-            const k=solidCrown&&(material===broadleaf||material===broadleafFar)
-              ?Math.floor(m[12]/67)+':'+Math.floor(m[14]/67):'all';
-            if(!tiles.has(k))tiles.set(k,[]);tiles.get(k).push(item);
-          }
-          for(const list of tiles.values()){
+          const groups=solidCrown&&material===broadleaf
+            ?patches(items,item=>[item[0].elements[12],item[0].elements[14]]):[items];
+          for(const list of groups){
             const mesh=new r.InstancedMesh(shape,material,list.length);
             list.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
             if(clock&&(material===grass||material===wildflowers||material===blade||flowerGeometries.has(material)))mesh.layers.set(1);
@@ -914,11 +909,11 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   // Both quality profiles have the same four heights, orientations and extent.
   function grassTuftGeometry(r,heights,folded=false){
     const points=[],indices=[],colors=[];
-    const compact=folded==='compact';
-    for(let j=0;j<(compact?7:4);j++){
+    const compact=folded==='compact'||folded==='fine',fine=folded==='fine';
+    for(let j=0;j<(fine?4:compact?7:4);j++){
       const yaw=j*2.4,side=Math.cos(yaw),depth=Math.sin(yaw);
       const h=heights[j%4]*(compact?.72+.28*Math.sin(j*2.1+.5)**2:1);
-      const arch=compact?.30+.055*j:.26+.12*j,base=points.length/3;
+      const arch=compact?(fine?.22:.25)+.045*j:.26+.12*j,base=points.length/3;
       const vertex=(t,w,shade,fold=0)=>{
         const bend=.13+arch*t*t+fold;
         points.push(side*bend-depth*w,h*t,depth*bend+side*w);
@@ -927,11 +922,11 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       if(compact){
         // Distributed bases, varied heights and azimuths form actual full
         // meadow clumps; each leaf is a tapered thin physical lamina.
-        const root=.055+.28*(j%3)/2,w=.055+.021*Math.sin(j*3.4)**2;
+        const root=.055+.28*(j%3)/2,w=(fine?.041:.046)+.015*Math.sin(j*3.4)**2;
         points.push(side*root-depth*w,-.045,depth*root+side*w,
                     side*root+depth*w,-.035,depth*root-side*w,
                     side*(root+arch),h,depth*(root+arch));
-        colors.push(.34,.32,.27,.43,.40,.31,1.05,1.0395,.935);
+        colors.push(.43,.43,.33,.50,.51,.39,1.08,1.10,.95);
         indices.push(base,base+1,base+2);
         continue;
       }
@@ -983,9 +978,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   // One rooted mesh family for the entire walkable field and lake edge.
   function foreground(r,parent,density,clock,clear){
     const motion=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches?{value:0}:clock;
-    const random=sg(6281),poses=[],heads=[];
+    const random=sg(6281),poses=[],heads=[],turf=[];
     const heights=Array.from({length:4},()=>.55+.58*random());
-    const g=grassTuftGeometry(r,heights,'compact');
+    const g=grassTuftGeometry(r,heights,'compact'),fine=grassTuftGeometry(r,heights,'fine');
     function grassMaterial(folded){
       const m=new r.MeshLambertMaterial({side:r.DoubleSide,vertexColors:true});
       m.customProgramCacheKey=()=>folded?'fe-ground-fold-2':'fe-ground-compact-2';
@@ -1006,7 +1001,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       return m;
     }
     const m=grassMaterial(false);
-    for(let j=0;j<9400*density;j++){
+    for(let j=0;j<7400*density;j++){
       const z=34-random()*61,side=random()<.5?-1:1;
       const x=Ul(z)+side*(dg(z)*.77+random()**1.5*7);
       if(Mr(x,z).radius<1.012||(!clear(x,z)&&Math.abs(x-Ul(z))>dg(z)+.31))continue;
@@ -1017,12 +1012,8 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       if(j%11===0&&h>.29&&edge>.55)heads.push([x,_n(x,z),z,h,j*2.399,c]);
     }
     function plant(geometry,list,material=m){
-      const tiles=new Map();
-      for(const p of list){
-        const k=geometry===g?Math.floor(p[0]/48)+':'+Math.floor(p[2]/48):'all';
-        if(!tiles.has(k))tiles.set(k,[]);tiles.get(k).push(p);
-      }
-      for(const points of tiles.values()){
+      const groups=geometry===g?patches(list,p=>[p[0],p[2]]):[list];
+      for(const points of groups){
         const mesh=new r.InstancedMesh(geometry,material,points.length),pose=new r.Object3D();
         points.forEach(([x,y,z,h,angle,c,width=1],i)=>{
           pose.position.set(x,y,z);pose.rotation.y=angle;pose.scale.set(h*width,h,h*width);pose.updateMatrix();
@@ -1045,6 +1036,21 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       if(j%7===0&&patch>.44)heads.push([x,y,z,h,meadow()*6.28,tint]);
     }
 
+    // Low continuous sward across the open walkable outer meadow. It is
+    // deliberately shorter and finer than the existing tall seed grass;
+    // the sparse outer orchard is no longer just painted terrain.
+    const sward=sg(167049);
+    for(let j=0;j<9400*density;j++){
+      const x=-55+118*sward(),z=39-101*sward();
+      const trail=Math.abs(x-Ul(z))-dg(z),look=Math.abs(z-25+.08*x);
+      if(trail<4.1||look<5&&x>3&&x<48||Mr(x,z).radius<1.045||!clear(x,z))continue;
+      const y=_n(x,z),slope=Math.hypot(_n(x+.55,z)-y,_n(x,z+.55)-y)/.55;
+      if(slope>.70)continue;
+      const patch=.5+.25*Math.sin(.43*x+.31*z)+.21*Math.cos(.61*z-.25*x);
+      const h=(.09+.13*sward())*(.74+.43*patch);
+      const tint=new r.Color('#49653a').lerp(new r.Color('#9caa62'),patch*.76);
+      turf.push([x,y-.018,z,h,sward()*6.283,tint,1.28]);
+    }
     if(heads.length){
       const stems=[],tones=[];
       const triangle=(a,b,c,tone)=>{stems.push(...a,...b,...c);tones.push(...tone,...tone,...tone);};
@@ -1066,12 +1072,23 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     return {poses,finish(){
       const cohort=grassDetailCohort(poses,density,Ul,dg,(x,z)=>Mr(x,z).radius);
-      if(!cohort.size){plant(g,poses);return;}
-      const simple=[],detail=[];
-      poses.forEach((p,i)=>(cohort.has(i)?detail:simple).push(p));
+      const simple=[],detail=[],outer=turf.slice();
+      poses.forEach((p,i)=>{
+        if(cohort.has(i)){detail.push(p);return;}
+        const [x,y,z,h,a,c,width=1]=p;
+        const broad=width>1.14&&Math.abs(x-Ul(z))>dg(z)+5.5&&Math.abs(z-25+.08*x)>7;
+        if(!broad){simple.push(p);return;}
+        // Smaller independent roots make the open meadow finer without
+        // duplicating the high-detail grass mesh.
+        const d=.32*Math.min(1,h/.27),dx=d*Math.cos(a),dz=d*Math.sin(a);
+        outer.push([x,y,z,h*.86,a,c,1.17]);
+        const nx=x+dx,nz=z+dz;
+        if(Mr(nx,nz).radius>1.013&&clear(nx,nz))outer.push([nx,_n(nx,nz)-.032,nz,h*.73,a+2.4,c,1.08]);
+      });
       if(simple.length)plant(g,simple);
+      if(outer.length)plant(fine,outer);
       const rich=grassTuftGeometry(r,heights,true);
-      plant(rich,detail,grassMaterial(true));
+      if(detail.length)plant(rich,detail,grassMaterial(true));
     }};
   }
   // One continuous shoreline. The viaduct spans the unwalkable part of the lake.
@@ -1618,7 +1635,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     // A separate random stream keeps every existing tree and train in place.
     const fringe=makeGrove(parent,217),seed=sg(76123);
-    for(let i=0;i<8000*density;i++){
+    for(let i=0;i<6100*density;i++){
       const x=23+(seed()-.5)*42,z=13+seed()*23;
       const edge=Math.abs(z-25+.08*x),radius=Mr(x,z).radius;
       if(radius<1.019||edge<1.02)continue;
@@ -1631,7 +1648,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     }
     // Low grass knits the larger tufts together without covering the footpath.
     const blades=sg(90035);
-    for(let j=0;j<4800*density;j++){
+    for(let j=0;j<3400*density;j++){
       const x=8+blades()*30,z=17+blades()*18;
       if(Math.abs(z-25+.08*x)<1.1||Mr(x,z).radius<1.01)continue;
       const patch=.5+.28*Math.cos(x*1.73+z*.61)+.17*Math.sin(2.7*z-.64*x);
