@@ -152,7 +152,7 @@ async function visit(n, kind, pose, i = 0, force = false) {
         preview(n, 'WebGL 2 不可用，显示运行截图');
         return;
       }
-      game ??= (await import('./engine.js?v=materials3')).engine(canvas, $('stick'));
+      game ??= (await import('./engine.js?v=motion4')).engine(canvas, $('stick'));
       await game.load(key(n), high, pose);
     }
     currentScene = key(n);
@@ -217,7 +217,7 @@ async function exploreWorld(n=1,pose) {
       preview(start.chapter,'WebGL 2 不可用，显示运行截图');
       return;
     }
-    game??=(await import('./engine.js?v=materials3')).engine(canvas,$('stick'));
+    game??=(await import('./engine.js?v=motion4')).engine(canvas,$('stick'));
     active=true;
     mode='world';
     chapter=start.chapter;
@@ -377,7 +377,11 @@ addEventListener('keydown', (e) => {
   if (e.key === 'p' && chapter !== 11) $(photo ? 'exit' : 'photo').click();
   if (e.key === 'r' && chapter !== 11) game.reset();
 });
-addEventListener('pagehide', save);
+addEventListener('pagehide', event=>{
+  save();
+  game?.leave(event.persisted);
+});
+addEventListener('pageshow', event=>{if(event.persisted)pause();});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) save();
 });

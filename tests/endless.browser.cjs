@@ -15,6 +15,17 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     p.on('console', (m) => {
       if (m.type() === 'error') errors.push(m.text());
     });
+    const pending=new Map();
+    p.on('request',r=>pending.set(r,Date.now()));
+    for(const name of ['requestfinished','requestfailed'])p.on(name,r=>pending.delete(r));
+    async function reloadChecked(){
+      try {await p.reload();}
+      catch(error){
+        console.error('ENDLESS reload diagnostic',p.url(),
+          [...pending].map(([r,t])=>({url:r.url(),age:Date.now()-t})),errors);
+        throw error;
+      }
+    }
     await p.goto(root + '#archive');
     await p.click('[href="#archive=NA-005"]');
     // Hold the entry module so a real pointer click cannot be silently lost
@@ -85,7 +96,7 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     for (let i = 0; i < 3; i++) await click('next');
     await ready();
     assert.match(await p.textContent('#label'), /Ch. 2/);
-    await p.reload();
+    await reloadChecked();
     // A decorative loading fade can be suspended by the compositor. Verify
     // the actual world still finishes the visit and controls are unlocked.
     await p.evaluate(()=>{
@@ -100,7 +111,7 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
     await click('home');
     // Run free exploration and its restore path independently of the journey bookmark.
     await p.evaluate(() => localStorage.removeItem('fe-endless-v1'));
-    await p.reload();
+    await reloadChecked();
     for (const id of ['alley', 'bar', 'backstage', 'debate', 'roads']) {
       await p.click('[data-id="' + id + '"]');
       await readyScene();
@@ -125,7 +136,7 @@ const root = process.env.BETWEEN_TEST_URL || 'http://127.0.0.1:8001/dist/';
         const position = await p.evaluate(() => JSON.parse(localStorage['fe-endless-v1']).pose);
         assert.ok(position[1] < 1);
         await click('go');
-        await p.reload();
+        await reloadChecked();
         await click('resume');
         await ready();
         await click('read');
