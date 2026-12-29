@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+const source=readFileSync(new URL('../site/studio/worlds/dream-atlas/night-haven.js',import.meta.url),'utf8');
+const quay=readFileSync(new URL('../site/studio/worlds/dream-atlas/night-quay.js',import.meta.url),'utf8');
+const window={};
+const ctx=new Proxy({}, {get:(target,key)=>target[key]??(()=>{})});
+ctx.createRadialGradient=()=>({addColorStop(){}});
+const document={createElement:()=>({getContext:()=>ctx})};
+runInNewContext(quay,{window,document});
+runInNewContext(source,{window,document});
+test('fountain lighting preserves geometry and keeps spray scattering separate from fireworks',async()=>{
+ const T=await import('../site/between/vendor/three.module.min.js');
+ for(const detail of [.48,1]){
+  const parent=new T.Group();
+  const haven=window.nightHaven.build(T,parent,detail);
+  const shaders=[];
+  parent.traverse(o=>{if(o.material?.isShaderMaterial)shaders.push(o)});
+  const jet=shaders.find(o=>o.isInstancedMesh&&o.count===98);
+  assert.ok(jet?.material.fragmentShader.includes('1.-exp(-opticalDepth)'));
+  assert.equal(jet.geometry.parameters.radialSegments,detail<.65?6:10);
+  assert.equal(jet.geometry.parameters.heightSegments,detail<.65?18:32);
+  const spray=shaders.find(o=>o.isPoints&&o.material.fragmentShader.includes('opacity*exp'));
+  assert.ok(spray);
+  assert.equal(spray.material.blending,T.NormalBlending);
+  const count=detail<.65?190:370;
+  assert.equal(spray.geometry.attributes.position.count,49*count+7*Math.ceil(count*5)+12*count+16*Math.ceil(count*.58));
+  const fire=shaders.filter(o=>o.isPoints&&o.material.uniforms.cues);
+  assert.equal(fire.length,window.nightHaven.score.length);
+  assert.ok(fire.every(o=>o.material.blending===T.AdditiveBlending));
+  const water=shaders.find(o=>o.material.uniforms.reflection);
+  assert.ok(water.material.fragmentShader.includes('.0204+.9796*pow(1.-mu,5.)'));
+  assert.ok(water.material.fragmentShader.includes('mix(body,reflected,fresnel)'));
+  assert.equal(water.geometry.index.count,18);
+  haven.update({x:-18,z:-110},.016,.4);
+  assert.equal(jet.visible,false);assert.equal(spray.visible,false);
+  haven.update({x:57.8,z:-134.7},.016,.4);
+  assert.equal(jet.visible,true);assert.equal(spray.visible,true);
+ }
+});

@@ -44,7 +44,7 @@
       return normalize(vec3(slope.x,1.,slope.y));
     }
     vec3 riverSky(vec3 d,vec3 n,float dusk){
-      float grazing=pow(1.-clamp(dot(-d,n),0.,1.),4.);
+      float grazing=pow(1.-clamp(dot(-d,n),0.,1.),5.);
       vec3 deep=mix(vec3(.009,.038,.055),vec3(.002,.011,.024),dusk);
       vec3 horizon=mix(vec3(.145,.196,.31),vec3(.024,.052,.116),dusk);
       return mix(deep,horizon,.13+.75*grazing);
@@ -631,7 +631,9 @@
         vec2 uv=.5+.5*uvh.xy/uvh.w;
         float rough=1.-smoothstep(7.,39.,distance(p,cameraPosition));
         vec2 slope=vec2(dot(n.xz,vec2(-d.z,d.x)),dot(n.xz,d.xz));
-        vec2 jitter=slope*vec2(.32,.89)*(.44+.56*rough);
+        // The along-view slope stretches reflected lights; keep horizontal
+        // motion smaller so nearby architecture stays recognizable.
+        vec2 jitter=slope*vec2(.23,.72)*(.44+.56*rough);
         uv+=jitter;
         vec2 border=min(uv,1.-uv);
         float mask=smoothstep(0.,.024,min(border.x,border.y));
@@ -639,9 +641,15 @@
         // Short vertical filter breaks up thin reflections without smearing adjacent lamps.
         vec2 tap=vec2(.00045,.002+.004*rough);
         light=.52*light+.24*(texture2D(reflection,uv+tap)+texture2D(reflection,uv-tap));
-        float fresnel=.16+.70*pow(1.-clamp(dot(-d,n),0.,1.),3.);
-        vec3 c=riverSky(d,n,night)*.39*(1.-.78*light.a*mask);
-        c+=light.rgb*mask*fresnel*clamp(.88+9.*slope.y,.35,1.35);
+        // Water-to-air reflectance is ~2% at normal incidence. Only
+        // grazing paths approach a mirror; reflected sky replaces, not
+        // adds to, the transmitted body colour.
+        float mu=clamp(dot(-d,n),0.,1.);
+        float fresnel=.0204+.9796*pow(1.-mu,5.);
+        vec3 skyWater=riverSky(d,n,night);
+        vec3 body=skyWater*.27;
+        vec3 reflected=mix(skyWater,light.rgb,clamp(light.a*mask,0.,1.));
+        vec3 c=mix(body,reflected,fresnel);
         float bankDistance=5.-abs(p.z+143.);
         float quay=1.-smoothstep(29.,41.,p.x);
         c*=1.-quay*.39*exp(-max(0.,bankDistance)*3.);
@@ -649,9 +657,12 @@
         float span=clamp((p.x-55.)/5.5+.13*slope.x,0.,5.999);
         int pier=int(span);
         vec3 wash=mix(band[pier],band[pier+1],fract(span));
-        c+=wash*exp(-.47*abs(p.z+112.25))*(.38+3.1*slope.y)*
+        c+=wash*exp(-.47*abs(p.z+112.25))*clamp(.28+2.4*slope.y,.08,.47)*
           smoothstep(54.,56.,p.x)*(1.-smoothstep(87.,89.,p.x));
-        c+=vec3(.39,.61,.76)*(.34*exp(-5.*r)+.16*swell*(1.+sin(phase)));
+        // Thin aerated slugs at the arch impact, broken into drifting
+        // patches by the same wave field instead of a uniform emissive ring.
+        float breakup=.64+.36*cos(delta.x*12.3+delta.y*17.1-time*2.7);
+        c+=vec3(.39,.61,.76)*(.23*exp(-5.*r)+.10*swell*(1.+sin(phase)))*breakup;
         vec2 crownDelta=p.xz-vec2(67.7,-143.);
         float ring=abs(length(crownDelta)-2.27);
         float glints=.5+.5*cos(8.*atan(crownDelta.y,crownDelta.x+.0001)-2.0943951*time);
@@ -732,11 +743,22 @@
         float u=flow.y,a=flow.x*6.2831853;
         float phase=u*41.-time*10.;
         float thread=sin(11.*a+sin(phase*.64)+u*6.);
-        float foam=.5+.22*thread+.16*sin(phase+3.*a)+.11*cos(phase*1.7-7.*a);
-        float rim=pow(1.-flow.z,2.);
+        float threadAA=1.-smoothstep(.8,4.,fwidth(11.*a+phase));
+        float foam=clamp(.5+threadAA*(.22*thread+.16*sin(phase+3.*a)
+          +.11*cos(phase*1.7-7.*a)),0.,1.);
+        // Viewed through a longer chord, water takes on the submerged
+        // lamp's hue. Aeration develops as the jet approaches its apex;
+        // white is scattered light from entrained air, not emissive tubing.
+        float chord=clamp(flow.z,0.,1.);
+        float fresnel=.0204+.9796*pow(1.-chord,5.);
+        float aeration=mix(.16,.73,smoothstep(.12,.93,u))*(.45+.55*foam);
         float tip=flow.w>.5?0.:smoothstep(.62,.94+.06*foam,u);
-        vec3 lit=mix(hue,vec3(.88,.97,1.),.16+.5*foam+.26*rim);
-        gl_FragColor=vec4(lit*(.56+.48*foam+.35*rim),density*(.56+.42*foam)*(1.-tip));
+        float opticalDepth=(.7+1.5*aeration)*chord;
+        float opacity=1.-exp(-opticalDepth);
+        vec3 volume=mix(hue*.69,vec3(.59,.74,.83),aeration)*(.76+.24*foam);
+        // A restrained specular edge leaves the body of the jet visible.
+        vec3 lit=volume+fresnel*(.13+.12*foam)*mix(hue,vec3(.8,.87,.96),.56);
+        gl_FragColor=vec4(lit,density*clamp(opacity+.12*fresnel,0.,.86)*(1.-tip));
         #include <colorspace_fragment>
       }`
     }),98);
@@ -756,9 +778,18 @@
         vec2 p=gl_PointCoord*2.-1.;
         gl_FragColor=vec4(color,exp(-5.*dot(p,p)));
       }`;
+    // Spray scatters illumination rather than emitting it. Normal alpha
+    // accumulation limits the opacity of overlapping mist, while the
+    // separate additive firework shader below remains untouched.
+    const waterPoint=`varying vec3 color;varying float opacity;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        gl_FragColor=vec4(color,opacity*exp(-4.5*dot(p,p)));
+        #include <colorspace_fragment>
+      }`;
     const spray=new T.Points(jets,new T.ShaderMaterial({uniforms:{time,resolution},
-      transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-      vertexShader:`uniform float time,resolution;varying vec3 color;
+      transparent:true,depthWrite:false,blending:T.NormalBlending,
+      vertexShader:`uniform float time,resolution;varying vec3 color;varying float opacity;
       ${banks}
       void main(){
         float i=position.x,a=position.z;
@@ -779,7 +810,8 @@
           float diameter=(fog?1.42:.14+.12*seed)*radius*(.74+t);
           gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,112.);
           vec3 tint=plumeColor(id,time-age);
-          color=mix(tint,vec3(1.),fog?.036:.22)*on*(fog?.028:.48)*(1.-.48*t)*${(370/count).toFixed(3)};
+          color=mix(tint*.70,vec3(.70,.80,.89),fog?.26:.39);
+          opacity=clamp(on*(fog?.022:.34)*(1.-.48*t)*${(370/count).toFixed(3)},0.,.74);
           return;
         }
         float bank=floor(i/7.+.5),offset=i-bank*7.;
@@ -815,8 +847,9 @@
         float diameter=arch?.108:(mist?.57+.83*t:.094+.133*t);
         gl_PointSize=clamp(diameter*.5*resolution*projectionMatrix[1][1]/max(1.,-eye.z),1.,112.);
         vec3 tint=mix(lightAt(bank),vec3(.82,.92,1.),.19+.34*y);
-        color=tint*(arch?.37:(mist?.042:.54))*(1.-.49*t+.34*smoothstep(.91,1.,t))*${(370/count).toFixed(3)};
-      }`,fragmentShader:softPoint
+        color=mix(tint*.70,vec3(.68,.80,.88),mist?.28:.27);
+        opacity=clamp((arch?.27:(mist?.030:.35))*(1.-.49*t+.34*smoothstep(.91,1.,t))*${(370/count).toFixed(3)},0.,.74);
+      }`,fragmentShader:waterPoint
     }));
     spray.frustumCulled=false;spray.onBeforeRender=resize;root.add(spray);
 

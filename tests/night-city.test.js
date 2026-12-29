@@ -88,7 +88,10 @@ test('public lamps stay illuminated after the sky darkens',()=>{
 test('sky is stationary until ascent and rotates continuously without frame-rate coupling',()=>{
  const window={};
  runInNewContext(readFileSync(new URL('../site/studio/worlds/dream-atlas/night-sky.js',import.meta.url),'utf8'),{window});
- const {exposure,advance}=window.atlasNightSky;
+ const {exposure,advance,angularScale}=window.atlasNightSky;
+ assert.equal(angularScale(500),1);
+ assert.ok(Math.abs(angularScale(786)/786-angularScale(491)/491)<1e-12);
+ assert.equal(angularScale(100),.48);assert.equal(angularScale(4000),4);
  assert.equal(exposure(2,1),0);
  assert.equal(exposure(3,.1),0);
  assert.ok(exposure(3,.5)>0&&exposure(3,.5)<1);
@@ -99,7 +102,7 @@ test('sky is stationary until ascent and rotates continuously without frame-rate
  assert.equal(advance(1,.1,1,true),0);
  assert.equal(advance(0,.1,exposure(2,0)),0);
  const html=hostedAtlas(source);
- for(const s of ['night-haven.js?v=quays9','night-sky.js?v=sidereal5','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
+ for(const s of ['night-haven.js?v=quays10','night-sky.js?v=sidereal6','nightSky?.update(R,y,A,he.yaw)','nightCity&&window.atlasNightSky'])assert.ok(html.includes(s));
 });
 
 test('roof telescope supports optical zoom, respects height and leaves the landing clear',()=>{
@@ -161,7 +164,7 @@ test('roof scenery clears the rear of Starry River including projecting windows'
     }
     assert.equal(skylineDepth(-68,half),-68);
   }
-  assert.ok(hostedAtlas(source).includes('night-observatory.js?v=quays9'));
+  assert.ok(hostedAtlas(source).includes('night-observatory.js?v=quays10'));
 });
 
 test('fluorescent décor is bounded to river and quay, uses no new collision or route hooks',()=>{
@@ -261,6 +264,13 @@ test('ascent locks its pole, rotates independently of the roof and restores stre
   const scene=new T.Scene(),stars=new T.Points();
   const {update}=window.atlasNightSky.create(T,scene,stars,sky,{particles:false});
   const count=stars.geometry.drawRange.count;
+  assert.equal(sky.uniforms.grain.value.generateMipmaps,true);
+  assert.equal(sky.uniforms.grain.value.minFilter,T.LinearMipmapLinearFilter);
+  assert.match(stars.material.vertexShader,/min\(1\.,diameter\*diameter\)/);
+  stars.onBeforeRender({getRenderTarget:()=>({width:384,height:192})});
+  assert.equal(stars.material.uniforms.scale.value,.48);
+  stars.onBeforeRender({getRenderTarget:()=>null,getDrawingBufferSize:v=>v.set(960,540)});
+  assert.equal(stars.material.uniforms.scale.value,1.08);
   const trails=scene.children[0];
   assert.ok(!trails.visible);
   assert.ok(trails.geometry.isInstancedBufferGeometry);

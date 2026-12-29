@@ -12,6 +12,9 @@
   function advance(angle,dt,amount,reduced=false){
     return reduced?0:(angle+Math.max(0,Math.min(dt,.1))*amount*Math.PI*2/period)%(Math.PI*2);
   }
+  // Angular star footprints stay consistent across static and moving
+  // drawing-buffer sizes; subpixel stars preserve covered pixel energy.
+  function angularScale(shortSide){return Math.max(.48,Math.min(4,shortSide/500));}
   function create(THREE,scene,points,sky,quality){
     const pole=new THREE.Vector3(...axis).normalize();
     sky.uniforms.pole={value:pole};
@@ -21,22 +24,36 @@
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     const noise=new THREE.DataTexture(Uint8Array.from({length:65536},()=>rand()*256),256,256,THREE.RedFormat);
     noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
-    noise.magFilter=noise.minFilter=THREE.LinearFilter;
+    noise.magFilter=THREE.LinearFilter;
+    noise.minFilter=THREE.LinearMipmapLinearFilter;
+    // Mipmaps average unresolved high-frequency dust rather than sparkling
+    // when the phone drops render resolution or the view is panned.
+    noise.generateMipmaps=true;
     noise.needsUpdate=true;
     sky.defines.NIGHT_GRAIN=1;
     sky.fragmentShader=sky.fragmentShader.replace('/* NIGHT_BAND */',`
-        vec2 uv=vec2(sidereal.x+sidereal.z,dot(sidereal,galacticPole))*18.;
+        // All detail lives in a single galactic coordinate frame, so
+        // the dust lanes and star field rotate together, not with the camera.
+        vec3 galEast=normalize(cross(galacticPole,vec3(0.,1.,0.)));
+        vec3 galNorth=cross(galacticPole,galEast);
+        float latitude=dot(sidereal,galacticPole);
+        vec2 disk=vec2(dot(sidereal,galEast),dot(sidereal,galNorth));
+        vec2 uv=vec2(sidereal.x+sidereal.z,latitude)*18.;
+        float knots=noiseField(disk*11.+12.);
         float n=noiseField(uv)*.4+noiseField(uv*3.1)*.29+noiseField(uv*11.)*.19+noiseField(uv*35.)*.12;
-        float g=dot(sidereal,galacticPole)+.15*(n-.5);
-        float lane=smoothstep(.002,.045,abs(g+.024+.04*(noiseField(uv*6.)-.5)));
+        float g=latitude+.15*(n-.5);
+        float riftA=(g+.024+.04*(noiseField(uv*6.)-.5))/.026;
+        float riftB=(g-.052+.075*(knots-.5))/.031;
+        float laneA=exp(-riftA*riftA),laneB=exp(-riftB*riftB);
+        float extinction=exp(-1.28*laneA-.67*laneB*(.35+.65*knots));
         float core=pow(max(0.,dot(sidereal,normalize(vec3(.94,.59,.06)))),20.)+ .68*pow(max(0.,dot(sidereal,normalize(vec3(.27,.61,-.96)))),22.);
         float filament=noiseField(vec2(uv.x*3.3,uv.y*18.)+n*2.);
-        float dust=(.25+1.8*n*n)*(.32+.68*lane)*(.46+.79*core)*(.74+.47*filament);
+        float dust=(.25+1.8*n*n)*extinction*(.46+.79*core)*(.74+.47*filament);
         color=mix(color,mix(vec3(.018,.063,.23),vec3(.004,.009,.053),darkness),
           smoothstep(.05,.44,a)*.78);
         color+=vec3(.36,.14,.025)*exp(-abs(a-.06)*14.)*(1.-darkness);
         color+=(vec3(.052,.078,.21)*exp(-g*g*27.)+
-          mix(vec3(.11,.19,.31),vec3(.56,.38,.53),core)*exp(-g*g*254.))*
+          mix(vec3(.105,.195,.32),vec3(.45,.33,.39),clamp(core*(.77+.23*knots),0.,1.))*exp(-g*g*254.))*
           dust*(.84+.5*darkness+.32*starReveal)*smoothstep(.025,.19,a);
         if(starReveal>0.){
           // A broken, oblique dust lane against a dark sky. No radial warp.
@@ -48,8 +65,12 @@
           float ridge=dot(st,vec2(.54,.84))-.23+.28*(gas-.5)+.08*(n-.5);
           float mist=exp(-ridge*ridge*34.)*pow(1.6*gas,3.)*(.12+1.9*n*n);
           float rift=smoothstep(.004,.065,abs(ridge+.025+.04*(filament-.5)));
-          vec3 haze=mix(vec3(.038,.115,.32),vec3(.25,.11,.23),smoothstep(.41,.86,gas));
-          vec3 deep=color*.27+vec3(.001,.004,.019)+haze*mist*(.2+.8*rift);
+          vec3 haze=mix(vec3(.038,.115,.32),vec3(.24,.12,.205),smoothstep(.41,.86,gas));
+          // Faint foreground extinction carves a third depth layer through
+          // the emission cloud without adding a view-dependent mask.
+          float foregroundRift=(ridge+.061+.09*(knots-.5))/.037;
+          float shadow=exp(-foregroundRift*foregroundRift);
+          vec3 deep=color*.27+vec3(.001,.004,.019)+haze*mist*(.2+.8*rift)*exp(-.72*shadow);
           color=mix(color,deep,starReveal*smoothstep(.015,.24,a));
         }
     `);
@@ -86,8 +107,9 @@
     points.geometry.setAttribute('flux',new THREE.Float32BufferAttribute(flux,1));
     const scale={value:1},clock={value:0},size=new THREE.Vector2();
     points.onBeforeRender=renderer=>{
-      renderer.getDrawingBufferSize(size);
-      scale.value=Math.max(1,Math.min(size.x,size.y)/500);
+      const target=renderer.getRenderTarget?.();
+      if(target)size.set(target.width,target.height);else renderer.getDrawingBufferSize(size);
+      scale.value=angularScale(Math.min(size.x,size.y));
     };
     points.frustumCulled=false;
     points.material.dispose();
@@ -101,19 +123,23 @@
         bool anchor=gl_VertexID==${field*3-1};
         if(anchor)d=pole;
         gl_Position=(projectionMatrix*viewMatrix*vec4(d,0.)).xyww;
-        gl_PointSize=scale*(1.75+flux*3.+flux*flux*10.);
+        float diameter=scale*(1.55+flux*3.4+flux*flux*7.5);
+        gl_PointSize=max(1.,diameter);
         power=flux;
         hue=color*smoothstep(.012,.14,d.y)*(.83+.30*darkness)*
-          (.91+.09*sin(clock*1.6+position.x*793.))*(.31+flux);
+          (.95+.05*sin(clock*1.6+position.x*793.))*(.23+1.02*flux)*min(1.,diameter*diameter);
         if(gl_VertexID>=${field*2})hue*=starReveal*1.65;
-        if(anchor){gl_PointSize=scale*19.;power=1.;hue=vec3(1.1,1.24,1.35)*starReveal;}
+        if(anchor){gl_PointSize=max(1.,scale*16.);power=1.;hue=vec3(1.1,1.24,1.35)*starReveal;}
       }`,
       fragmentShader:`varying vec3 hue;varying float power;
       void main(){
         vec2 p=gl_PointCoord*2.-1.;
         float r=dot(p,p);
-        float gleam=power*power*(exp(-190.*p.x*p.x-7.*p.y*p.y)+exp(-190.*p.y*p.y-7.*p.x*p.x));
-        gl_FragColor=vec4(hue,exp(-r*(3.+42.*power))+.19*power*exp(-4.*r)+.13*gleam);
+        // Compact seeing disc and rare diffraction on the very brightest
+        // stars. Faint points no longer become oversized glow circles.
+        float gleam=smoothstep(.78,.99,power)*(exp(-190.*p.x*p.x-7.*p.y*p.y)+exp(-190.*p.y*p.y-7.*p.x*p.x));
+        float psf=exp(-r*(5.+31.*power))+(.08+.12*power)*power*exp(-4.*r)+.11*gleam;
+        gl_FragColor=vec4(hue,min(1.,psf));
       }`
     });
     // One ribbon per selected star, sampled back along its own small circle.
@@ -152,7 +178,7 @@
           vec3 d=center+radius;
           vec3 outward=normalize(cross(cross(pole,d),d)+vec3(1.e-8));
           float power=profile.y;
-          float width=max(.0026/scale,.00185+.0021*power*power);
+          float width=max(.0026/max(1.,scale),.00185+.0021*power*power);
           vec3 edge=d+position.y*width*outward;
           gl_Position=(projectionMatrix*modelViewMatrix*vec4(edge,0.)).xyww;
           path=position.xy;
@@ -190,5 +216,5 @@
     }
     return {update};
   }
-  window.atlasNightSky=Object.freeze({create,exposure,advance});
+  window.atlasNightSky=Object.freeze({create,exposure,advance,angularScale});
 })();
