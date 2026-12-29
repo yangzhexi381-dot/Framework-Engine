@@ -3,7 +3,7 @@ export function hostedValley(html){
     if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   }
-  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5&grove=7&cove=2&relief=1&forks=1"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5&grove=7&cove=2&relief=1"></script><script>/* Three.js');
   patch('</head>','<script type="module" src="./emergence.js"></script></head>');
   patch('<script>/* Three.js','<script src="./emergence-shader.js"></script><script>/* Three.js');
   // One uniform and no additional draw calls, even on lower quality.
@@ -46,5 +46,5 @@ export function hostedValley(html){
   patch('function Fg(){', 'function Fg(){xt==="train"&&cs.userData.railSky?.(ft,Lu);window.atlasEmergence?.draw(xt,cs,St,ft,Lu);cs.userData.drawLake?.(Ft,St);');
   patch('St.far=valleyActive()', 'St.layers.enable(1),St.far=valleyActive()');
   patch('let ve=og(r,e,t),de=lg(r,e,s,a)', 'if(valleyActive())window.atlasValley.carriage?.(r,e,a);if(!n)e.userData.initEcho=api=>api.carriage(r,e);let ve=og(r,e,t),de=lg(r,e,s,a)');
-  return html;
+  return html.replace('&relief=1"', '&relief=1&forks=1"');
 }
