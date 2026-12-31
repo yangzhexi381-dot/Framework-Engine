@@ -336,12 +336,28 @@
     const asphalt=road.material;
     Object.assign(asphalt,{map:null,bumpMap:paving,bumpScale:.0019,roughnessMap:null,roughness:.73,metalness:0});
     asphalt.color.set('#999594');
-    const windGLSL=`
-      uniform float dayTime;
+    const breezeGLSL=`
       float air(float z){
         return sin(dayTime*.29+z*.23)+.36*sin(dayTime*.51+z*.47);
       }
     `;
+    const windGLSL='uniform float dayTime;\n'+breezeGLSL;
+    // Sample broad cloud cover per vertex on the fine branch and frond meshes.
+    // Reuse the street texture and time, including the reduced-motion clock.
+    function shadePlant(shader,wind=false){
+      shader.uniforms.dayTime=t;
+      shader.uniforms.stone={value:grain};
+      shader.vertexShader=cloudLight+(wind?breezeGLSL:'')+shader.vertexShader.replace('#include <project_vertex>',`
+        vec4 dayPoint=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          dayPoint=instanceMatrix*dayPoint;
+        #endif
+        vec3 dayWorld=(modelMatrix*dayPoint).xyz;
+        float shadeAmount=dayShade(dayWorld);
+        vColor.rgb*=mix(vec3(1.025,1.01,.97),vec3(.76,.84,.94),shadeAmount);
+        #include <project_vertex>
+      `);
+    }
     // Broken reflections of the open sky and the two banks of houses.
     asphalt.onBeforeCompile=shader=>{
       shader.uniforms.dayTime=t;
@@ -389,8 +405,8 @@
     });
     const foliage=new T.MeshBasicMaterial({map:leaves,side:T.DoubleSide,alphaTest:.28});
     foliage.onBeforeCompile=shader=>{
-      shader.uniforms.dayTime=t;
-      shader.vertexShader=windGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
+      shadePlant(shader,true);
+      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 stem=instanceMatrix[3].xyz;
         float gust=air(stem.z);
@@ -535,6 +551,7 @@
     // Broad patches span fork seams in world space. Fine grain remains
     // tangent to each branch, even where the limb turns horizontal.
     bark.onBeforeCompile=shader=>{
+      shadePlant(shader);
       shader.vertexShader='varying vec3 treePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ntreePoint=position;');
       shader.fragmentShader='varying vec3 treePoint;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
@@ -686,8 +703,8 @@
     fan.setAttribute('color',new T.Float32BufferAttribute(palmColors,3));fan.computeVertexNormals();
     const palmLeaf=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
     palmLeaf.onBeforeCompile=shader=>{
-      shader.uniforms.dayTime=t;
-      shader.vertexShader=windGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
+      shadePlant(shader,true);
+      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         float flex=smoothstep(.4,2.6,length(position.xz));
         float wave=air(instanceMatrix[3].z+position.z*1.5);
@@ -695,6 +712,9 @@
         vColor.rgb*=1.+flex*(.35+.11*wave);
         vColor.rgb+=vec3(.035,.07,.014)*flex;
         transformed.z+=flex*.12*sin(dayTime*1.65+position.x);
+        vec3 frondRay=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
+        float through=pow(max(0.,dot(normalize(frondRay),normalize(vec3(-34.,68.,-106.)))),5.);
+        vColor.rgb+=vec3(.18,.14,.024)*flex*through;
       `);
     };
     function palm(x,z,h,lean){
