@@ -4,10 +4,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
   // actual vertices of the inner range, including the valleys between spurs.
   function fieldRanges(r,parent,density){
     const low=density<1,n=low?320:552,front=low?9:12,back=4,stride=front+back+1;
-    const random=sg(819439),forest=[],tones=[],faces=[];
+    const random=sg(819439),scatter=sg(819440),forest=[],tones=[],faces=[],sites=[];
     const tau=2*Math.PI;
-    function pine(x,y,z,height,lum){
-      const angle=random()*tau,lean=.09*Math.sin(x+z);
+    function pine(x,y,z,height,lum,angle){
+      const lean=.09*Math.sin(x+z);
       const sides=low?4:5;
       for(let tier=0;tier<2;tier++){
         const base=forest.length/3,rad=height*(tier?.215:.32);
@@ -44,9 +44,23 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
           const q=i*stride+j,b=((i+1)%n)*stride+j;
           if(j)index.push(q,q-1,b,b,q-1,b-1);
           if(!layer&&j<front&&h>-.6&&k<.77&&random()<.50+.21*ribs){
-            pine(x,h-.32,z-34,1.55+random()*2.85,.68+random()*.49);
+            sites.push([q,b,1.55+random()*2.85,.68+random()*.49,random()*tau]);
           }
         }
+      }
+      // Sample the two indexed triangles of each selected slope cell,
+      // including the wrap at i=n-1. Keep the crown bases below the surface.
+      if(!layer)for(const [q,b,height,lum,angle] of sites){
+        const u=scatter(),v=scatter();
+        const sample=d=>{
+          const p=3*q+d,t=3*b+d;
+          return u+v<=1 ? pos[p]*(1-u-v)+pos[t]*u+pos[p+3]*v
+            : pos[t+3]*(u+v-1)+pos[p+3]*(1-u)+pos[t]*(1-v);
+        };
+        const x=sample(0),y=sample(1),z=sample(2);
+        const stand=.5+.28*Math.sin(.24*x+.13*z)+.22*Math.cos(.32*z-.09*x);
+        const vigor=(.74+.46*stand)*(1-.31*xn(7,15,y));
+        pine(x,y-.18,z-34,height*vigor,lum*(.84+.22*stand),angle);
       }
       const geo=new r.BufferGeometry();
       geo.setAttribute('position',new r.Float32BufferAttribute(pos,3));
@@ -1532,6 +1546,17 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
     for(let j=0;j<96;j++)random();
     // Shoals follow the same irregular ellipse as the terrain. No new colliders.
     const shoal=sg(21706),pebble=new r.IcosahedronGeometry(1,0);
+    // Mineral variation is anchored in world space. Damp stones darken
+    // gradually above the lake, with a cooler cast below the surface.
+    const sand=new r.Color('#ad997f'),slate=new r.Color('#75828a');
+    const wetStone=new r.Color('#354b47'),frost=new r.Color('#c8d4d8');
+    function gravelTone(x,y,z){
+      const grain=.5+.26*Math.sin(x*13+z*7)+.21*Math.cos(z*5-x*4);
+      const wet=1-xn(-.44,-.22,y);
+      return sand.clone().lerp(slate,grain).multiplyScalar(1-.39*wet)
+        .lerp(wetStone,.45*(1-xn(-.63,-.41,y)))
+        .lerp(frost,xn(38,41,x)*xn(-.22,-.09,y));
+    }
     for(let j=0;j<(low?52:90);j++){
       const a=shoal()*tau;
       const edge=Mr(23+25*Math.cos(a),-17+34*Math.sin(a)).edge;
@@ -1541,8 +1566,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         const X=cx+shoal()*3.6-1.8,Z=cz+shoal()*3.6-1.8;
         const Y=_n(X,Z),size=.042+.25*shoal()**2;
         if(Y<-.51||Y>.18)continue;
-        const snow=X>39&&Y>-.16;
-        const color=snow?'#c8d4d8':Y<-.3?'#443e35':['#9e907b','#817b69','#796856'][i%3];
+        const color=gravelTone(X,Y,Z);
         piece(pebble,color,X,Y-.016,Z,size,size*.57,size*(.53+shoal()),shoal()*.58-.29);
       }
     }
@@ -1558,7 +1582,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       for(let k=0;k<8;k++){
         const x=23+dx*inner+1.8*shoal()-.9,z=-17+dz*inner+1.6*shoal()-.8;
         const y=_n(x,z),size=.025+.142*shoal()**2;
-        piece(pebble,y<-.35?'#55493c':'#918574',x,y,z,size,size*.62,size*.81,shoal()-.5);
+        piece(pebble,gravelTone(x,y,z),x,y,z,size,size*.62,size*.81,shoal()-.5);
       }
     }
     // Shore grasses root in shallow water. Use the existing grass batch and an
