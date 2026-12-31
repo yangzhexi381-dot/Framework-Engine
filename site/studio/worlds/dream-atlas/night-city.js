@@ -166,7 +166,7 @@
   // rectangles. The same helper serves street lamps and shop windows.
   function wetSpill(T,m,source=null){
     const prior=m.onBeforeCompile,key=m.customProgramCacheKey();
-    m.customProgramCacheKey=()=>key+'-wet-dielectric-1';
+    m.customProgramCacheKey=()=>key+'-wet-dielectric-2';
     m.onBeforeCompile=function(shader,renderer){
       prior.call(this,shader,renderer);
       shader.uniforms.wetSourceUniform={value:source??new T.Vector3()};
@@ -189,22 +189,32 @@
       `);
       shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
-        vec3 wetV=normalize(cameraPosition-wetWorld),wetL=normalize(wetSourceWorld-wetWorld);
-        vec3 wetH=normalize(wetV+wetL);
+        vec3 wetView=cameraPosition-wetWorld,wetLight=wetSourceWorld-wetWorld;
+        vec3 wetV=wetView*inversesqrt(max(dot(wetView,wetView),1e-6));
+        vec3 wetL=wetLight*inversesqrt(max(dot(wetLight,wetLight),1e-6));
+        vec3 wetH=wetV+wetL;
+        wetH*=inversesqrt(max(dot(wetH,wetH),1e-6));
         vec2 wetST=wetWorld.xz;
-        float wetFoot=max(length(dFdx(wetST)),length(dFdy(wetST)));
-        float wetRipple=sin(wetST.x*31.+sin(wetST.y*5.1)*2.)*sin(wetST.y*89.);
-        wetRipple*=1.-smoothstep(.014,.067,wetFoot);
-        float wetPatch=.5+.25*sin(wetST.x*2.1+wetST.y*.78)+.25*cos(wetST.y*1.9-wetST.x*.63);
-        vec3 wetN=normalize(vec3(.015*wetRipple,1.,.028*wetRipple));
-        float wetNoH=max(0.,dot(wetN,wetH));
+        // Filter each wave in phase space before its wavelength falls below
+        // two pixels. The wet patches stay fixed to the street during a turn.
+        vec2 wetPhase=vec2(dot(wetST,vec2(31.,7.)),dot(wetST,vec2(-9.,89.)));
+        vec2 wetBand=1.-smoothstep(vec2(.95),vec2(3.1),fwidth(wetPhase));
+        vec2 wetSlope=sin(wetPhase+sin(wetST.yx*vec2(4.9,3.7)))*wetBand;
+        float wetPool=.5+.26*sin(wetST.x*2.1+wetST.y*.78)+.24*cos(wetST.y*1.9-wetST.x*.63);
+        float wetPatch=smoothstep(.18,.84,wetPool+.07*wetSlope.x);
+        vec3 wetN=normalize(vec3(wetSlope.x*.027,1.,wetSlope.y*.041));
+        float wetNoH=clamp(dot(wetN,wetH),0.,1.);
         float wetF=.025+.62*pow(1.-clamp(dot(wetN,wetV),0.,1.),5.);
-        float wetSpec=pow(wetNoH,mix(18.,79.,wetPatch))*(.30+.70*wetPatch);
-        float wetAtten=1./(1.+.033*dot(wetSourceWorld-wetWorld,wetSourceWorld-wetWorld));
-        // Keep the diffuse spill readable, but concentrate its glossy peak
-        // where incidence and viewing directions agree. No neon amplification.
-        diffuseColor.rgb*=.76+wetSpec*wetAtten*(.78+wetF);
-        diffuseColor.a*=.78+.48*wetSpec;
+        // Keep a broad diffuse pool. A narrower reflected streak follows the
+        // source-view plane and fades continuously towards a top-down view.
+        vec2 wetAcross=vec2(-wetV.z,wetV.x);
+        float wetSide=dot(wetH.xz-wetN.xz,wetAcross);
+        float wetWidth=mix(24.,126.,wetPatch);
+        float wetCore=pow(wetNoH,mix(15.,49.,wetPatch))/(1.+wetWidth*wetSide*wetSide);
+        float wetSpec=wetCore*(.36+.64*wetPatch);
+        float wetAtten=1./(1.+.033*dot(wetLight,wetLight));
+        diffuseColor.rgb*=.74+wetSpec*wetAtten*(1.03+wetF);
+        diffuseColor.a*=.78+.47*wetSpec;
       `);
     };
     return m;
