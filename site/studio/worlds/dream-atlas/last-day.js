@@ -264,6 +264,24 @@
     grain.needsUpdate=true;
     sky.material.uniforms.cloudNoise={value:grain};
     sky.material.uniforms.dayTime=t;
+    // The dome and the avenue share the same advected cloud coordinates.
+    // Project only the two broad octaves to soften the penumbra on the ground.
+    const drift='vec2(.0052,.0017)*dayTime';
+    const cloudLight=`
+      uniform float dayTime;
+      uniform sampler2D stone;
+      float dayCell(vec2 p){
+        vec2 f=fract(p);
+        return texture2D(stone,(floor(p)+f*f*(3.-2.*f)+.5)/256.).r;
+      }
+      float dayShade(vec3 point){
+        vec3 sunRay=normalize(vec3(-.34,.68,-1.06));
+        vec2 q=(point.xz+sunRay.xz*(42.-point.y)/sunRay.y)/42.;
+        vec2 uv=(q*sunRay.y/(sunRay.y+.105)-${drift})*1.32+vec2(3.1,12.3);
+        float mass=.52*dayCell(uv)+.25*dayCell(mat2(1.68,1.24,-1.24,1.68)*uv+19.)+.1235;
+        return smoothstep(.46,.68,mass);
+      }
+    `;
     sky.material.fragmentShader=`
       uniform float dayTime;
       varying vec3 direction;
@@ -287,7 +305,7 @@
         float l=max(0.,dot(d,light));
         vec3 c=mix(vec3(.90,.939,.995),vec3(.11,.46,.86),1.-exp(-6.1*h));
         c=mix(c,vec3(.047,.31,.72),smoothstep(.4,1.,h)*.72);
-        vec2 p=d.xz/(h+.105)-vec2(.00095,.00031)*dayTime;
+        vec2 p=d.xz/(h+.105)-${drift};
         float veil=clouds(p*vec2(1.73,5.3)+71.);
         c=mix(c,vec3(.97,.978,1.),.21*smoothstep(.46,.76,veil));
         vec2 uv=p*1.32+vec2(3.1,12.3);
@@ -297,7 +315,7 @@
         float edge=clamp(.57+3.4*(a-depth)-1.7*(a-.6),0.,1.);
         vec3 cloud=mix(vec3(.61,.755,.91),vec3(1.,.994,.957),edge);
         c=mix(c,cloud,cover);
-        c+=vec3(1.,.84,.58)*(.086*pow(l,9.)+.33*pow(l,95.)+.93*pow(l,1700.));
+        c+=vec3(1.,.84,.58)*(1.-.68*cover)*(.086*pow(l,9.)+.33*pow(l,95.)+.93*pow(l,1700.));
         gl_FragColor=vec4(c,1.);
       }`;
     // Tileable micro-relief, one byte per texel. Keep the larger moisture
@@ -326,9 +344,10 @@
     `;
     // Broken reflections of the open sky and the two banks of houses.
     asphalt.onBeforeCompile=shader=>{
+      shader.uniforms.dayTime=t;
       shader.uniforms.stone={value:grain};
       shader.vertexShader='varying vec3 street;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstreet=position;');
-      shader.fragmentShader='uniform sampler2D stone;varying vec3 street;\n'+shader.fragmentShader
+      shader.fragmentShader=cloudLight+'varying vec3 street;\n'+shader.fragmentShader
       .replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         vec2 p=street.xz;
@@ -342,6 +361,7 @@
         diffuseColor.rgb*=mix(.55,1.42,mineral)*(1.-.48*wet-.39*gutter);
         roughnessFactor=mix(.82,.38,wet);
       `).replace('#include <opaque_fragment>',`
+        outgoingLight*=mix(vec3(1.04,1.015,.985),vec3(.74,.82,.92),dayShade(street));
         vec3 eye=normalize(cameraPosition-street);
         vec3 ray=reflect(-eye,normalize(vec3(.048*(mineral-.5),1.,-.059+.035*(fine-.5))));
         float fresnel=pow(1.-clamp(dot(eye,normalize(vec3(0.,1.,-.059))),0.,1.),4.);
@@ -430,8 +450,9 @@
     const leafMaterial=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
     const clusterMaterial=new T.MeshLambertMaterial({map:clusterMap,side:T.DoubleSide,alphaTest:.27});
     function crownWind(shader){
+      shader.uniforms.stone={value:grain};
       shader.uniforms.dayTime=t;
-      shader.vertexShader=windGLSL+'varying float leafTransmission;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      shader.vertexShader=windGLSL+'varying vec3 leafPoint;varying float leafTransmission;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 stem=instanceMatrix[3].xyz;
         float gust=air(stem.z);
@@ -441,16 +462,19 @@
         mat3 basis=mat3(instanceMatrix);
         transformed+=transpose(basis)*sway/
           vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
-        vec3 toLeaf=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz-cameraPosition;
+        leafPoint=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+        vec3 toLeaf=leafPoint-cameraPosition;
         leafTransmission=pow(max(0.,dot(normalize(toLeaf),normalize(vec3(-34.,68.,-106.)))),4.);
       `);
-      shader.fragmentShader='varying float leafTransmission;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
-        outgoingLight+=diffuseColor.rgb*(.39+vec3(1.,.91,.70)*.39*leafTransmission);
+      shader.fragmentShader=cloudLight+'varying vec3 leafPoint;varying float leafTransmission;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float cloudDim=dayShade(leafPoint);
+        outgoingLight*=mix(vec3(1.),vec3(.79,.86,.95),cloudDim);
+        outgoingLight+=diffuseColor.rgb*(.36+vec3(1.,.94,.48)*.63*leafTransmission*(1.-.76*cloudDim));
         #include <opaque_fragment>
       `);
     }
-    leafMaterial.customProgramCacheKey=()=>'last-day-rooted-branchlet-v2';
-    clusterMaterial.customProgramCacheKey=()=>'last-day-rooted-crown-cluster-v2';
+    leafMaterial.customProgramCacheKey=()=>'last-day-rooted-branchlet-v3';
+    clusterMaterial.customProgramCacheKey=()=>'last-day-rooted-crown-cluster-v3';
     leafMaterial.onBeforeCompile=clusterMaterial.onBeforeCompile=crownWind;
     function canopyCluster(anchor,destination,tone,size,slender=false){
       const direction=new T.Vector3(...destination).sub(new T.Vector3(...anchor));
