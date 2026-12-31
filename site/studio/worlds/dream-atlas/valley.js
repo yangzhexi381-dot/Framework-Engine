@@ -628,6 +628,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         for(let k=0;k<count;k++)put(blade,...point,size*(.87+.13*k),size,angle+k*2.4,color,-.78+k*.52);
       }
       function tree(x,y,z,h,kind,tint){
+        nearGrass?.registerTree(x,z,h,kind);
         if(kind==='palm'){
           put(bark,x,y-.09,z,h*.028,h,0,0xffffff);
           for(let j=0;j<12;j++)put(leaf,x,y+h*.94,z,h*.24,h*.39,j*2.4,tint,1.18+random()*.75);
@@ -1034,13 +1035,41 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       poses.push([x,_n(x,z)-.035,z,h,random()*6.28,c]);
       if(j%11===0&&h>.29&&edge>.55)heads.push([x,_n(x,z),z,h,j*2.399,c]);
     }
+    // Bake understory growth into instance attributes once. Each crown
+    // enters every 8 m cell it touches, so boundaries never clip the falloff.
+    const crowns=new Map(), key=(i,j)=>i*65536+j;
+    function registerTree(x,z,h,kind){
+      if(kind==='bare'||kind==='palm'||!(h>0))return;
+      const radius=Math.min(7,h*(kind==='fir'?.225:.36));
+      const crown={x,z,inv:1/(radius*radius)};
+      for(let i=Math.floor((x-radius)/8);i<=Math.floor((x+radius)/8);i++){
+        for(let j=Math.floor((z-radius)/8);j<=Math.floor((z+radius)/8);j++){
+          const id=key(i,j);
+          if(!crowns.has(id))crowns.set(id,[]);
+          crowns.get(id).push(crown);
+        }
+      }
+    }
+    function coverAt(x,z){
+      const local=crowns.get(key(Math.floor(x/8),Math.floor(z/8)));
+      if(!local)return 0;
+      let sky=1;
+      for(const c of local){
+        const t=1-((x-c.x)**2+(z-c.z)**2)*c.inv;
+        if(t>0)sky*=1-.86*t*t;
+      }
+      return 1-sky;
+    }
+    const understory=new r.Color('#416549'),tone=new r.Color();
     function plant(geometry,list,material=m){
       const groups=geometry===g?patches(list,p=>[p[0],p[2]]):[list];
       for(const points of groups){
         const mesh=new r.InstancedMesh(geometry,material,points.length),pose=new r.Object3D();
         points.forEach(([x,y,z,h,angle,c,width=1],i)=>{
-          pose.position.set(x,y,z);pose.rotation.y=angle;pose.scale.set(h*width,h,h*width);pose.updateMatrix();
-          mesh.setMatrixAt(i,pose.matrix);mesh.setColorAt(i,c);
+          const cover=coverAt(x,z),spread=h*width*(1-.32*cover);
+          pose.position.set(x,y,z);pose.rotation.y=angle;pose.scale.set(spread,h*(1-.24*cover),spread);pose.updateMatrix();
+          mesh.setMatrixAt(i,pose.matrix);
+          mesh.setColorAt(i,tone.copy(c).lerp(understory,.55*cover));
         });
         mesh.layers.set(1);mesh.computeBoundingSphere();mesh.boundingSphere.radius+=.6;parent.add(mesh);
       }
@@ -1076,6 +1105,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const tint=new r.Color('#4c713b').lerp(new r.Color('#b4bd74'),patch*.77);
       turf.push([x,y-.018,z,h,sward()*6.283,tint,1.28]);
     }
+    let plantHeads;
     if(heads.length){
       const stems=[],tones=[];
       const triangle=(a,b,c,tone)=>{stems.push(...a,...b,...c);tones.push(...tone,...tone,...tone);};
@@ -1093,9 +1123,10 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       seedStems.setAttribute('position',new r.Float32BufferAttribute(stems,3));
       seedStems.setAttribute('color',new r.Float32BufferAttribute(tones,3));
       seedStems.computeVertexNormals();
-      plant(seedStems,heads);
+      plantHeads=()=>plant(seedStems,heads);
     }
-    return {poses,finish(){
+    return {poses,registerTree,finish(){
+      plantHeads?.();
       const cohort=grassDetailCohort(poses,density,Ul,dg,(x,z)=>Mr(x,z).radius);
       const simple=[],detail=[],outer=turf.slice();
       poses.forEach((p,i)=>{
