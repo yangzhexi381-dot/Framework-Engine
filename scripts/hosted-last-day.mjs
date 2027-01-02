@@ -36,9 +36,8 @@ export function hostedLastDay(html){
   hook('return{height:p,update:Oe','return{pixelRatio:coast?.ratio,resolutionMotion:coast?.motion,resolutionActive:coast?.resolutionActive,blocked:coast?.blocked,interaction:coast?.interaction,height:p,update:Oe');
   const ratio='Math.min(devicePixelRatio||1,Ca.ratio)';
   if(html.split(ratio).length!==2)throw Error('Atlas resolution hook changed');
-  // Use the existing resting pixel budget throughout a walk. Do not tick
-  // motion-based buffer resizes from Fg: even a short pan used to resize
-  // twice. Window, quality, UHD and passage memory guards still call Ug.
+  // Only the low tier adapts on turns. Let active controllers settle on
+  // a quality change; higher tiers keep their resting buffer during travel.
   return (html.slice(0,start)+city+html.slice(end))
     .replace('<label><input type="checkbox" id="mute">','<label id="last-day-setting" hidden><input type="checkbox" id="last-day-uhd" checked> 4K UHD</label><label id="night-setting" hidden><input type="checkbox" id="night-uhd" checked> 4K UHD</label><label><input type="checkbox" id="mute">')
     .replace('we("view").append(Ft.domElement)', `we("view").append(Ft.domElement),(()=>{
@@ -58,10 +57,11 @@ export function hostedLastDay(html){
       }
     })()`)
     .replace('we("place").textContent=Si[xt].label','we("last-day-setting").hidden=xt!=="city"||!$e.resolutionMotion,we("night-setting").hidden=xt!=="night"||!$e.resolutionMotion,we("place").textContent=Si[xt].label')
+    .replace('function Fg(){','function Fg(){if(ds==="low")$e?.resolutionMotion?.(Ie,hn||En,Ug);else if($e?.resolutionActive?.())$e.resolutionMotion(Ie,true,Ug);')
     .replace('draws:feFilmDraws','draws:feFilmDraws,resolutionActive:$e.resolutionActive?.()??null')
     .replace(ratio,'$e?.pixelRatio?.(r,e,devicePixelRatio||1,ds,'+ratio+')??'+ratio)
     .replace('<script src="./night-haven.js','<script src="./last-day.js?v=15"> </script><script src="./night-haven.js')
-    .replace(/(src="\.\/(?:valley|night-city)\.js\?[^"]+)"/g,'$1&render=20270101"')
+    .replace(/(src="\.\/valley\.js\?[^"]+)"/g,'$1&render=20270101"')
     .replace('...(xt==="night"&&Ie.seated)','...((xt==="night"||xt==="city")&&Ie.seated)')
     .replace('xt==="city"&&(Ie.mode==="bike"||Bu($e.bike,3.35))','xt==="city"&&(Ie.mode==="bike"||(!($e.interaction?.(Ie,Ai))&&Bu($e.bike,3.35)))');
 }

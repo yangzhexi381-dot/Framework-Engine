@@ -197,8 +197,10 @@
         vec2 wetST=wetWorld.xz;
         // Filter each wave in phase space before its wavelength falls below
         // two pixels. The wet patches stay fixed to the street during a turn.
-        vec2 wetPhase=vec2(dot(wetST,vec2(31.,7.)),dot(wetST,vec2(-9.,89.)));
-        vec2 wetBand=1.-smoothstep(vec2(.95),vec2(3.1),fwidth(wetPhase));
+        const mat2 wetWaves=mat2(31.,-9.,7.,89.);
+        vec2 wetPhase=wetWaves*wetST;
+        vec2 wetFootprint=abs(wetWaves*dFdx(wetST))+abs(wetWaves*dFdy(wetST));
+        vec2 wetBand=1.-smoothstep(vec2(.95),vec2(3.1),wetFootprint);
         vec2 wetSlope=sin(wetPhase+sin(wetST.yx*vec2(4.9,3.7)))*wetBand;
         float wetPool=.5+.26*sin(wetST.x*2.1+wetST.y*.78)+.24*cos(wetST.y*1.9-wetST.x*.63);
         float wetPatch=smoothstep(.18,.84,wetPool+.07*wetSlope.x);

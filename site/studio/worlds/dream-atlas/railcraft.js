@@ -83,6 +83,7 @@
     // The sky is behind opaque objects. Let their depth reject covered pixels.
     mesh.renderOrder=5;
     scene.userData.railSky=(route,duration)=>{
+      if(scene.userData.tide)scene.userData.tide.value=reducedMotion.matches?0:route.time;
       const dark=1-Math.max(0,Math.min(1,1.1+Math.sin((route.hour-6)*Math.PI/12)*4.8));
       const transit=route.moving?Math.max(0,Math.min(1,(route.phase-.6)/2.3,(duration-.45-route.phase)/2.2)):0;
       const blend=transit*transit*(3-2*transit);
@@ -94,6 +95,33 @@
   };
   window.feCraftRail=function(r,scene,{feFilmMask,feFilmQuads,feDreamInstances,feFilmRound}){
     commuter(r,scene,feDreamInstances);
+    const panes=[];
+    for(const side of [-1,1])for(let i=0;i<12;i++){
+      if(side===1&&i===4)continue;
+      panes.push([side*1.6,1.486,-15.95+2.9*i,2.54,.94,0,-side*Math.PI/2,0]);
+    }
+    // Analytic reflection of the opposite light strip on each recessed pane.
+    feFilmQuads(r,scene,panes,new r.ShaderMaterial({
+      transparent:true,depthWrite:false,side:r.DoubleSide,
+      vertexShader:`varying vec3 pane;
+        void main(){
+          vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
+          pane=world.xyz;
+          gl_Position=projectionMatrix*viewMatrix*world;
+        }`,
+      fragmentShader:`varying vec3 pane;
+        void main(){
+          vec3 ray=normalize(pane-cameraPosition);
+          float incidence=max(.06,abs(ray.x));
+          float rise=(2.51-pane.y)/max(.01,ray.y);
+          float lamp=1.-smoothstep(.026,.125,abs(incidence*rise-2.29));
+          float z=pane.z+ray.z*rise;
+          lamp*=smoothstep(.08,.23,abs(mod(z+1.45,2.9)-1.45))*(1.-smoothstep(16.,17.5,abs(z)));
+          float sheen=.014+.095*pow(1.-incidence,3.);
+          gl_FragColor=vec4(mix(vec3(.45,.65,.83),vec3(1.,.92,.78),lamp),sheen+.123*lamp);
+          #include <colorspace_fragment>
+        }`
+    }));
     const shadows=[], light=[], upper=[], panels=[], spread=[], metal=[], pockets=[], slips=[], racks=[], bags=[], bagTrim=[], piping=[], nets=[];
     // Curved roof reads as the shell of a carriage, not a rectangular tunnel.
     // A cross-section curtain with longitudinal spacing and vertex colors acts
@@ -329,17 +357,34 @@
     if(kind==='palm'){
       const water=new r.Mesh(new r.PlaneGeometry(112,122).rotateX(-Math.PI/2),new r.MeshStandardMaterial({color:'#ffffff',roughness:.31}));
       water.position.set(64,-1.25,0);group.add(water);
+      const tide=group.parent.userData.tide={value:0};
       water.material.onBeforeCompile=s=>{
+        s.uniforms.feTide=tide;
         s.fragmentShader=window.atlasValley.clouds+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
           vec2 p=vec2(vMapless.x,vMapless.z);
-          float n=valleyNoise(p*vec2(3.8,.75)+valleyNoise(p*.54));
+          vec2 drift=feTide*vec2(.42,.19);
+          float swell=valleyNoise(p*vec2(.47,.26)-drift*.41);
+          float n=valleyNoise(p*vec2(3.8,.75)+swell+drift);
+          float chop=valleyNoise(p*vec2(7.,2.1)-drift.yx);
           float glint=smoothstep(.77,.97,n);
           diffuseColor.rgb=mix(vec3(.016,.66,.66),vec3(.009,.17,.42),smoothstep(10.,69.,p.x));
           diffuseColor.rgb*=.72+.51*n;
-          diffuseColor.rgb+=vec3(.65,.89,1.)*glint;
+          // Intersect the reflected viewing ray with the island plane.
+          // The island travels with this tile; the camera stays in the carriage.
+          vec3 ray=normalize(feWaterWorld-cameraPosition);
+          float run=(51.-p.x)/max(.025,ray.x);
+          vec2 echo=vec2(p.y+3.+ray.z*run,-1.25-ray.y*run);
+          echo+=vec2((n-.5)*2.1,(chop-.5)*1.45);
+          float bank=1.-smoothstep(.73,1.12,length(echo/vec2(11.,2.4)));
+          float tower=(1.-smoothstep(.46,1.04,abs(echo.x)))*(1.-smoothstep(6.6,7.6,echo.y));
+          vec3 paint=mix(vec3(.71,.11,.08),vec3(.92,.89,.76),smoothstep(-.18,.18,cos((echo.y-1.67)*3.27)));
+          float front=step(0.,run)*smoothstep(.02,.25,ray.x);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.17,.13),front*bank*.67);
+          diffuseColor.rgb=mix(diffuseColor.rgb,paint,front*tower*.52);
+          diffuseColor.rgb+=vec3(.65,.89,1.)*glint*(.28+.86*chop);
         `);
-        s.vertexShader='varying vec3 vMapless;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvMapless=position+vec3(64.,0.,0.);');
-        s.fragmentShader='varying vec3 vMapless;\n'+s.fragmentShader;
+        s.vertexShader='varying vec3 feWaterWorld,vMapless;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvMapless=position+vec3(64.,0.,0.);feWaterWorld=(modelMatrix*vec4(position,1.)).xyz;');
+        s.fragmentShader='uniform float feTide;varying vec3 feWaterWorld,vMapless;\n'+s.fragmentShader;
       };
 
 

@@ -43,6 +43,8 @@ export function cinemaPage(id,html){
   hook(start+base+end,start+size+end);
   if(atlas){
     html=html.replace(/(\b(?:floors|railcraft|night-sky|night-haven|valley|last-day)\.js\?v=[\w-]+)/g,"$1&light=2");
+    // Apply the deployed cache revision after the Atlas module graph is assembled.
+    hook('night-city.js?v=quays13"', 'night-city.js?v=quays13&render=20270102"');
     hook('function Fg(){','function Fg(){feCinema.finish(Cu,Ft,cs,xt,Ug);');
     hook('us=new gn(1,1,{depthBuffer:!0})','us=new gn(1,1,feCinema.target(Cu,Ft))');
     hook('if(saved!==null)toggle.checked=saved==="on";','if(saved!==null)toggle.checked=saved==="on";if(feCinema.enabled)toggle.checked=true;');

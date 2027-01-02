@@ -284,6 +284,6 @@ export function hostedAtlasFilm(source) {
   patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,pixelRatio:hall?.pixelRatio,update:(dt,time,state,player)=>hall&&hall.update(time,Y,player,state.quality),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
   patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
   patch('<script>/* Three.js','<script src="./floors.js?v=5&finish=3"> </script><script>/* Three.js');
-  patch('<script>/* Three.js','<script src="./railcraft.js?v=2&coast=1"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./railcraft.js?v=2&coast=2"></script><script>/* Three.js');
   return hostedLastDay(hostedNightCity(hostedValley(html)));
 }
