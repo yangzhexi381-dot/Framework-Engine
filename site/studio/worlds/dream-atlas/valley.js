@@ -2181,6 +2181,11 @@ window.atlasValley.carriage=function(r,scene,light){
     surfaces.add(mat);
     mat.onBeforeCompile=s=>{
       s.uniforms.trainSun=direction;
+      // Cream lacquer over the shared veneer retains its bump and roughness.
+      if(mat.userData.enamel)s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuse,.84);
+      `);
       s.vertexShader='varying vec3 carriagePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
         vec4 railPoint=vec4(transformed,1.);
         #ifdef USE_INSTANCING
@@ -2201,6 +2206,6 @@ window.atlasValley.carriage=function(r,scene,light){
           (.012+diffuseColor.rgb*(.19+1.1*light)+.115*rim);
         #include <opaque_fragment>`);
     };
-    mat.customProgramCacheKey=()=> 'valleyCarriage';
+    mat.customProgramCacheKey=()=>mat.userData.enamel?'valleyEnamel':'valleyCarriage';
   });
 };

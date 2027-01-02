@@ -206,7 +206,7 @@ export function hostedAtlasFilm(source) {
     _.color.set('#37588d');_.roughness=.98;_.bumpMap=weave;_.bumpScale=.018;
     x.color.set('#5579ae');x.roughness=.96;x.bumpMap=weave;x.bumpScale=.016;
     p.color.set('#eadac5');f.color.set('#cbb894');g.color.set('#55483e');
-    u.map=null;u.color.set('#eee2ce');d.map=null;d.color.set('#ccc6ba');M.color.set('#645d61');v.color.set('#bcb5ac');
+    u.color.set('#eee2ce');d.color.set('#ccc6ba');u.userData.enamel=d.userData.enamel=true;M.color.set('#645d61');v.color.set('#bcb5ac');
     w.color.setRGB(1.28,.98,.68);
   }let z=[],Y=-4.35,j=1.24;`);
   patch('D(e,.98,.075,.13,k,1.25,A+.41,x)',`D(e,.98,.075,.13,k,1.25,A+.41,x),feFilm()&&(D(e,.72,.28,.14,k,1.20,A+.39,x).rotation.x=-.09,D(e,.65,.64,.042,k,.86,A+.446,_).rotation.x=.08)`);
@@ -284,6 +284,6 @@ export function hostedAtlasFilm(source) {
   patch('height:()=>z*Ea,blocked(O,K){','height:()=>z*Ea,pixelRatio:hall?.pixelRatio,update:(dt,time,state,player)=>hall&&hall.update(time,Y,player,state.quality),blocked(O,K){if(hall)return hall.blocked(O,K,z);');
   patch('",interaction(O){return!j&&Math.abs(O.x)<1.7','"+(hall?" · "+hall.title(z):""),interaction(O){return!j&&Math.abs(O.x)<1.7');
   patch('<script>/* Three.js','<script src="./floors.js?v=5&finish=3"> </script><script>/* Three.js');
-  patch('<script>/* Three.js','<script src="./railcraft.js?v=3"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./railcraft.js?v=2&coast=1"></script><script>/* Three.js');
   return hostedLastDay(hostedNightCity(hostedValley(html)));
 }
