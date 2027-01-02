@@ -3,7 +3,7 @@ export function hostedValley(html){
     if(html.split(anchor).length!==2)throw Error('Atlas valley hook changed: '+anchor);
     html=html.replace(anchor,()=>replacement);
   }
-  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5&grove=9&cove=3&relief=3"></script><script>/* Three.js');
+  patch('<script>/* Three.js','<script src="./valley.js?v=seasons2&light=5&grove=9&cove=3&relief=3&coast=1"></script><script>/* Three.js');
   patch('</head>','<script type="module" src="./emergence.js"></script></head>');
   patch('<script>/* Three.js','<script src="./emergence-shader.js"></script><script>/* Three.js');
   // One uniform and no additional draw calls, even on lower quality.
@@ -15,6 +15,7 @@ export function hostedValley(html){
     function valleyActive(){return !!window.atlasValley&&feFilm()&&feFilmMode!=='legacy-film'}
     function valley(){return window.atlasValley({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi})}
   `;
+  patch('Pe.position.z=y%1.36', 'e.userData.railShade?.(s,a),Pe.position.z=y%1.36');
   patch('function og(r,e,t){',runtime+'function og(r,e,t){if(valleyActive())return valley().rail(r,e,t?.vegetation??1);');
   patch('feDreamMeadow(r,o,i);','if(!valleyActive())feDreamMeadow(r,o,i);');
   patch('function q(X,S,Q,ee){let $=_n','const valleyTrees=[];function q(X,S,Q,ee){if(valleyActive()){valleyTrees.push([X,S,Q,ee]);return}let $=_n');

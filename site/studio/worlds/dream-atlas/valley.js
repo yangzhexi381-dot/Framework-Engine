@@ -1882,10 +1882,13 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       const {kind}=season;
       const group=new r.Group(),rand=sg(121+i*763),grove=plants(group,i+517);
       scene.add(group);branch(group,i);
+      // Recess the palm coast into its own tile. Keep a dry station apron
+      // and the original ground profile on both shared seams.
+      const coast=(x,z)=>kind==='palm'&&window.feRailViews?xn(7,14,x)*(1-xn(48,64,Math.abs(z))):0;
       // Periodic height and shared endpoint colors keep adjacent car-lengths welded.
       function height(x,z){
         const t=(z-i*Xi)*Math.PI*2/(Xi*Iu.length);
-        return -1.13+xn(x<0?18:10,52,Math.abs(x))*(1.6+1.9*Math.sin(11*t+x*.08)+1.1*Math.sin(23*t-x*.12)+.55*Math.cos(51*t+x*.17));
+        return -1.13-7*coast(x,z)+xn(x<0?18:10,52,Math.abs(x))*(1.6+1.9*Math.sin(11*t+x*.08)+1.1*Math.sin(23*t-x*.12)+.55*Math.cos(51*t+x*.17));
       }
       const g=new r.PlaneGeometry(244,Xi,80,48).rotateX(-Math.PI/2),p=g.attributes.position,colors=[];
       for(let j=0;j<p.count;j++){
@@ -1916,6 +1919,9 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
       for(let j=0;j<145*density;j++){
         const side=j%2?1:-1,z=rand()*130-65,x=side*((side>0?9:16.7)+rand()**1.55*67);
+        if(coast(x,z)>.01)continue;
+        if((kind==='cherry'||kind==='orchard')&&x>0&&x<15)continue;
+        if(kind==='meadow'&&Math.abs(z+6)<5&&x>8&&x<21)continue;
         if(Math.abs(x)<28&&Math.cos(z*.076+i*2)>.06)continue;
         const snow=kind==='snow',bloom=['cherry','peach'].includes(kind);
         const tint=snow?'#afc2c5':kind==='maple'?'#d17731':bloom&&j%3?'#ffd1c5':
@@ -1927,7 +1933,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
       for(let j=0;j<105*density;j++){
         const x=(j%2?1:-1)*(46+rand()*29),z=rand()*132-66;
-        if(Math.sin(z*.105+x*.02)<-.34)continue;
+        if(coast(x,z)>.01||Math.sin(z*.105+x*.02)<-.34)continue;
         grove.tree(x,height(x,z)-.23,z,3+rand()*5,kind==='snow'?'fir':'green','#647d57');
       }
       const painted=g.attributes.color;
@@ -1935,7 +1941,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       // Occasional thickets break the otherwise continuous strip of short turf.
       for(let j=0;j<23*density;j++){
         const z=rand()*120-60,x=(j%2?1:-1)*(6.8+rand()*1.4);
-        if(Math.abs(route(z,i)-x)<2.8||Math.sin(z*.19+i)<-.2)continue;
+        if(coast(x,z)>.01||Math.abs(route(z,i)-x)<2.8||Math.sin(z*.19+i)<-.2)continue;
         for(let k=0;k<4;k++){
           const xx=x+rand()-.5,zz=z+rand()*3;
           grove.tree(xx,height(xx,zz)-.24,zz,.84+rand()*.86,kind==='snow'?'bare':'green',
@@ -1944,8 +1950,18 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
       }
       for(let j=0;j<6600*density;j++){
         const x=(j%2?1:-1)*(4.8+rand()**1.22*22),z=rand()*Xi-Xi/2;
-        if(x<0&&Math.abs(x-route(z,i))<1.8)continue;
+        if(coast(x,z)>.01||x<0&&Math.abs(x-route(z,i))<1.8)continue;
         grove.tuft(x,height(x,z),z,.18+.63*rand(),kind==='snow'?'#c3d5e5':j%3?'#94a54e':'#caba67',(kind==='meadow'&&j%3===0)||(['cherry','peach'].includes(kind)&&j%11===0));
+      }
+      if(window.feRailViews){
+        window.feRailViews(r,group,kind,height,grove,density,sg(677+i));
+        if(kind==='maple')scene.userData.railShade=(fill,sun)=>{
+          // The timetable resets both intensities immediately before this pass.
+          const z=-group.position.z;
+          const cover=group.visible?xn(-3,9,z)*(1-xn(41,53,z)):0;
+          fill.intensity*=1-.68*cover;
+          sun.intensity*=1-.96*cover;
+        };
       }
       grove.finish();
       return group;
@@ -1956,6 +1972,7 @@ window.atlasValley=function({sg,kn,xn,Mr,Ul,dg,_n,Iu,Ru,Xi}){
         const half=Math.floor(segments.length/2),offset=Ru(i-center+half,segments.length)-half;
         group.visible=Math.abs(offset)<3;
         group.position.z=distance-(center+offset)*Xi;
+        if(group.userData.closeFlowers)group.userData.closeFlowers.visible=Math.abs(group.position.z)<108;
       });
     }};
   }
